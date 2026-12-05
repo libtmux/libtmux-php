@@ -11,6 +11,8 @@ use LibTmux\Support\TmuxVersion;
 final readonly class Window extends Observation
 {
     public WindowId $id;
+    /** @see \LibTmux\Server::linkObservedWindow() */
+    public WindowRef $ref;
     public string $name;
     public Layout $layout;
 
@@ -19,6 +21,7 @@ final readonly class Window extends Observation
     {
         parent::__construct($snapshot, $values);
         $this->id = new WindowId($this->text('window_id'));
+        $this->ref = new WindowRef($this->id, $snapshot->origin, $snapshot->generation, $snapshot->leaseId);
         $this->name = $this->text('window_name');
         $this->layout = Layout::parse($this->text('window_layout'), TmuxVersion::atLeast($snapshot->release, '3.8'));
     }

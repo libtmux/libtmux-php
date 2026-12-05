@@ -12,10 +12,15 @@ use LibTmux\Exception\TargetGone;
 use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnsupportedFeature;
+use LibTmux\Exception\UnverifiableTarget;
+use LibTmux\Exception\WrongOrigin;
 use LibTmux\Model\PaneId;
 use LibTmux\Model\Session;
 use LibTmux\Model\SessionId;
+use LibTmux\Model\SessionRef;
+use LibTmux\Model\Window;
 use LibTmux\Model\WindowId;
+use LibTmux\Model\WindowRef;
 use LibTmux\Transport\CommandEncoding;
 use LibTmux\Transport\ControlConnection;
 use LibTmux\Transport\Deadline;
@@ -58,21 +63,55 @@ trait PerformsActions
     }
 
     /**
-     * Link the existing window at a nonnegative index in the destination session.
+     * Link a window by ID at a nonnegative index in the destination session.
      *
      * @param (callable(): bool)|null $cancelled
      * @see https://libtmux.org/en/tmux/latest/manual/link-window/
+     * @see self::linkObservedWindow()
      * @example ../examples/shared-links.php
      * @phpstan-impure
      */
     public function linkWindow(WindowId $window, SessionId $session, int $index, ?Deadline $deadline = null, ?callable $cancelled = null): void
     {
+        $arguments = self::windowLinkArguments($window, $session, $index);
+        $deadline ??= Deadline::afterSeconds(5);
+        $identity = $this->observeDaemon($deadline, $cancelled);
+        $this->guardedCommand($arguments, $identity, $deadline, $cancelled);
+    }
+
+    /**
+     * Link an observed window at a nonnegative index in an observed session.
+     *
+     * Take both references from the server's current generation and socket lease.
+     * The active window stays selected. Grouped sessions share the new link.
+     *
+     * @param (callable(): bool)|null $cancelled
+     * @throws WrongOrigin Use the server on which both targets were observed.
+     * @throws StaleReference Take a fresh snapshot and select the intended targets again.
+     * @throws UnverifiableTarget Connect to the actual socket in a trusted directory and observe both targets there.
+     * @throws CommandFailed Inspect the diagnostics for a missing target or an occupied index.
+     * @see Window::$ref
+     * @see Session::$ref
+     * @see https://libtmux.org/en/tmux/latest/manual/link-window/
+     * @example ../examples/shared-links.php
+     * @phpstan-impure
+     */
+    public function linkObservedWindow(WindowRef $window, SessionRef $session, int $index, ?Deadline $deadline = null, ?callable $cancelled = null): void
+    {
+        $arguments = self::windowLinkArguments($window->id, $session->id, $index);
+        $deadline ??= Deadline::afterSeconds(5);
+        $identity = $this->observeWindowLink($window, $session, $deadline, $cancelled);
+        $this->guardedCommand($arguments, $identity, $deadline, $cancelled);
+    }
+
+    /** @return non-empty-list<string> */
+    private static function windowLinkArguments(WindowId $window, SessionId $session, int $index): array
+    {
         if ($index < 0) {
             throw new InvalidArgumentException('Window index must be nonnegative.');
         }
-        $deadline ??= Deadline::afterSeconds(5);
-        $identity = $this->observeDaemon($deadline, $cancelled);
-        $this->guardedCommand(['link-window', '-d', '-s', $window->value, '-t', $session->value . ':' . $index], $identity, $deadline, $cancelled);
+
+        return ['link-window', '-d', '-s', $window->value, '-t', $session->value . ':' . $index];
     }
 
     /**

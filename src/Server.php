@@ -20,6 +20,7 @@ use LibTmux\Exception\UnverifiableTarget;
 use LibTmux\Exception\WrongOrigin;
 use LibTmux\Model\PaneRef;
 use LibTmux\Model\SessionRef;
+use LibTmux\Model\WindowRef;
 use LibTmux\Support\Capabilities;
 use LibTmux\Support\TmuxVersion;
 use LibTmux\Transport\CommandEncoding;
@@ -264,7 +265,19 @@ final class Server
         $this->requireOrigin($reference->origin);
         $leaseId = $reference->leaseId ?? null;
         $identity = $leaseId === null ? $this->observeDaemon($deadline, $cancelled) : $this->observeTargetDaemon($deadline, $cancelled);
-        $this->requireObservedTarget($reference->origin, $reference->generation, $identity, $leaseId);
+        $this->requireObservedTarget($reference->generation, $identity, $leaseId);
+
+        return $identity;
+    }
+
+    /** @param (callable(): bool)|null $cancelled */
+    private function observeWindowLink(WindowRef $window, SessionRef $session, Deadline $deadline, ?callable $cancelled): DaemonIdentity
+    {
+        $this->requireOrigin($window->origin);
+        $this->requireOrigin($session->origin);
+        $identity = $this->observeTargetDaemon($deadline, $cancelled);
+        $this->requireObservedTarget($window->generation, $identity, $window->leaseId);
+        $this->requireObservedTarget($session->generation, $identity, $session->leaseId ?? null);
 
         return $identity;
     }
@@ -276,9 +289,8 @@ final class Server
         }
     }
 
-    private function requireObservedTarget(string $origin, string $generation, DaemonIdentity $current, ?string $leaseId): void
+    private function requireObservedTarget(string $generation, DaemonIdentity $current, ?string $leaseId): void
     {
-        $this->requireOrigin($origin);
         if ($generation !== $current->generation) {
             throw new StaleReference('The observed tmux generation has changed.');
         }

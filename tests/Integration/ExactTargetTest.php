@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LibTmux\Tests\Integration;
 
+use LibTmux\Exception\CommandFailed;
 use LibTmux\Exception\StaleReference;
 use LibTmux\Exception\TargetGone;
 use LibTmux\Exception\UnverifiableTarget;
@@ -13,9 +14,11 @@ use LibTmux\Tests\Support\CallbackRunner;
 use LibTmux\Transport\CommandEncoding;
 use LibTmux\Transport\CommandResult;
 use LibTmux\Transport\Deadline;
+use LibTmux\Transport\DispatchState;
 use LibTmux\Transport\OutputPolicy;
 use LibTmux\Transport\Program;
 use LibTmux\Transport\RevoltRunner;
+use LibTmux\Transport\SyncCommandRunner;
 use LibTmux\Transport\SymfonyCommandRunner;
 use PHPUnit\Framework\Attributes\TestWith;
 use Closure;
@@ -53,6 +56,114 @@ final class ExactTargetTest extends TestCase
         } finally {
             $borrower->close();
             $other->close();
+            $owner->close();
+        }
+    }
+
+    public function testObservedWindowLinkRejectsEitherForeignOrigin(): void
+    {
+        $binary = TmuxFixture::executable();
+        $native = new SyncCommandRunner();
+        $state = new class {
+            public int $calls = 0;
+        };
+        $runner = new CallbackRunner(static function (array $argv, Deadline $deadline, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($native, $state): CommandResult {
+            ++$state->calls;
+
+            return $native->run($argv, $deadline, $env, $stdin, $cancelled, $output);
+        });
+        $origin = Server::createPrivate($binary);
+        $other = null;
+        try {
+            $other = Server::createPrivate($binary, runner: $runner);
+            self::assertNotNull($origin->socketPath);
+            self::assertNotNull($other->socketPath);
+            $origin->newSession('origin', Program::argv('cat', '-u'));
+            $other->newSession('other', Program::argv('cat', '-u'));
+            $foreign = $origin->snapshot();
+            $local = $other->snapshot();
+            $foreignWindow = $foreign->windows()->one();
+            $foreignSession = $foreign->sessions()->one();
+            $localWindow = $local->windows()->one();
+            $localSession = $local->sessions()->one();
+            self::assertSame("$0:0 @0\n", self::listWindowLinks($origin->socketPath));
+            self::assertSame("$0:0 @0\n", self::listWindowLinks($other->socketPath));
+            $calls = $state->calls;
+            foreach ([[$foreignWindow->ref, $localSession->ref], [$localWindow->ref, $foreignSession->ref]] as [$window, $session]) {
+                try {
+                    $other->linkObservedWindow($window, $session, 7);
+                    self::fail('A link accepted a reference from another endpoint.');
+                } catch (WrongOrigin) {
+                    self::assertSame($calls, $state->calls);
+                }
+            }
+            self::assertSame("$0:0 @0\n", self::listWindowLinks($origin->socketPath));
+            self::assertSame("$0:0 @0\n", self::listWindowLinks($other->socketPath));
+        } finally {
+            $other?->close();
+            $origin->close();
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testWindowLinkUsesOnePinnedAdmissionAndNativeIndexRules(bool $borrow): void
+    {
+        $binary = TmuxFixture::executable();
+        $native = new SyncCommandRunner();
+        $traffic = new class {
+            /** @var list<non-empty-list<string>> */
+            public array $commands = [];
+        };
+        $runner = new CallbackRunner(static function (array $argv, Deadline $deadline, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($native, $traffic): CommandResult {
+            $traffic->commands[] = $argv;
+
+            return $native->run($argv, $deadline, $env, $stdin, $cancelled, $output);
+        });
+        $owner = Server::createPrivate($binary, runner: $runner);
+        $path = $owner->socketPath;
+        self::assertNotNull($path);
+        $server = $borrow ? Server::connect(socketPath: $path, executable: $binary, runner: $runner) : $owner;
+        try {
+            $first = $owner->newSession('a-first', Program::argv('cat', '-u'));
+            $second = $owner->newSession('b-second', Program::argv('cat', '-u'));
+            $snapshot = $server->snapshot();
+            $window = $snapshot->sessionById($first->id)->windowLinks()->one()->window();
+            $session = $snapshot->sessionById($second->id);
+            self::assertSame($window->id, $window->ref->id);
+            self::assertSame($snapshot->origin, $window->ref->origin);
+            self::assertSame($snapshot->generation, $window->ref->generation);
+            self::assertNotNull($window->ref->leaseId);
+            self::assertSame($session->ref->leaseId, $window->ref->leaseId);
+
+            $before = count($traffic->commands);
+            $deadline = Deadline::afterSeconds(5);
+            $cancelled = static fn(): bool => false;
+            $server->linkObservedWindow(window: $window->ref, session: $session->ref, index: 7, deadline: $deadline, cancelled: $cancelled);
+            $commands = array_slice($traffic->commands, $before);
+            self::assertSame(['run-shell', 'if-shell'], array_column($commands, 5));
+            $alias = $commands[0][4] ?? null;
+            self::assertNotNull($alias);
+            self::assertSame($alias, $commands[1][4] ?? null);
+            self::assertNotSame($path, $alias);
+            self::assertSame("$0:0 @0\n$1:0 @1\n$1:7 @0\n", self::listWindowLinks($path));
+
+            $server->linkWindow(window: $window->id, session: $session->id, index: 8, deadline: $deadline, cancelled: $cancelled);
+            $links = "$0:0 @0\n$1:0 @1\n$1:7 @0\n$1:8 @0\n";
+            self::assertSame($links, self::listWindowLinks($path));
+            try {
+                $server->linkObservedWindow($window->ref, $session->ref, 0);
+                self::fail('A link replaced an occupied index.');
+            } catch (CommandFailed $failure) {
+                self::assertSame(DispatchState::Replied, $failure->dispatch);
+                self::assertSame($links, self::listWindowLinks($path));
+            }
+            $updated = $server->snapshot();
+            $occurrences = $updated->sessionById($session->id)->windowLinks()->toArray();
+            self::assertCount(2, $updated->windows());
+            self::assertSame($occurrences[1]->window(), $occurrences[2]->window());
+        } finally {
+            $server->close();
             $owner->close();
         }
     }
@@ -103,12 +214,18 @@ final class ExactTargetTest extends TestCase
                 link($path, $name);
                 chmod($directory, 0o777);
             }
-            $weak = $server->snapshot()->panes()->one()->ref;
+            $weakSnapshot = $server->snapshot();
+            $weak = $weakSnapshot->panes()->one()->ref;
+            $weakWindow = $weakSnapshot->windows()->one()->ref;
+            $weakSession = $weakSnapshot->sessions()->one()->ref;
+            self::assertNull($weakWindow->leaseId);
+            self::assertNull($weakSession->leaseId);
             self::assertSame(TmuxFixture::command($path, 'capture-pane', '-p', '-t', '%0'), $server->pane($weak->id)->capture());
             foreach ([
                 static fn() => $server->newSession('unproved'),
                 static fn() => $server->pane($weak->id)->splitHorizontal(),
                 static fn() => $server->pane($weak)->sendText('unproved'),
+                static fn() => $server->linkObservedWindow($weakWindow, $weakSession, 7),
             ] as $mutate) {
                 try {
                     $mutate();
@@ -123,9 +240,21 @@ final class ExactTargetTest extends TestCase
                 unlink($name);
                 link($path, $name);
             }
-            $strong = $server->snapshot()->panes()->one()->ref;
+            $strongSnapshot = $server->snapshot();
+            $strong = $strongSnapshot->panes()->one()->ref;
             self::assertSame($weak->generation, $strong->generation);
             self::assertSame(TmuxFixture::command($path, 'capture-pane', '-p', '-t', '%0'), $server->pane($strong)->capture());
+            foreach ([
+                [$weakWindow, $strongSnapshot->sessions()->one()->ref],
+                [$strongSnapshot->windows()->one()->ref, $weakSession],
+            ] as [$window, $session]) {
+                try {
+                    $server->linkObservedWindow($window, $session, 7);
+                    self::fail('A later observation upgraded an unverified reference.');
+                } catch (UnverifiableTarget) {
+                    self::assertSame("$0:0 @0\n", self::listWindowLinks($path));
+                }
+            }
             $this->expectException(UnverifiableTarget::class);
             $server->pane($weak)->sendText('late upgrade');
         } finally {
@@ -190,6 +319,75 @@ final class ExactTargetTest extends TestCase
                 }
                 rmdir(dirname($path));
             }
+        }
+    }
+
+    public function testObservedWindowLinkStaysPinnedDuringReplacementAndRefusesOldReferences(): void
+    {
+        $binary = TmuxFixture::executable();
+        $native = new SyncCommandRunner();
+        $swap = new class {
+            public ?Closure $replace = null;
+        };
+        $runner = new CallbackRunner(static function (array $argv, Deadline $deadline, array $env, string $stdin, ?callable $cancelled, OutputPolicy $policy) use ($native, $swap): CommandResult {
+            $command = $argv[count($argv) - 2];
+            if ($swap->replace !== null && str_starts_with($command, CommandEncoding::branch(['link-window']) . ' ')) {
+                ($swap->replace)();
+                $swap->replace = null;
+            }
+
+            return $native->run($argv, $deadline, $env, $stdin, $cancelled, $policy);
+        });
+        $original = $replacement = $borrower = null;
+        try {
+            $original = Server::createPrivate($binary);
+            $replacement = Server::createPrivate($binary);
+            $path = $original->socketPath;
+            $other = $replacement->socketPath;
+            self::assertNotNull($path);
+            self::assertNotNull($other);
+            $previous = $path . '.previous';
+            $borrower = Server::connect(socketPath: $path, executable: $binary, runner: $runner);
+            $original->newSession('original', Program::argv('cat', '-u'));
+            $replacement->newSession('replacement', Program::argv('cat', '-u'));
+            $snapshot = $borrower->snapshot();
+            $oldWindow = $snapshot->windows()->one()->ref;
+            $oldSession = $snapshot->sessions()->one()->ref;
+            self::assertSame("$0:0 @0\n", self::listWindowLinks($path));
+            self::assertSame("$0:0 @0\n", self::listWindowLinks($other));
+            $swap->replace = static function () use ($path, $other, $previous): void {
+                self::assertTrue(rename($path, $previous));
+                self::assertTrue(link($other, $path));
+            };
+
+            $borrower->linkObservedWindow($oldWindow, $oldSession, 7);
+            self::assertNull($swap->replace);
+            self::assertSame("$0:0 @0\n$0:7 @0\n", self::listWindowLinks($previous));
+            self::assertSame("$0:0 @0\n", self::listWindowLinks($other));
+
+            $fresh = $borrower->snapshot();
+            $window = $fresh->windows()->one()->ref;
+            $session = $fresh->sessions()->one()->ref;
+            self::assertSame($oldWindow->origin, $window->origin);
+            self::assertNotSame($oldWindow->generation, $window->generation);
+            self::assertNotSame($oldWindow->leaseId, $window->leaseId);
+            self::assertSame($oldWindow->id->value, $window->id->value);
+            self::assertSame($oldSession->id->value, $session->id->value);
+            foreach ([[$oldWindow, $oldSession], [$oldWindow, $session], [$window, $oldSession]] as [$source, $destination]) {
+                try {
+                    $borrower->linkObservedWindow($source, $destination, 8);
+                    self::fail('An old reference reached the replacement socket.');
+                } catch (StaleReference) {
+                    self::assertSame("$0:0 @0\n", self::listWindowLinks($other));
+                }
+            }
+        } finally {
+            $borrower?->close();
+            if (isset($path, $previous) && file_exists($previous)) {
+                rename($previous, $path);
+            }
+            $original?->close();
+            $replacement?->close();
         }
     }
 
@@ -381,5 +579,10 @@ final class ExactTargetTest extends TestCase
                 rmdir(dirname($path));
             }
         }
+    }
+
+    private static function listWindowLinks(string $socket): string
+    {
+        return TmuxFixture::command($socket, 'list-windows', '-a', '-F', '#{session_id}:#{window_index} #{window_id}');
     }
 }
