@@ -49,6 +49,7 @@ final class TmuxFixture
         return $directory;
     }
 
+    /** @phpstan-impure */
     public static function command(string $socket, string ...$arguments): string
     {
         $process = new Process(

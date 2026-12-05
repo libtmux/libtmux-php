@@ -4,10 +4,32 @@ declare(strict_types=1);
 
 namespace LibTmux;
 
+use InvalidArgumentException;
+use LengthException;
+use LibTmux\Exception\Cancelled;
+use LibTmux\Exception\CancelledBeforeDispatch;
+use LibTmux\Exception\CommandFailed;
+use LibTmux\Exception\EndpointUnavailable;
+use LibTmux\Exception\OutputLimitExceeded;
+use LibTmux\Exception\StaleReference;
+use LibTmux\Exception\TargetGone;
+use LibTmux\Exception\TimedOut;
+use LibTmux\Exception\TransportFailure;
+use LibTmux\Exception\UnsupportedVersion;
+use LibTmux\Exception\UnverifiableTarget;
+use LibTmux\Exception\WrongOrigin;
+use LibTmux\Support\Capabilities;
+use LibTmux\Support\TmuxVersion;
+use LibTmux\Transport\CommandEncoding;
+use LibTmux\Transport\CommandResult;
 use LibTmux\Transport\CommandRunner;
+use LibTmux\Transport\DaemonIdentity;
 use LibTmux\Transport\Deadline;
+use LibTmux\Transport\DispatchState;
 use LibTmux\Transport\Endpoint;
+use LibTmux\Transport\OutputPolicy;
 use LibTmux\Transport\OwnedDaemon;
+use LibTmux\Transport\RawCommand;
 use LibTmux\Transport\SymfonyCommandRunner;
 
 final class Server
@@ -18,6 +40,7 @@ final class Server
 
     private function __construct(
         private readonly Endpoint $endpoint,
+        private readonly CommandRunner $runner,
         private readonly ?OwnedDaemon $owner = null,
     ) {
         $this->socketPath = $endpoint->socketPath;
@@ -30,8 +53,9 @@ final class Server
         ?string $socketPath = null,
         ?string $socketName = null,
         string $executable = 'tmux',
+        CommandRunner $runner = new SymfonyCommandRunner(),
     ): self {
-        return new self(Endpoint::select($executable, $socketPath, $socketName));
+        return new self(Endpoint::select($executable, $socketPath, $socketName), $runner);
     }
 
     /** @param (callable(): bool)|null $cancelled */
@@ -43,7 +67,177 @@ final class Server
     ): self {
         $daemon = OwnedDaemon::start($executable, $deadline ?? Deadline::afterSeconds(5), $cancelled, $runner);
 
-        return new self($daemon->endpoint, $daemon);
+        return new self($daemon->endpoint, $runner, $daemon);
+    }
+
+    /**
+     * @phpstan-impure
+     * @param list<string> $arguments
+     * @param (callable(): bool)|null $cancelled
+     */
+    public function raw(array $arguments, ?Deadline $deadline = null, ?callable $cancelled = null): string
+    {
+        $command = RawCommand::validate($arguments);
+        $deadline ??= Deadline::afterSeconds(5);
+        $identity = $this->observeDaemon($deadline, $cancelled);
+
+        if (str_starts_with($command[0], 'list-') && in_array('-F', $command, true)) {
+            return $this->listing($command, $identity, $deadline, $cancelled);
+        }
+
+        return $this->guardedCommand($command, $identity, $deadline, $cancelled)->stdout;
+    }
+
+    private function origin(): string
+    {
+        $endpoint = $this->endpoint;
+        $selector = match (true) {
+            $endpoint->socketPath !== null => ['path', $endpoint->socketPath],
+            $endpoint->socketName !== null => ['name', $endpoint->socketName, $endpoint->environment['TMUX_TMPDIR']],
+            default => ['native', $endpoint->environment['TMUX'], $endpoint->environment['TMUX_TMPDIR']],
+        };
+
+        return hash('sha256', serialize($selector));
+    }
+
+    /** @param (callable(): bool)|null $cancelled */
+    private function observeDaemon(Deadline $deadline, ?callable $cancelled = null): DaemonIdentity
+    {
+        if ($this->closed) {
+            throw new EndpointUnavailable('The tmux server handle is closed.');
+        }
+        $prefix = 'libtmux-metadata-' . bin2hex(random_bytes(16)) . '-';
+        $format = $prefix . '#{version}/#{pid}/#{start_time}';
+        $marker = $this->owner?->generation;
+        if ($marker !== null) {
+            $format .= '/#{==:#{' . OwnedDaemon::GENERATION_OPTION . '},' . $marker . '}';
+        }
+        try {
+            $result = $this->runner->run($this->endpoint->argv('run-shell', '-C', $format), $deadline, $this->endpoint->environment, cancelled: $cancelled, output: new OutputPolicy(4096, 4096));
+        } catch (Cancelled) {
+            throw new CancelledBeforeDispatch('The operation was cancelled during daemon admission.');
+        } catch (TimedOut) {
+            throw new TimedOut('The deadline expired during daemon admission.');
+        } catch (OutputLimitExceeded) {
+            throw new OutputLimitExceeded('The daemon admission reply exceeded its output limit.');
+        } catch (TransportFailure $failure) {
+            throw new TransportFailure('The tmux client failed during daemon admission.', exitCode: $failure->exitCode, terminationSignal: $failure->terminationSignal);
+        }
+        if ($result->dispatch !== DispatchState::Replied || $result->exitCode !== 1 || $result->terminationSignal !== null || $result->stdout !== ''
+            || preg_match('~\Aunknown command: ' . $prefix . '([a-zA-Z0-9.+_-]{1,64})/([1-9][0-9]{0,18})/([1-9][0-9]{0,18})'
+                . ($marker !== null ? '/([01])' : '') . '\n\z~', $result->stderr, $observed) !== 1) {
+            if (str_starts_with($result->stderr, 'error connecting to ') || str_starts_with($result->stderr, 'no server running on ')
+                || str_starts_with($result->stderr, 'connect to ')) {
+                throw new EndpointUnavailable('The selected tmux endpoint is unavailable.');
+            }
+            throw new UnsupportedVersion('The daemon did not return a verifiable tmux release and identity.');
+        }
+        TmuxVersion::requireCore($observed[1]);
+
+        return new DaemonIdentity($observed[1], $this->origin(), $observed[2], $observed[3], ($observed[4] ?? '') === '1' ? $marker : null);
+    }
+
+    /** @internal */
+    protected function requireObservedTarget(string $origin, string $generation, DaemonIdentity $current): void
+    {
+        if ($origin !== $this->origin()) {
+            throw new WrongOrigin('The target was observed at another endpoint.');
+        }
+        if ($generation !== $current->generation) {
+            throw new StaleReference('The observed tmux generation has changed.');
+        }
+        if ($this->owner === null || $current->marker === null) {
+            throw new UnverifiableTarget('This endpoint cannot verify the lifetime of the observed target.');
+        }
+    }
+
+    /**
+     * @param list<string> $arguments
+     * @param (callable(): bool)|null $cancelled
+     */
+    private function listing(array $arguments, DaemonIdentity $identity, Deadline $deadline, ?callable $cancelled = null): string
+    {
+        $name = $arguments[0] ?? '';
+        $prefix = array_slice($arguments, 1, -1);
+        if (!in_array($name, ['list-sessions', 'list-windows', 'list-panes', 'list-clients'], true)
+            || !($prefix === ['-F']
+                || ($prefix === ['-a', '-F'] && in_array($name, ['list-windows', 'list-panes'], true))
+                || ($name === 'list-panes' && count($prefix) === 4 && $prefix[0] === '-a' && $prefix[1] === '-f' && $prefix[3] === '-F'))) {
+            throw new InvalidArgumentException('Invalid tmux listing shape.');
+        }
+        if ($arguments === []) {
+            throw new InvalidArgumentException('Missing tmux listing command.');
+        }
+
+        return $this->guardedCommand($arguments, $identity, $deadline, $cancelled)->stdout;
+    }
+
+    /**
+     * @param non-empty-list<string> $arguments Validated action or listing arguments.
+     * @return array{non-empty-list<string>, string, string} Client argv and both refusal tokens.
+     */
+    private function prepareCommand(array $arguments, DaemonIdentity $identity, ?string $paneId = null): array
+    {
+        if ($this->closed) {
+            throw new EndpointUnavailable('The tmux server handle is closed.');
+        }
+        if ($identity->origin !== $this->origin()) {
+            throw new WrongOrigin('The command belongs to a different endpoint.');
+        }
+        Capabilities::requireCommand($arguments, $identity->release);
+        $guard = $identity->guard();
+        $prefix = 'libtmux-refused-' . bin2hex(random_bytes(16));
+        $stale = $prefix . '-stale';
+        $gone = $prefix . '-gone';
+        $flags = ['if-shell', '-F'];
+        $refusal = 'run-shell -C ' . $stale;
+        if ($arguments[0] === 'break-pane' && ($arguments[2] ?? null) === '-s') {
+            $paneId ??= $arguments[3] ?? null;
+        }
+        if ($paneId !== null) {
+            if (preg_match('/\A%(0|[1-9][0-9]*)\z/', $paneId) !== 1) {
+                throw new InvalidArgumentException('An exact pane target requires a numeric pane ID.');
+            }
+            array_push($flags, '-t', $paneId);
+            $refusal = CommandEncoding::branch(['if-shell', '-F', $guard, 'run-shell -C ' . $gone, $refusal]);
+            $guard = '#{&&:' . $guard . ',#{==:#{pane_id},' . $paneId . '}}';
+        }
+        $argv = $this->endpoint->argv(...[...$flags, $guard, CommandEncoding::branch($arguments), $refusal]);
+        if (strlen(implode("\0", $argv)) + 1 > CommandEncoding::MAX_COMMAND_BYTES) {
+            throw new LengthException('The tmux command including admission guards exceeds its size limit.');
+        }
+
+        return [$argv, $stale, $gone];
+    }
+
+    /**
+     * @param non-empty-list<string> $arguments Validated action or listing arguments.
+     * @param (callable(): bool)|null $cancelled
+     */
+    private function guardedCommand(array $arguments, DaemonIdentity $identity, Deadline $deadline, ?callable $cancelled = null, ?string $paneId = null): CommandResult
+    {
+        [$argv, $stale, $gone] = $this->prepareCommand($arguments, $identity, $paneId);
+        $result = $this->runner->run($argv, $deadline, $this->endpoint->environment, cancelled: $cancelled);
+        if ($result->dispatch !== DispatchState::Replied) {
+            throw new TransportFailure('The tmux client returned without a complete reply.', $result->dispatch);
+        }
+        if ($result->exitCode === 0 && $result->terminationSignal === null) {
+            return $result;
+        }
+        if ($result->exitCode === 1 && $result->terminationSignal === null && $result->stdout === '') {
+            if ($result->stderr === "unknown command: $stale\n") {
+                throw new StaleReference('The daemon changed before the operation could run.');
+            }
+            if ($result->stderr === "unknown command: $gone\n") {
+                throw new TargetGone('The exact target pane is gone.');
+            }
+        }
+        if ($result->terminationSignal !== null || str_starts_with($result->stderr, 'server exited unexpectedly')
+            || str_starts_with($result->stderr, 'lost server')) {
+            throw new TransportFailure('The tmux client lost its reply.', DispatchState::Started, $result->exitCode, $result->terminationSignal);
+        }
+
+        throw new CommandFailed("The tmux command failed with status $result->exitCode.", $result->exitCode, $result->stdout, $result->stderr);
     }
 
     public function close(): void

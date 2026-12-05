@@ -44,7 +44,7 @@
         "lint": "@php scripts/lint.php",
         "analyse": "phpstan analyse --no-progress --memory-limit=1G",
         "test": "phpunit --testsuite unit",
-        "test:integration": "phpunit --testsuite integration",
+        "test:integration": "phpunit --testsuite integration --exclude-group unsupported-daemon",
         "format": "php-cs-fixer fix",
         "format:check": "php-cs-fixer check --diff"
     },

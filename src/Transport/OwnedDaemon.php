@@ -48,7 +48,7 @@ final class OwnedDaemon
         Endpoint::validateArgument($executable, 'tmux executable');
         $versionResult = $runner->run([$executable, '-V'], $deadline, cancelled: $cancelled, output: new OutputPolicy(4096, 4096));
         if ($versionResult->exitCode !== 0 || $versionResult->terminationSignal !== null
-            || preg_match('/\A[^\s]+ ([^\s]+)\n\z/', $versionResult->stdout, $version) !== 1) {
+            || preg_match('/\A[^\x00-\x1f]+ ([^\s]+)\n\z/', $versionResult->stdout, $version) !== 1) {
             throw new UnsupportedVersion('Cannot read the selected tmux executable release.');
         }
         TmuxVersion::requireCore($version[1]);

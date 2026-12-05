@@ -7,6 +7,7 @@ namespace LibTmux\Transport;
 interface CommandRunner
 {
     /**
+     * @phpstan-impure
      * @param non-empty-list<string> $argv
      * @param array<string, string|false> $environment
      * @param (callable(): bool)|null $cancelled
