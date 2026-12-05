@@ -32,9 +32,12 @@ use LibTmux\Transport\Endpoint;
 use LibTmux\Transport\LocalCommandRunner;
 use LibTmux\Transport\OutputPolicy;
 use LibTmux\Transport\OwnedDaemon;
+use LibTmux\Transport\ProcessScope;
 use LibTmux\Transport\RawCommand;
+use LibTmux\Transport\ScopedCommandRunner;
 use LibTmux\Transport\SocketLease;
 use LibTmux\Transport\SymfonyCommandRunner;
+use Throwable;
 
 final class Server
 {
@@ -47,10 +50,13 @@ final class Server
     public readonly string $endpointSource;
     private bool $closed = false;
     private ?SocketLease $lease;
+    private bool $cleanupFinished = false;
+    private ?Throwable $cleanupFailure = null;
 
     private function __construct(
         private readonly Endpoint $endpoint,
         private readonly CommandRunner $runner,
+        private readonly ProcessScope $processes,
         private readonly ?OwnedDaemon $owner = null,
     ) {
         $this->lease = $owner?->lease;
@@ -60,8 +66,24 @@ final class Server
 
     private function __clone() {}
 
+    /** @return array{CommandRunner, ProcessScope} */
+    private static function bindRunner(CommandRunner $runner): array
+    {
+        if ($runner instanceof ScopedCommandRunner) {
+            $handle = $runner->forHandle();
+
+            return [$handle, $handle->processes];
+        }
+
+        return [$runner, new ProcessScope()];
+    }
+
     /**
-     * Select an existing endpoint. The first operation contacts the daemon.
+     * Open a borrowed handle. Its first operation contacts tmux. Closing it leaves the daemon running.
+     *
+     * Pass either a socket path or a socket name. With neither, the library first checks
+     * `LIBTMUX_SOCKET_PATH`, then `LIBTMUX_SOCKET` for a name. Otherwise tmux selects its socket.
+     * Exact actions require a pinnable socket. A snapshot from an unpinnable path remains readable.
      *
      * @see self::close()
      * @example ../examples/ownership.php
@@ -72,7 +94,9 @@ final class Server
         string $executable = 'tmux',
         CommandRunner $runner = new SymfonyCommandRunner(),
     ): self {
-        return new self(Endpoint::select($executable, $socketPath, $socketName), $runner);
+        [$runner, $processes] = self::bindRunner($runner);
+
+        return new self(Endpoint::select($executable, $socketPath, $socketName), $runner, $processes);
     }
 
     /**
@@ -92,9 +116,10 @@ final class Server
         ?callable $cancelled = null,
         CommandRunner $runner = new SymfonyCommandRunner(),
     ): self {
-        $daemon = OwnedDaemon::start($executable, $deadline ?? Deadline::afterSeconds(5), $cancelled, $runner);
+        [$runner, $processes] = self::bindRunner($runner);
+        $daemon = OwnedDaemon::start($executable, $deadline ?? Deadline::afterSeconds(5), $cancelled, $runner, $processes);
 
-        return new self($daemon->endpoint, $runner, $daemon);
+        return new self($daemon->endpoint, $runner, $processes, $daemon);
     }
 
     /**
@@ -355,10 +380,35 @@ final class Server
      */
     public function close(): void
     {
+        $this->processes->assertOutsideCallback();
         if (!$this->closed) {
-            $this->lease?->close();
-            $this->owner?->close();
             $this->closed = true;
+            try {
+                foreach ([$this->processes, $this->lease, $this->owner] as $resource) {
+                    try {
+                        $resource?->close();
+                    } catch (Throwable $failure) {
+                        $this->cleanupFailure ??= $failure;
+                    }
+                }
+            } finally {
+                $this->cleanupFinished = true;
+            }
+        }
+        while (!$this->cleanupFinished) {
+            $this->processes->delay(0.001);
+        }
+        if ($this->cleanupFailure !== null) {
+            throw $this->cleanupFailure;
+        }
+    }
+
+    public function __destruct()
+    {
+        try {
+            $this->close();
+        } catch (Throwable) {
+            // Explicit close() reports cleanup failures.
         }
     }
 }

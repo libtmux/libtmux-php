@@ -306,6 +306,58 @@ final class CommandRunnerTest extends TestCase
         }
     }
 
+    /** @return array<string, array{bool, bool}> */
+    public static function slowConsumers(): array
+    {
+        return ['completes' => [false, false], 'throws' => [true, false], 'overruns deadline' => [false, true]];
+    }
+
+    #[DataProvider('slowConsumers')]
+    public function testASuspendedOutputConsumerOwnsItsChunkUntilItReturns(bool $throws, bool $expires): void
+    {
+        $runner = new RevoltRunner();
+        $watchers = EventLoop::getIdentifiers();
+        $descriptors = scandir('/proc/self/fd');
+        self::assertIsArray($descriptors);
+        $sentinel = new RuntimeException('late consumer failure');
+        $received = '';
+        $finished = false;
+        $policy = new OutputPolicy(onStdout: static function (string $bytes) use (&$received, &$finished, $throws, $sentinel): void {
+            $received .= $bytes;
+            $wait = EventLoop::getSuspension();
+            EventLoop::delay(0.4, static fn() => $wait->resume());
+            $wait->suspend();
+            $finished = true;
+            if ($throws) {
+                throw $sentinel;
+            }
+        });
+        try {
+            $reply = $runner->run(['/usr/bin/printf', 'A'], Deadline::afterSeconds($expires ? 0.15 : 2), output: $policy);
+            self::assertFalse($throws || $expires, 'The child returned despite the interrupted consumer.');
+            self::assertSame('A', $reply->stdout);
+            self::assertTrue($finished);
+        } catch (RuntimeException $failure) {
+            if ($expires) {
+                self::assertInstanceOf(TimedOut::class, $failure);
+                self::assertSame(DispatchState::Started, $failure->dispatch);
+                self::assertFalse($finished);
+            } else {
+                self::assertTrue($throws);
+                self::assertSame($sentinel, $failure);
+            }
+        } finally {
+            $end = Deadline::afterSeconds(1);
+            while ($received !== '' && !$finished) {
+                $end->check();
+                $runner->processes->delay(0.005);
+            }
+        }
+        self::assertSame('A', $received);
+        self::assertSame($watchers, EventLoop::getIdentifiers());
+        self::assertSame($descriptors, scandir('/proc/self/fd'));
+    }
+
     public function testADescendantHoldingStdoutCannotKeepTheDirectChildOrLoopAlive(): void
     {
         if (!function_exists('pcntl_fork')) {

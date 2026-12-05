@@ -15,6 +15,7 @@ use LibTmux\Transport\CommandResult;
 use LibTmux\Transport\Deadline;
 use LibTmux\Transport\OutputPolicy;
 use LibTmux\Transport\Program;
+use LibTmux\Transport\RevoltRunner;
 use LibTmux\Transport\SymfonyCommandRunner;
 use PHPUnit\Framework\Attributes\TestWith;
 use Closure;
@@ -56,12 +57,16 @@ final class ExactTargetTest extends TestCase
         }
     }
 
-    public function testBorrowedCreationAndNumericSplitReturnUsableExactPanes(): void
+    /** @param class-string<SymfonyCommandRunner|RevoltRunner> $driver */
+    #[TestWith([SymfonyCommandRunner::class])]
+    #[TestWith([RevoltRunner::class])]
+    public function testBorrowedCreationAndNumericSplitReturnUsableExactPanes(string $driver): void
     {
-        $owner = Server::createPrivate(TmuxFixture::executable());
+        $runner = new $driver();
+        $owner = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
         $path = $owner->socketPath;
         self::assertNotNull($path);
-        $server = Server::connect(socketPath: $path, executable: TmuxFixture::executable());
+        $server = Server::connect(socketPath: $path, executable: TmuxFixture::executable(), runner: $runner);
         try {
             $session = $server->newSession('borrowed', Program::argv('cat', '-u'));
             self::assertSame(TmuxFixture::command($path, 'capture-pane', '-p', '-t', '%0'), $session->pane->capture());
@@ -76,16 +81,20 @@ final class ExactTargetTest extends TestCase
         }
     }
 
-    #[TestWith(['symlink'])]
-    #[TestWith(['directory'])]
-    public function testUnpinnableTargetsRefuseBeforeCreatingASessionOrSplitting(string $cause): void
+    /** @param class-string<SymfonyCommandRunner|RevoltRunner> $driver */
+    #[TestWith(['symlink', SymfonyCommandRunner::class])]
+    #[TestWith(['symlink', RevoltRunner::class])]
+    #[TestWith(['directory', SymfonyCommandRunner::class])]
+    #[TestWith(['directory', RevoltRunner::class])]
+    public function testUnpinnableTargetsRefuseBeforeCreatingASessionOrSplitting(string $cause, string $driver): void
     {
-        $owner = Server::createPrivate(TmuxFixture::executable());
+        $runner = new $driver();
+        $owner = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
         $path = $owner->socketPath;
         self::assertNotNull($path);
         $directory = TmuxFixture::privateDirectory();
         $name = $directory . '/socket';
-        $server = Server::connect(socketPath: $name, executable: TmuxFixture::executable());
+        $server = Server::connect(socketPath: $name, executable: TmuxFixture::executable(), runner: $runner);
         try {
             $owner->newSession('existing', Program::argv('cat', '-u'));
             if ($cause === 'symlink') {

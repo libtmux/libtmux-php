@@ -6,6 +6,7 @@ namespace LibTmux\Tests\Integration;
 
 use LibTmux\Exception\Cancelled;
 use LibTmux\Exception\CommandFailed;
+use LibTmux\Exception\EndpointUnavailable;
 use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnsupportedVersion;
@@ -16,14 +17,177 @@ use LibTmux\Transport\CommandResult;
 use LibTmux\Transport\Deadline;
 use LibTmux\Transport\DispatchState;
 use LibTmux\Transport\OutputPolicy;
+use LibTmux\Transport\RevoltRunner;
 use LibTmux\Transport\SymfonyCommandRunner;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Revolt\EventLoop;
 use RuntimeException;
 use Symfony\Component\Process\Process;
+use Throwable;
 
 final class OwnershipTest extends TestCase
 {
+    public function testStartupWaitAndConcurrentClosesLeaveTheApplicationLoopRunnable(): void
+    {
+        $directory = TmuxFixture::privateDirectory();
+        $launcher = $directory . '/tmux';
+        $duringStartup = false;
+        $watchers = EventLoop::getIdentifiers();
+        $timer = EventLoop::repeat(0.005, static function () use ($directory, &$duringStartup): void {
+            if (is_file($directory . '/starting') && !is_file($directory . '/ready')) {
+                $duringStartup = true;
+            }
+        });
+        $owner = null;
+        try {
+            $source = "#!/bin/sh\nif [ \"\$2\" = -D ]; then\n    touch " . escapeshellarg($directory . '/starting') . "\n    sleep 0.15\n    touch " . escapeshellarg($directory . '/ready') . "\nfi\nexec " . escapeshellarg(TmuxFixture::executable()) . ' "$@"' . "\n";
+            file_put_contents($launcher, $source);
+            chmod($launcher, 0o700);
+            $owner = Server::createPrivate(executable: $launcher, runner: new RevoltRunner());
+            self::assertTrue($duringStartup, 'No timer fired before the daemon bound its socket.');
+            $owner->newSession('one');
+            self::assertNotNull($owner->socketPath);
+            $socket = $owner->socketPath;
+            $pid = trim(TmuxFixture::command($socket, 'display-message', '-p', '#{pid}'));
+            $second = false;
+            $suspension = EventLoop::getSuspension();
+            EventLoop::defer(static function () use ($owner, $socket, &$second, $suspension): void {
+                try {
+                    $owner->raw(['display-message', '-p', '#{pid}']);
+                    self::fail('An operation ran while close was in progress.');
+                } catch (EndpointUnavailable) {
+                }
+                $owner->close();
+                self::assertDirectoryDoesNotExist(dirname($socket));
+                $second = true;
+                $suspension->resume();
+            });
+            $owner->close();
+            $suspension->suspend();
+            self::assertTrue($second);
+            self::assertDirectoryDoesNotExist('/proc/' . $pid);
+        } finally {
+            $owner?->close();
+            EventLoop::cancel($timer);
+            foreach ([$launcher, $directory . '/starting', $directory . '/ready'] as $file) {
+                if (file_exists($file)) {
+                    unlink($file);
+                }
+            }
+            rmdir($directory);
+        }
+        self::assertSame($watchers, EventLoop::getIdentifiers());
+    }
+
+    public function testACancellationCallbackCannotCloseItsOwnServer(): void
+    {
+        $owner = Server::createPrivate(executable: TmuxFixture::executable(), runner: new RevoltRunner());
+        try {
+            $owner->newSession('still-alive');
+            try {
+                $owner->raw(['display-message', '-p', '#{pid}'], cancelled: static function () use ($owner): bool {
+                    $owner->close();
+                    return false;
+                });
+                self::fail('A callback closed its in-flight handle.');
+            } catch (LogicException $failure) {
+                self::assertStringContainsString('callback', $failure->getMessage());
+            }
+            self::assertSame("still-alive\n", $owner->raw(['display-message', '-p', '#{session_name}']));
+        } finally {
+            $owner->close();
+        }
+    }
+
+    public function testTwoServersUsingOneRunnerHaveSeparateChildAllowances(): void
+    {
+        $directory = TmuxFixture::privateDirectory();
+        $gate = $directory . '/hold';
+        $shared = new RevoltRunner();
+        $servers = $replies = $errors = [];
+        $watchers = EventLoop::getIdentifiers();
+        $end = Deadline::afterSeconds(5);
+        try {
+            foreach (['a', 'b'] as $name) {
+                $file = $directory . '/' . $name;
+                $script = "#!/bin/sh\n"
+                    . 'if [ "$5" = if-shell ] && [ -e ' . escapeshellarg($gate) . " ]; then\n"
+                    . '    touch ' . escapeshellarg($file . '-') . "\$\$\n"
+                    . '    while [ -e ' . escapeshellarg($gate) . " ]; do sleep 0.01; done\nfi\n"
+                    . 'exec ' . escapeshellarg(TmuxFixture::executable()) . ' "$@"' . "\n";
+                file_put_contents($file, $script);
+                chmod($file, 0o700);
+                $servers[$name] = Server::createPrivate($file, $end, runner: $shared);
+                $servers[$name]->newSession($name);
+            }
+            touch($gate);
+            foreach ($servers as $name => $server) {
+                for ($i = 0; $i < 8; ++$i) {
+                    EventLoop::defer(static function () use ($server, $name, &$replies, &$errors, $end): void {
+                        try {
+                            $replies[$name][] = $server->raw(['display-message', '-p', '#{pid}'], $end);
+                        } catch (Throwable $failure) {
+                            $errors[] = $failure;
+                        }
+                    });
+                }
+            }
+            $start = Deadline::afterSeconds(1.5);
+            do {
+                $shared->processes->delay(0.005);
+                $a = glob($directory . '/a-*');
+                $b = glob($directory . '/b-*');
+                self::assertIsArray($a);
+                self::assertIsArray($b);
+            } while ((count($a) < 7 || count($b) < 7) && $start->remainingSeconds() > 0);
+            self::assertCount(7, $a);
+            self::assertCount(7, $b);
+            unlink($gate);
+            while (count($replies['a'] ?? []) + count($replies['b'] ?? []) + count($errors) < 16) {
+                $end->check();
+                $shared->processes->delay(0.005);
+            }
+            self::assertSame([], $errors);
+            self::assertCount(1, array_unique($replies['a']));
+            self::assertCount(1, array_unique($replies['b']));
+            self::assertNotSame($replies['a'][0], $replies['b'][0]);
+        } finally {
+            if (is_file($gate)) {
+                unlink($gate);
+            }
+            foreach ($servers as $server) {
+                $server->close();
+            }
+            foreach (glob($directory . '/*') ?: [] as $file) {
+                unlink($file);
+            }
+            rmdir($directory);
+        }
+        self::assertSame($watchers, EventLoop::getIdentifiers());
+    }
+
+    public function testDroppingTheLastServerHandleReapsItsOwnedDaemon(): void
+    {
+        foreach ([new SymfonyCommandRunner(), new RevoltRunner()] as $runner) {
+            $owner = Server::createPrivate(executable: TmuxFixture::executable(), runner: $runner);
+            $path = $owner->socketPath;
+            self::assertNotNull($path);
+            $pid = trim(TmuxFixture::command($path, 'display-message', '-p', '#{pid}'));
+            try {
+                unset($owner);
+                gc_collect_cycles();
+                self::assertDirectoryDoesNotExist('/proc/' . $pid);
+                self::assertDirectoryDoesNotExist(dirname($path));
+            } finally {
+                if (file_exists($path)) {
+                    TmuxFixture::command($path, 'kill-server');
+                }
+            }
+        }
+    }
+
     public function testPrivateDaemonDropsParentSocketSelectors(): void
     {
         $names = ['TMUX', 'TMUX_PANE', 'LIBTMUX_SOCKET', 'LIBTMUX_SOCKET_PATH', 'LIBTMUX_SOCKET_NAME'];

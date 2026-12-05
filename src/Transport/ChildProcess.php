@@ -27,6 +27,9 @@ final class ChildProcess
     private ?Closure $wake = null;
     private int $offset = 0;
     private ?int $exitedAt = null;
+    private int $activeConsumers = 0;
+    private int $consumersSince = 0;
+    private int $drainAllowance = 250_000_000;
     private ?int $exitCode = null;
     private ?int $terminationSignal = null;
     private ?Throwable $failure = null;
@@ -224,7 +227,7 @@ final class ChildProcess
         }
         if ($this->exitedAt !== null) {
             $this->closeInput();
-            if (hrtime(true) - $this->exitedAt > 250_000_000 && $this->pipes !== []) {
+            if ($this->activeConsumers === 0 && hrtime(true) - $this->exitedAt > $this->drainAllowance && $this->pipes !== []) {
                 $this->failure ??= new TransportFailure('The direct child exited while a descendant held its output pipe open.', DispatchState::Started);
                 $this->closePipe(1);
                 $this->closePipe(2);
@@ -295,7 +298,23 @@ final class ChildProcess
             $left -= strlen($bytes);
             $consumer = $fd === 1 ? $this->onStdout : $this->onStderr;
             if ($consumer !== null && $this->failure === null) {
-                $this->scope->invoke(static fn() => $consumer($bytes));
+                $this->consume($consumer, $bytes);
+            }
+        }
+    }
+
+    /** @param Closure(string): void $consumer */
+    private function consume(Closure $consumer, string $bytes): void
+    {
+        if (++$this->activeConsumers === 1) {
+            $this->consumersSince = hrtime(true);
+        }
+        try {
+            $this->scope->invoke(static fn() => $consumer($bytes));
+        } finally {
+            if (--$this->activeConsumers === 0 && $this->exitedAt !== null) {
+                // A suspended consumer owns its pipe. Only time available to drain counts toward the descendant cutoff.
+                $this->drainAllowance += hrtime(true) - max($this->exitedAt, $this->consumersSince);
             }
         }
     }

@@ -15,6 +15,7 @@ use LibTmux\Transport\ActionReply;
 use LibTmux\Transport\Deadline;
 use LibTmux\Transport\DispatchState;
 use LibTmux\Transport\Key;
+use LibTmux\Transport\ProcessScope;
 use LibTmux\Transport\Program;
 use LibTmux\Transport\ShellCommand;
 
@@ -32,6 +33,7 @@ final readonly class PaneTarget
         public PaneId|PaneRef $target,
         private Closure $dispatch,
         private Closure $bind,
+        private ProcessScope $processes = new ProcessScope(),
     ) {
         $this->id = $target instanceof PaneRef ? $target->id : $target;
     }
@@ -41,7 +43,9 @@ final readonly class PaneTarget
      *
      * @param (callable(): bool)|null $cancelled
      * @throws \LibTmux\Exception\TargetGone Select a surviving pane in a fresh snapshot.
-     * @throws \LibTmux\Exception\StaleReference Reconnect and obtain a reference from the current daemon.
+     * @throws \LibTmux\Exception\StaleReference Take a new snapshot on the handle and select the intended pane again.
+     * @throws \LibTmux\Exception\UnverifiableTarget Open the actual socket in a trusted directory and observe the pane there.
+     * @example ../examples/recover-reference.php
      * @throws TransportFailure Check the endpoint and dispatch state when the target cannot be verified.
      * @see https://libtmux.org/en/tmux/latest/manual/capture-pane/
      * @example ../examples/split-and-capture.php
@@ -142,8 +146,8 @@ final readonly class PaneTarget
             if ($reply->result->stdout !== "0\n") {
                 throw new PaneDied('The pane died before the screen wait completed.');
             }
-            $deadline->check($cancelled);
-            usleep((int) min(10_000, $deadline->remainingSeconds() * 1_000_000));
+            $this->processes->check($deadline, $cancelled);
+            $this->processes->delay(min(0.01, $deadline->remainingSeconds()));
         } while (true);
     }
 }

@@ -34,6 +34,6 @@ trait TargetsPanes
             $id = $target instanceof PaneRef ? $target->id : $target;
 
             return new ActionReply($this->guardedCommand($arguments, $identity, $deadline, $cancelled, $id->value), $identity);
-        }, $this->pane(...));
+        }, $this->pane(...), $this->processes);
     }
 }

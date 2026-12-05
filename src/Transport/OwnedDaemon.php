@@ -12,7 +12,6 @@ use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Support\TmuxVersion;
 use RuntimeException;
-use Symfony\Component\Process\Process;
 use Throwable;
 
 /** @internal */
@@ -24,8 +23,9 @@ final class OwnedDaemon
     private ?array $socketIdentity = null;
     private bool $verified = false;
     private bool $hasConfig = false;
+    private bool $collectDiagnostics = true;
     private bool $closed = false;
-    private readonly Process $process;
+    private ?ChildProcess $process = null;
     private string $startupStdout = '';
     private string $startupStderr = '';
     public readonly Endpoint $endpoint;
@@ -36,19 +36,14 @@ final class OwnedDaemon
         private readonly string $directory,
         public readonly string $generation,
         private readonly CommandRunner $runner,
+        private readonly ProcessScope $processes,
     ) {
         $socket = $directory . '/s';
         $this->endpoint = Endpoint::privateSocket($executable, $socket);
-        $this->process = new Process(
-            [$executable, '-u', '-D', '-f', $directory . '/tmux.conf', '-S', $socket],
-            env: $this->endpoint->environment,
-            timeout: null,
-        );
-        $this->process->disableOutput();
     }
 
     /** @param (callable(): bool)|null $cancelled */
-    public static function start(string $executable, Deadline $deadline, ?callable $cancelled, CommandRunner $runner): self
+    public static function start(string $executable, Deadline $deadline, ?callable $cancelled, CommandRunner $runner, ProcessScope $processes): self
     {
         Endpoint::validateArgument($executable, 'tmux executable');
         $executable = Endpoint::executablePath($executable);
@@ -84,7 +79,7 @@ final class OwnedDaemon
 
         $owner = null;
         try {
-            $owner = new self($executable, $directory, $generation, $runner);
+            $owner = new self($executable, $directory, $generation, $runner, $processes);
             $config = $directory . '/tmux.conf';
             $owner->hasConfig = true;
             if (!chmod($directory, 0o700)
@@ -92,17 +87,16 @@ final class OwnedDaemon
                 || !chmod($config, 0o600)) {
                 throw new RuntimeException("Cannot configure the private tmux directory '$directory'.");
             }
-            $deadline->check($cancelled);
-            $stdout = &$owner->startupStdout;
-            $stderr = &$owner->startupStderr;
-            $owner->process->start(static function (string $pipe, string $bytes) use (&$stdout, &$stderr): void {
-                if ($pipe === Process::OUT) {
-                    $stdout = substr($stdout . substr($bytes, -4096), -4096);
-                } else {
-                    $stderr = substr($stderr . substr($bytes, -4096), -4096);
-                }
-            });
+            $owner->process = $processes->open(
+                [$executable, '-u', '-D', '-f', $config, '-S', $directory . '/s'],
+                $deadline,
+                $owner->endpoint->environment,
+                $cancelled,
+                static fn(string $bytes) => $owner->retainDiagnostic($owner->startupStdout, $bytes),
+                static fn(string $bytes) => $owner->retainDiagnostic($owner->startupStderr, $bytes),
+            );
             $owner->awaitStartup($deadline, $cancelled);
+            $owner->discardDiagnostics();
             self::removeFile($config);
             $owner->hasConfig = false;
 
@@ -110,7 +104,7 @@ final class OwnedDaemon
         } catch (Throwable $failure) {
             try {
                 if ($owner !== null) {
-                    if (!$owner->verified && $owner->process->isRunning()) {
+                    if (!$owner->verified && $owner->process?->isRunning()) {
                         // Cancellation may arrive just as tmux binds. Identify that socket before stopping the child.
                         try {
                             $owner->awaitStartup(Deadline::afterSeconds(0.25), null, true);
@@ -130,19 +124,40 @@ final class OwnedDaemon
         }
     }
 
+    private function retainDiagnostic(string &$buffer, string $bytes): void
+    {
+        if ($this->collectDiagnostics) {
+            $this->processes->reserveBytes(min(strlen($bytes), 4096 - strlen($buffer)), DispatchState::Started);
+            $buffer = substr($buffer . substr($bytes, -4096), -4096);
+        }
+    }
+
+    private function discardDiagnostics(): void
+    {
+        $this->collectDiagnostics = false;
+        $this->processes->releaseBytes(strlen($this->startupStdout) + strlen($this->startupStderr));
+        $this->startupStdout = $this->startupStderr = '';
+    }
+
     /** @param (callable(): bool)|null $cancelled */
     private function awaitStartup(Deadline $deadline, ?callable $cancelled, bool $cleanup = false): void
     {
         $socket = $this->directory . '/s';
         $anchor = $this->directory . '/owned-socket';
         $prefix = 'libtmux-private-' . $this->generation . '-';
-        $runner = $cleanup ? new SymfonyCommandRunner() : $this->runner;
+        $runner = $cleanup && !$this->runner instanceof ScopedCommandRunner ? new SymfonyCommandRunner() : $this->runner;
+        $process = $this->process ?? throw new RuntimeException('The private tmux child has not started.');
         $match = '#{==:#{' . self::GENERATION_OPTION . '},' . $this->generation . '}';
         $format = $prefix . '#{version}/#{pid}/#{start_time}/' . $match;
         while (true) {
-            $deadline->check($cancelled);
-            if (!$this->process->isRunning()) {
-                $status = $this->process->getExitCode() ?? -1;
+            $this->processes->check($deadline, $cancelled, DispatchState::Started);
+            $running = $process->isRunning();
+            if (($failure = $process->failure()) !== null) {
+                throw $failure;
+            }
+            if (!$running) {
+                $process->wait($deadline, $cancelled);
+                $status = $process->exitCode() ?? -1;
                 throw new CommandFailed("Private tmux exited during startup with status $status.", $status, $this->startupStdout, $this->startupStderr);
             }
             clearstatcache(true, $socket);
@@ -168,7 +183,7 @@ final class OwnedDaemon
                 $error = $result->stderr;
                 $pattern = '~\Aunknown command: ' . $prefix . '([^/\r\n]+)/([1-9][0-9]*)/[0-9]+/1\n\z~';
                 if ($result->exitCode === 1 && $result->terminationSignal === null && $result->stdout === '' && preg_match($pattern, $error, $observed) === 1
-                    && $observed[2] === (string) $this->process->getPid()) {
+                    && $observed[2] === (string) $process->pid) {
                     $this->verified = true;
                     TmuxVersion::requireCore($observed[1]);
                     clearstatcache(true, $socket);
@@ -185,7 +200,7 @@ final class OwnedDaemon
                     throw new RuntimeException('Cannot identify the private tmux daemon.');
                 }
             }
-            usleep(1_000);
+            $this->processes->delay(min(0.001, $deadline->remainingSeconds()));
         }
     }
 
@@ -193,7 +208,7 @@ final class OwnedDaemon
     {
         // A configured launcher may delay its ordinary clients. Reuse the exact Linux foreground image
         // only after identifying a native tmux server running our complete private startup arguments.
-        $proc = '/proc/' . $this->process->getPid();
+        $proc = '/proc/' . $this->process?->pid;
         $exe = $proc . '/exe';
         $path = @readlink($exe);
         $cmdline = @file_get_contents($proc . '/cmdline');
@@ -213,8 +228,9 @@ final class OwnedDaemon
         if ($this->closed) {
             return;
         }
+        $this->discardDiagnostics();
+        $this->process?->close();
         $this->lease?->close();
-        $this->process->stop(0.25);
         $socket = $this->directory . '/s';
         $anchor = $this->directory . '/owned-socket';
         clearstatcache();
