@@ -1,12 +1,44 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
     "name": "libtmux/libtmux-php",
-    "description": "PHP client library for tmux (package scaffold).",
+    "description": "Typed snapshots, pane selections and commands for tmux.",
     "type": "library",
     "license": "proprietary",
     "keywords": ["tmux", "terminal", "libtmux"],
     "require": {
-        "php": "^8.4"
+        "php": "^8.4",
+        "symfony/process": "^7.4 || ^8.0"
+    },
+    "require-dev": {
+        "php-cs-fixer/shim": "^3.95",
+        "phpstan/phpstan": "^2.3",
+        "phpunit/phpunit": "^13.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "LibTmux\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "LibTmux\\Tests\\": "tests/"
+        }
+    },
+    "archive": {
+        "exclude": [
+            "/.superpowers",
+            "/.phpstan.cache",
+            "/.phpunit.cache",
+            "/build",
+            "/dist",
+            "/vendor"
+        ]
+    },
+    "config": {
+        "platform": {
+            "php": "8.4.1"
+        },
+        "sort-packages": true
     },
     "support": {
         "issues": "https://github.com/libtmux/libtmux-php/issues",
