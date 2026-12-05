@@ -1,5 +1,8 @@
 # Agent instructions
 
+This repository contains the PHP client library for tmux. Composer installs
+the runtime, executable examples and API reference.
+
 ## Making changes
 
 - Check the branch, remotes, and working tree before editing. Preserve

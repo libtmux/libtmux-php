@@ -42,6 +42,7 @@
         "test:integration": "phpunit --testsuite integration --exclude-group unsupported-daemon",
         "format": "php-cs-fixer fix",
         "format:check": "php-cs-fixer check --diff",
+        "examples": "@php scripts/examples.php",
         "docs:api": "@php scripts/site/export.php --check",
         "generated:check": [
             "@php scripts/generate-fields.php --check",
