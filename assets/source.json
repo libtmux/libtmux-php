@@ -1,0 +1,284 @@
+{
+  "repository": "https://github.com/libtmux/assets",
+  "revision": "6a3dae171442d315a303fb4d194c5c7c02b98cc9",
+  "language": "php",
+  "variant": "library",
+  "files": [
+    {
+      "source": "assets/php/library/logo.svg",
+      "path": "assets/logo.svg",
+      "bytes": 5876,
+      "sha256": "0a36f7810a5eb8fae8c5d4f5ddc0159a9d675e7d3e302159e5a676bf2af1b541"
+    },
+    {
+      "source": "assets/php/library/logo-16.png",
+      "path": "assets/logo-16.png",
+      "bytes": 590,
+      "sha256": "edbb97edf4744bc516cf3b6d906d836b97870fae91e9c695f2fe3fa10a012a50"
+    },
+    {
+      "source": "assets/php/library/logo-24.png",
+      "path": "assets/logo-24.png",
+      "bytes": 769,
+      "sha256": "5832c415601e354a7f510fdd37d12f94c319952a59bfccf78dade2cdad16ab0e"
+    },
+    {
+      "source": "assets/php/library/logo-32.png",
+      "path": "assets/logo-32.png",
+      "bytes": 1031,
+      "sha256": "7ceceaffb456ae0495221be10781481ddcc34b365294d4128ef60230cbbdb018"
+    },
+    {
+      "source": "assets/php/library/logo-48.png",
+      "path": "assets/logo-48.png",
+      "bytes": 1487,
+      "sha256": "15cee367367e5b2488f3cbfb6d75d2bbacf26d3d5ca4cfbb14a295c755fc6226"
+    },
+    {
+      "source": "assets/php/library/logo-64.png",
+      "path": "assets/logo-64.png",
+      "bytes": 1914,
+      "sha256": "0ae6b3c5f05a4153284ca4b58ce25fd8157a2db07b5a6e27fa93d3384199fae8"
+    },
+    {
+      "source": "assets/php/library/logo-96.png",
+      "path": "assets/logo-96.png",
+      "bytes": 2717,
+      "sha256": "ea3980270dc350ef352827c6f1b6f4cf7b35baf705d811b1e4bc52fcc5129a07"
+    },
+    {
+      "source": "assets/php/library/logo-128.png",
+      "path": "assets/logo-128.png",
+      "bytes": 3621,
+      "sha256": "63a1e3ed48321c09d6ece9dc7401dcffd8862e113630884b5c18faebfbacf597"
+    },
+    {
+      "source": "assets/php/library/logo-144.png",
+      "path": "assets/logo-144.png",
+      "bytes": 4082,
+      "sha256": "a8c7b1fdf74f6e0e876abf1c70d464dd2f74a58c49983042757f18f76faeb238"
+    },
+    {
+      "source": "assets/php/library/logo-152.png",
+      "path": "assets/logo-152.png",
+      "bytes": 4238,
+      "sha256": "812a0df05f6054dff3de9957ed828cc720f09055eee14d278d6c67fb46b354a1"
+    },
+    {
+      "source": "assets/php/library/logo-167.png",
+      "path": "assets/logo-167.png",
+      "bytes": 4704,
+      "sha256": "1f712938e296d9eb664894f469db936d2ce88673ec9e333f2bc69b39ff15425d"
+    },
+    {
+      "source": "assets/php/library/logo-180.png",
+      "path": "assets/logo-180.png",
+      "bytes": 5152,
+      "sha256": "f4e1c3af2db5929eb2debc6067267d49493f852ac16f076b9e9b442d3079daaf"
+    },
+    {
+      "source": "assets/php/library/logo-192.png",
+      "path": "assets/logo-192.png",
+      "bytes": 5472,
+      "sha256": "09614c2f9ca9dc95370fe187c003faf6001773403f177762b9eb85d445fa1345"
+    },
+    {
+      "source": "assets/php/library/logo-256.png",
+      "path": "assets/logo-256.png",
+      "bytes": 7425,
+      "sha256": "db068951cc4958285ebd3eeaef90c45d8140c7d3afc57f3a6b52074055ed4da9"
+    },
+    {
+      "source": "assets/php/library/logo-384.png",
+      "path": "assets/logo-384.png",
+      "bytes": 11487,
+      "sha256": "390420ceadbe7fac13a1b8d8de69bf5350bf3508183d1cc3ae5e4be8d5bd685a"
+    },
+    {
+      "source": "assets/php/library/logo-512.png",
+      "path": "assets/logo-512.png",
+      "bytes": 15904,
+      "sha256": "bc7de8e338b7ce673edab531a8566a1a2ea32d98b0f54d3696ba11cb95cd88e1"
+    },
+    {
+      "source": "assets/php/library/logo-1024.png",
+      "path": "assets/logo-1024.png",
+      "bytes": 36252,
+      "sha256": "bed4b02e94cfac72e72f857cfe1a66f21beef2e51c08d0243b6aea62203083af"
+    },
+    {
+      "source": "assets/php/library/favicon.ico",
+      "path": "assets/favicon.ico",
+      "bytes": 22527,
+      "sha256": "3694c0f7b2505efe115da19e0bfdba1ef031e210a204739d0774322b88ab8d37"
+    },
+    {
+      "source": "assets/php/library/safari-pinned-tab.svg",
+      "path": "assets/safari-pinned-tab.svg",
+      "bytes": 617,
+      "sha256": "cb97fd2b56b4b53e7997ba1fb3e3c7ee0669a438f0c9fb30479d13b59b5fbe45"
+    },
+    {
+      "source": "assets/php/library/apple-touch-icon-light.png",
+      "path": "assets/apple-touch-icon-light.png",
+      "bytes": 3756,
+      "sha256": "e8333d6b81c000dda379a3064abc655a151b7cbd4f76f2358ffb12f593c3f7e5"
+    },
+    {
+      "source": "assets/php/library/app-icon-1024-light.png",
+      "path": "assets/app-icon-1024-light.png",
+      "bytes": 27838,
+      "sha256": "402b3f0cc5f7c3dccd9ebdfd48a402343ab54438d2212a6361c6213cee3191a7"
+    },
+    {
+      "source": "assets/php/library/maskable-192-light.png",
+      "path": "assets/maskable-192-light.png",
+      "bytes": 3019,
+      "sha256": "b8c1581fc9f55223513fcf6f93e03b34f07944936508da62c38f32b8a34e7139"
+    },
+    {
+      "source": "assets/php/library/maskable-512-light.png",
+      "path": "assets/maskable-512-light.png",
+      "bytes": 9143,
+      "sha256": "53b345a2e70b0ee22983bde9f969c99fe0d478863b5c6c3d9c7cab637ea341a2"
+    },
+    {
+      "source": "assets/php/library/mstile-150-light.png",
+      "path": "assets/mstile-150-light.png",
+      "bytes": 2946,
+      "sha256": "483e1ddd16242699d1f377a225604ca7edd480d8a0a188336fc662c7d10ef595"
+    },
+    {
+      "source": "assets/php/library/mstile-310-light.png",
+      "path": "assets/mstile-310-light.png",
+      "bytes": 6374,
+      "sha256": "f4138234325cb54393702c56b2d6b47baa39826a3a704fd7a9a4418cb40f1154"
+    },
+    {
+      "source": "assets/php/library/opengraph-light.png",
+      "path": "assets/opengraph-light.png",
+      "bytes": 27136,
+      "sha256": "49b7f2e2d1fa67f1ea8c814f35ab24261dc3d07e792e134ca2462af97c6db52b"
+    },
+    {
+      "source": "assets/php/library/opengraph-light.jpg",
+      "path": "assets/opengraph-light.jpg",
+      "bytes": 45987,
+      "sha256": "6c2bcd0633c9edc7b31087b8c05e3b1bc89c8c7c508d9e88da1c9212dc5a6067"
+    },
+    {
+      "source": "assets/php/library/twitter-light.png",
+      "path": "assets/twitter-light.png",
+      "bytes": 26954,
+      "sha256": "f16bea84529f1d9a187bf331ea1a336d564bcfe98226efad21569559f30d4dc2"
+    },
+    {
+      "source": "assets/php/library/social-square-light.png",
+      "path": "assets/social-square-light.png",
+      "bytes": 31667,
+      "sha256": "38ccba26082a1180deb2cca8978cdfff5285749dcfad3a894b8c8494a95127d3"
+    },
+    {
+      "source": "assets/php/library/github-social-light.png",
+      "path": "assets/github-social-light.png",
+      "bytes": 26815,
+      "sha256": "4e2c3a81e0088047cb05f4307cf5efb92b72b23b2da3989ff67492aa41118d81"
+    },
+    {
+      "source": "assets/php/library/github-social-light.png",
+      "path": ".github/social-preview.png",
+      "bytes": 26815,
+      "sha256": "4e2c3a81e0088047cb05f4307cf5efb92b72b23b2da3989ff67492aa41118d81"
+    },
+    {
+      "source": "assets/php/library/site.webmanifest",
+      "path": "assets/site.webmanifest",
+      "bytes": 715,
+      "sha256": "3d6c2a00b92e01fa5d7c2076a99d6f882dba6f6caaac01e61a7851b8d2a8b101"
+    },
+    {
+      "source": "assets/php/library/browserconfig.xml",
+      "path": "assets/browserconfig.xml",
+      "bytes": 238,
+      "sha256": "f675a3d4a748abe0b7c6c59804ca8486272ab8ccb48f743b109dfd85ed7bc1c0"
+    },
+    {
+      "source": "assets/php/library/apple-touch-icon-dark.png",
+      "path": "assets/apple-touch-icon-dark.png",
+      "bytes": 3786,
+      "sha256": "e3abedef7a5b8c20572e8dfa7e38504c2e133b465e3b88a2f209dd03a049f59d"
+    },
+    {
+      "source": "assets/php/library/app-icon-1024-dark.png",
+      "path": "assets/app-icon-1024-dark.png",
+      "bytes": 28150,
+      "sha256": "6901f95f290dfb1879f76c801442a9e07888162723bbe3ec4ada64e207602fbd"
+    },
+    {
+      "source": "assets/php/library/maskable-192-dark.png",
+      "path": "assets/maskable-192-dark.png",
+      "bytes": 3053,
+      "sha256": "6d426a9e562a201136b99b4225394e4622898cf08dc395766d62e2519dc0efb3"
+    },
+    {
+      "source": "assets/php/library/maskable-512-dark.png",
+      "path": "assets/maskable-512-dark.png",
+      "bytes": 9228,
+      "sha256": "b5fea7fe15c198a03e7a46d4651a0757d11273aaca5f457526759a81facb74b3"
+    },
+    {
+      "source": "assets/php/library/mstile-150-dark.png",
+      "path": "assets/mstile-150-dark.png",
+      "bytes": 2971,
+      "sha256": "ed9b71e17c3abf181682de29fa5fab188549a0bc2c97e4f75dae3662fd8bde72"
+    },
+    {
+      "source": "assets/php/library/mstile-310-dark.png",
+      "path": "assets/mstile-310-dark.png",
+      "bytes": 6441,
+      "sha256": "6c9d37931daf4a77498037047cf5b2a35c2c3052ec3a29df02f06fa7ba4a2673"
+    },
+    {
+      "source": "assets/php/library/opengraph-dark.png",
+      "path": "assets/opengraph-dark.png",
+      "bytes": 27462,
+      "sha256": "ff39481cab23a25c73b3948b606cd0c3b27eb0a16cbef578ec312d76a8eb6709"
+    },
+    {
+      "source": "assets/php/library/opengraph-dark.jpg",
+      "path": "assets/opengraph-dark.jpg",
+      "bytes": 43828,
+      "sha256": "6d7a0ea830118d8d39111f37f8f0af1e953d67b95025cd524efd6323f044be45"
+    },
+    {
+      "source": "assets/php/library/twitter-dark.png",
+      "path": "assets/twitter-dark.png",
+      "bytes": 27255,
+      "sha256": "35659d9fc21092c5bdcbd1fabdd3c913ac296d5c5973e86de33ad852820f6414"
+    },
+    {
+      "source": "assets/php/library/social-square-dark.png",
+      "path": "assets/social-square-dark.png",
+      "bytes": 31892,
+      "sha256": "866e1bfa58c9fea07a97c615586fa318111e62124fa8041507a91fbc59494303"
+    },
+    {
+      "source": "assets/php/library/github-social-dark.png",
+      "path": "assets/github-social-dark.png",
+      "bytes": 27006,
+      "sha256": "ddad5c8777ad45425f7ef8faec9d021fd07fd55d688972343118e6380e9354fa"
+    },
+    {
+      "source": "assets/php/library/site-dark.webmanifest",
+      "path": "assets/site-dark.webmanifest",
+      "bytes": 713,
+      "sha256": "d5b9adb45f3963ef7d6680c89cec83aada3761514ff26e50fb9503cdc64bc14e"
+    },
+    {
+      "source": "assets/php/library/browserconfig-dark.xml",
+      "path": "assets/browserconfig-dark.xml",
+      "bytes": 236,
+      "sha256": "807d721fef4db4ce76796979365a76ba49e1d4e71aae9cb6eda5174a33202b0a"
+    }
+  ]
+}
