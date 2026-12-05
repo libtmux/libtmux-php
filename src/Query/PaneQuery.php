@@ -44,12 +44,19 @@ final readonly class PaneQuery
     }
 
     /**
-     * Read matching physical panes from a fresh observation.
+     * Capture a full server snapshot and return the matching physical panes.
+     *
+     * When the snapshot contains panes and the plan has a native predicate,
+     * fetch checks a separate tmux candidate listing against the snapshot's
+     * pane rows in order. Changed candidates or a missing current target can
+     * trigger a fresh query attempt. Up to three query attempts share the deadline.
+     * If the last session disappears, a stable empty recapture returns an empty selection.
      *
      * @param (callable(): bool)|null $cancelled
      * @return Selection<Pane>
      * @throws UnsupportedPushdown Inspect {@link self::explain()} or allow automatic fallback.
-     * @throws \LibTmux\Exception\IncompleteSnapshot Retry a query whose native candidates changed across capture attempts.
+     * @throws \LibTmux\Exception\IncompleteSnapshot The snapshot or native candidate check could not stabilize within its attempt limit.
+     * @throws \LibTmux\Exception\CommandFailed Inspect {@link \LibTmux\Exception\CommandFailed::diagnostics()} for tmux diagnostics.
      * @phpstan-impure
      */
     public function fetch(Pushdown $policy = Pushdown::Auto, ?Deadline $deadline = null, ?callable $cancelled = null): Selection

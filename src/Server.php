@@ -323,6 +323,13 @@ final class Server
         return $this->guardedCommand($arguments, $identity, $deadline, $cancelled)->stdout;
     }
 
+    private static function isMissingListingTarget(CommandFailed $failure): bool
+    {
+        return $failure->dispatch === DispatchState::Replied && $failure->exitCode === 1
+            && $failure->terminationSignal === null
+            && $failure->diagnostics() === ['stdout' => '', 'stderr' => "no current target\n"];
+    }
+
     /**
      * @param non-empty-list<string> $arguments Validated action or listing arguments.
      * @return array{non-empty-list<string>, string, string} Client argv and both refusal tokens.

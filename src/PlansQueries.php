@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LibTmux;
 
+use LibTmux\Exception\CommandFailed;
 use LibTmux\Exception\IncompleteSnapshot;
 use LibTmux\Exception\StaleReference;
 use LibTmux\Format\Records;
@@ -44,6 +45,11 @@ trait PlansQueries
                 try {
                     $records->feed($this->listing(['list-panes', '-a', '-f', $plan->nativePredicate, '-F', '"#{q:pane_id}"'], $identity, $deadline, $cancelled));
                 } catch (StaleReference) {
+                    continue;
+                } catch (CommandFailed $failure) {
+                    if (!self::isMissingListingTarget($failure)) {
+                        throw $failure;
+                    }
                     continue;
                 }
                 $ids = array_column($records->finish(), 0);

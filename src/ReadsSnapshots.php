@@ -75,7 +75,7 @@ trait ReadsSnapshots
             } catch (StaleReference $changed) {
                 $diagnostics[] = $changed->getMessage();
             } catch (CommandFailed $failure) {
-                if ($failure->diagnostics()['stderr'] !== "no current target\n") {
+                if (!self::isMissingListingTarget($failure)) {
                     throw $failure;
                 }
                 $diagnostics[] = 'The current session disappeared during capture.';
