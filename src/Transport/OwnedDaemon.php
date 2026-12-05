@@ -145,7 +145,7 @@ final class OwnedDaemon
         $socket = $this->directory . '/s';
         $anchor = $this->directory . '/owned-socket';
         $prefix = 'libtmux-private-' . $this->generation . '-';
-        $runner = $cleanup && !$this->runner instanceof ScopedCommandRunner ? new SymfonyCommandRunner() : $this->runner;
+        $runner = $cleanup && !$this->runner instanceof ScopedCommandRunner ? new SyncCommandRunner() : $this->runner;
         $process = $this->process ?? throw new RuntimeException('The private tmux child has not started.');
         $match = '#{==:#{' . self::GENERATION_OPTION . '},' . $this->generation . '}';
         $format = $prefix . '#{version}/#{pid}/#{start_time}/' . $match;

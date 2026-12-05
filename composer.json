@@ -7,14 +7,14 @@
     "keywords": ["tmux", "terminal", "libtmux"],
     "require": {
         "php": "^8.4",
-        "php-64bit": "*",
-        "symfony/process": "^7.4 || ^8.0"
+        "php-64bit": "*"
     },
     "require-dev": {
         "php-cs-fixer/shim": "^3.95",
         "phpstan/phpstan": "^2.3",
         "phpunit/phpunit": "^13.4",
-        "revolt/event-loop": "^1"
+        "revolt/event-loop": "^1",
+        "symfony/process": "^7.4 || ^8.0"
     },
     "suggest": {
         "revolt/event-loop": "Install ^1 to run nonblocking tmux operations on a Revolt event loop."

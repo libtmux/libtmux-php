@@ -7,6 +7,7 @@ namespace LibTmux\Transport;
 use Closure;
 use Fiber;
 use LibTmux\Exception\EndpointUnavailable;
+use LibTmux\Exception\TransportFailure;
 use LogicException;
 use Revolt\EventLoop\Driver;
 use Throwable;
@@ -91,6 +92,40 @@ final class ProcessScope
     }
 
     /**
+     * @param non-empty-list<string> $argv
+     * @param array<string, string|false> $environment
+     * @param (callable(): bool)|null $cancelled
+     */
+    public function run(array $argv, Deadline $deadline, array $environment, string $stdin, ?callable $cancelled, OutputPolicy $output): CommandResult
+    {
+        $start = hrtime(true);
+        $stdout = new CommandOutput('stdout', $output->stdoutLimit, $output->tailBytes, $output->onStdout, $this);
+        $stderr = new CommandOutput('stderr', $output->stderrLimit, $output->tailBytes, $output->onStderr, $this);
+        $size = strlen($stdin);
+        $this->beginCommand($size);
+        $child = null;
+        try {
+            $child = $this->spawn($argv, $deadline, $environment, $stdin, $cancelled, $stdout->receive(...), $stderr->receive(...));
+            $child->wait($deadline, $cancelled);
+            $exit = $child->exitCode();
+            if ($exit === null) {
+                throw new TransportFailure('The child exited without a status.', DispatchState::Started);
+            }
+
+            return new CommandResult($argv, $exit, $stdout->bytes, $stderr->bytes, (hrtime(true) - $start) / 1_000_000_000, $child->terminationSignal());
+        } catch (Throwable $failure) {
+            try {
+                $child?->close();
+            } catch (Throwable) {
+                // Preserve the operation's first failure. An unreaped child stays with its handle.
+            }
+            throw $failure;
+        } finally {
+            $this->endCommand($size + strlen($stdout->bytes) + strlen($stderr->bytes));
+        }
+    }
+
+    /**
      * Hold stdin open until closeInput() for a daemon, control observer or PTY holder.
      * @param non-empty-list<string> $argv
      * @param array<string, string|false> $environment
@@ -119,7 +154,7 @@ final class ProcessScope
      * @param (callable(string): void)|null $onStderr
      * @param (callable(): void)|null $onEnd
      */
-    public function spawn(
+    private function spawn(
         array $argv,
         Deadline $deadline,
         array $environment,
@@ -129,8 +164,8 @@ final class ProcessScope
         ?callable $onStderr,
         ?callable $onEnd = null,
     ): ChildProcess {
-        $environment = ChildProcess::environment($argv, $environment);
         $cwd = getcwd();
+        $environment = ChildProcess::environment($argv, $environment);
         $this->budget->acquire($this, $stdin === null, $deadline, $cancelled, ChildProcess::requestBytes($argv, $environment));
         try {
             $child = new ChildProcess(
@@ -152,24 +187,13 @@ final class ProcessScope
         return $child;
     }
 
-    /** @param (callable(): bool)|null $cancelled */
-    public function acquireFinite(Deadline $deadline, ?callable $cancelled, int $requestBytes): void
-    {
-        $this->budget->acquire($this, false, $deadline, $cancelled, $requestBytes);
-    }
-
-    public function releaseFinite(): void
-    {
-        $this->budget->release($this);
-    }
-
     public function reaped(ChildProcess $child): void
     {
         unset($this->children[$child->pid]);
         $this->budget->release($this);
     }
 
-    public function beginCommand(int $inputBytes): void
+    private function beginCommand(int $inputBytes): void
     {
         $this->assertOutsideCallback();
         $this->requireOpen(DispatchState::NotStarted);
@@ -177,7 +201,7 @@ final class ProcessScope
         ++$this->commands;
     }
 
-    public function endCommand(int $pendingBytes): void
+    private function endCommand(int $pendingBytes): void
     {
         $this->releaseBytes($pendingBytes);
         --$this->commands;

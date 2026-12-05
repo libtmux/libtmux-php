@@ -32,7 +32,7 @@ final class AdmissionTest extends TestCase
         $directory = TmuxFixture::privateDirectory();
         $program = 'tmux-probe-' . bin2hex(random_bytes(8));
         $file = $directory . '/' . $program;
-        $path = getenv('PATH');
+        $environment = $_ENV;
         $open = static function (string $executable) use ($owned, $directory): void {
             $handle = $owned ? Server::createPrivate($executable) : Server::connect(socketPath: $directory . '/missing', executable: $executable);
             try {
@@ -42,7 +42,7 @@ final class AdmissionTest extends TestCase
             }
         };
         try {
-            putenv('PATH=' . $directory . ':' . $path);
+            $_ENV['PATH'] = $directory . PATH_SEPARATOR . getenv('PATH');
             foreach ([$program, $file] as $executable) {
                 try {
                     $open($executable);
@@ -65,7 +65,7 @@ final class AdmissionTest extends TestCase
                 }
             }
         } finally {
-            putenv($path === false ? 'PATH' : 'PATH=' . $path);
+            $_ENV = $environment;
             if (is_file($file)) {
                 unlink($file);
             }
@@ -80,9 +80,9 @@ final class AdmissionTest extends TestCase
         self::assertNotNull($path);
         $directory = TmuxFixture::privateDirectory();
         $name = 'tmux-' . bin2hex(random_bytes(8));
-        $originalPath = getenv('PATH');
+        $environment = $_ENV;
         try {
-            putenv('PATH=' . $directory . ':' . $originalPath);
+            $_ENV['PATH'] = $directory . PATH_SEPARATOR . getenv('PATH');
             $borrower = Server::connect(socketPath: $path, executable: $name);
             file_put_contents($directory . '/' . $name, "#!/bin/sh\nexec " . escapeshellarg(TmuxFixture::executable()) . ' "$@"' . "\n");
             chmod($directory . '/' . $name, 0o700);
@@ -92,7 +92,7 @@ final class AdmissionTest extends TestCase
                 $borrower->close();
             }
         } finally {
-            putenv($originalPath === false ? 'PATH' : 'PATH=' . $originalPath);
+            $_ENV = $environment;
             $owner->close();
             unlink($directory . '/' . $name);
             rmdir($directory);

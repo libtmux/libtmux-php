@@ -36,7 +36,7 @@ use LibTmux\Transport\ProcessScope;
 use LibTmux\Transport\RawCommand;
 use LibTmux\Transport\ScopedCommandRunner;
 use LibTmux\Transport\SocketLease;
-use LibTmux\Transport\SymfonyCommandRunner;
+use LibTmux\Transport\SyncCommandRunner;
 use Throwable;
 
 final class Server
@@ -92,7 +92,7 @@ final class Server
         ?string $socketPath = null,
         ?string $socketName = null,
         string $executable = 'tmux',
-        CommandRunner $runner = new SymfonyCommandRunner(),
+        CommandRunner $runner = new SyncCommandRunner(),
     ): self {
         [$runner, $processes] = self::bindRunner($runner);
 
@@ -114,7 +114,7 @@ final class Server
         string $executable = 'tmux',
         ?Deadline $deadline = null,
         ?callable $cancelled = null,
-        CommandRunner $runner = new SymfonyCommandRunner(),
+        CommandRunner $runner = new SyncCommandRunner(),
     ): self {
         [$runner, $processes] = self::bindRunner($runner);
         $daemon = OwnedDaemon::start($executable, $deadline ?? Deadline::afterSeconds(5), $cancelled, $runner, $processes);

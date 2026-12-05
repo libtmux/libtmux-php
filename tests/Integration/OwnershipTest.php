@@ -17,10 +17,12 @@ use LibTmux\Transport\CommandResult;
 use LibTmux\Transport\Deadline;
 use LibTmux\Transport\DispatchState;
 use LibTmux\Transport\OutputPolicy;
+use LibTmux\Transport\Program;
 use LibTmux\Transport\RevoltRunner;
 use LibTmux\Transport\SymfonyCommandRunner;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Revolt\EventLoop;
 use RuntimeException;
@@ -29,6 +31,54 @@ use Throwable;
 
 final class OwnershipTest extends TestCase
 {
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testOwnedPaneInheritsApplicationAndOsEnvironment(bool $live): void
+    {
+        $directory = TmuxFixture::privateDirectory();
+        $receipt = $directory . '/environment';
+        $names = ['LIBTMUX_PANE_APP', 'LIBTMUX_PANE_COLLIDE', 'LIBTMUX_PANE_PUTENV', 'LIBTMUX_PANE_EMPTY',
+            'LIBTMUX_PANE_SERVER_ONLY', 'SYMFONY_DOTENV_VARS'];
+        $savedEnv = $_ENV;
+        $savedServer = $_SERVER;
+        $savedOs = array_map(getenv(...), $names);
+        $server = null;
+        try {
+            $_ENV[$names[0]] = 'app-only';
+            $_ENV[$names[1]] = 'application-wins';
+            $_ENV[$names[3]] = '';
+            $_SERVER[$names[4]] = 'server-only';
+            unset($_ENV[$names[2]], $_ENV[$names[5]]);
+            putenv($names[1] . '=os-shadow');
+            putenv($names[2] . '=putenv-only');
+            putenv($names[5] . '=' . implode(',', [$names[0], $names[2], 'TMUX_PANE']));
+            $tmux = TmuxFixture::executable();
+            $server = $live ? Server::createPrivate($tmux, runner: new RevoltRunner()) : Server::createPrivate($tmux);
+            $program = <<<'PHP'
+                file_put_contents($argv[1], serialize(array_map(getenv(...), array_slice($argv, 2))));
+                echo "environment recorded\n";
+                fgets(STDIN);
+                PHP;
+            $target = $server->newSession('env', Program::argv(PHP_BINARY, '-r', $program, '--', $receipt, ...$names));
+            $target->pane->waitForText('environment recorded', Deadline::afterSeconds(3));
+            self::assertSame(
+                serialize(['app-only', 'application-wins', 'putenv-only', '', false, $names[0] . ',' . $names[2]]),
+                file_get_contents($receipt),
+            );
+        } finally {
+            $server?->close();
+            $_ENV = $savedEnv;
+            $_SERVER = $savedServer;
+            foreach ($names as $index => $name) {
+                putenv($savedOs[$index] === false ? $name : $name . '=' . $savedOs[$index]);
+            }
+            if (is_file($receipt)) {
+                unlink($receipt);
+            }
+            rmdir($directory);
+        }
+    }
+
     public function testStartupWaitAndConcurrentClosesLeaveTheApplicationLoopRunnable(): void
     {
         $directory = TmuxFixture::privateDirectory();

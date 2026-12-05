@@ -16,8 +16,10 @@ use LibTmux\Transport\Deadline;
 use LibTmux\Transport\DispatchState;
 use LibTmux\Transport\OutputPolicy;
 use LibTmux\Transport\RevoltRunner;
+use LibTmux\Transport\ScopedCommandRunner;
 use LibTmux\Transport\SymfonyCommandRunner;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Revolt\EventLoop;
 use RuntimeException;
 use PHPUnit\Framework\TestCase;
@@ -210,13 +212,143 @@ final class CommandRunnerTest extends TestCase
             chdir($directory);
             putenv('LIBTMUX_INHERIT_TEST=inherited');
             $source = 'fclose(STDOUT); usleep(10000); fwrite(STDERR, serialize([getcwd(),getenv("LIBTMUX_INHERIT_TEST"),getenv("PATH"),getenv("EMPTY")]));';
-            $reply = (new $engine())->run([PHP_BINARY, '-r', $source], Deadline::afterSeconds(2), ['PATH' => false, 'EMPTY' => '']);
+            $reply = (new $engine())->run(
+                [PHP_BINARY, '-r', $source],
+                Deadline::afterSeconds(2),
+                ['PATH' => false, 'EMPTY' => ''],
+                cancelled: static function () use ($cwd): bool {
+                    chdir($cwd);
+                    putenv('LIBTMUX_INHERIT_TEST=changed during admission');
+                    return false;
+                },
+            );
             self::assertSame('', $reply->stdout);
             self::assertSame(serialize([$directory, 'inherited', false, '']), $reply->stderr);
         } finally {
             putenv($original === false ? 'LIBTMUX_INHERIT_TEST' : 'LIBTMUX_INHERIT_TEST=' . $original);
             chdir($cwd);
             rmdir($directory);
+        }
+    }
+
+    /** @param class-string<CommandRunner> $engine */
+    #[DataProvider('engines')]
+    public function testUsesTheChildSearchPathForBareExecutables(string $engine): void
+    {
+        $directory = TmuxFixture::privateDirectory();
+        $executable = 'libtmux-path-fixture';
+        $parentPath = $directory . '/parent path';
+        $childPath = $directory . '/child path';
+        $cwd = getcwd();
+        self::assertIsString($cwd);
+        $originalPath = getenv('PATH');
+        $originalEnv = $_ENV;
+        try {
+            mkdir($parentPath);
+            mkdir($childPath);
+            foreach ([$parentPath => 'parent', $childPath => 'child'] as $path => $marker) {
+                $launcher = $path . '/' . $executable;
+                file_put_contents($launcher, "#!/bin/sh\nprintf '%s' '$marker'\nexit 23\n");
+                chmod($launcher, 0o700);
+            }
+            putenv('PATH=' . $parentPath);
+            unset($_ENV['PATH']);
+            chdir($directory);
+            $runner = new $engine();
+            self::assertInstanceOf(ScopedCommandRunner::class, $runner);
+            $argv = [$executable];
+            $deadline = Deadline::afterSeconds(2);
+            $parent = $runner->run($argv, $deadline);
+            $child = $runner->run($argv, $deadline, ['PATH' => 'child path']);
+            $residentOutput = '';
+            $resident = $runner->processes->open($argv, $deadline, ['PATH' => 'child path'], onStdout: static function (string $bytes) use (&$residentOutput): void {
+                $residentOutput .= $bytes;
+            });
+            $resident->wait($deadline, null);
+            self::assertSame('parent', $parent->stdout);
+            self::assertSame('child', $child->stdout);
+            self::assertSame('child', $residentOutput);
+            self::assertSame($argv, $child->argv);
+            self::assertSame(23, $child->exitCode);
+            self::assertSame($parentPath, getenv('PATH'));
+
+            chdir($childPath);
+            $current = $runner->run($argv, $deadline, ['PATH' => '']);
+            self::assertSame('child', $current->stdout);
+            try {
+                $runner->run($argv, $deadline, ['PATH' => false]);
+                self::fail('The child found the executable after its PATH was removed.');
+            } catch (TransportFailure $failure) {
+                self::assertSame(DispatchState::NotStarted, $failure->dispatch);
+            }
+        } finally {
+            chdir($cwd);
+            putenv($originalPath === false ? 'PATH' : 'PATH=' . $originalPath);
+            $_ENV = $originalEnv;
+            unlink($parentPath . '/' . $executable);
+            unlink($childPath . '/' . $executable);
+            rmdir($parentPath);
+            rmdir($childPath);
+            rmdir($directory);
+        }
+    }
+
+    /** @param class-string<CommandRunner> $engine */
+    #[DataProvider('engines')]
+    public function testRunnersInheritApplicationEnvironment(string $engine): void
+    {
+        $prefix = 'LIBTMUX_TEST_ENV_';
+        $osNames = [$prefix . 'OS', $prefix . 'REMOVE', 'SYMFONY_DOTENV_VARS', $prefix . 'PUTENV'];
+        $savedOs = array_map(getenv(...), $osNames);
+        $savedEnv = $_ENV;
+        $savedServer = $_SERVER;
+        try {
+            putenv($osNames[0] . '=os');
+            putenv($osNames[1] . '=remove from OS');
+            putenv($osNames[2] . '=' . $prefix . 'PUTENV,' . $prefix . 'REMOVE');
+            putenv($osNames[3] . '=putenv only');
+            $_ENV = array_replace($_ENV, [
+                $prefix . 'APP' => 'app',
+                $prefix . 'OS' => 'app wins',
+                $prefix . 'OVERRIDE' => 'app cannot replace override',
+                $prefix . 'REMOVE' => 'app cannot restore removed variable',
+                $prefix . 'EMPTY' => '',
+                $prefix . 'NUMBER' => 23,
+                $prefix . 'FALSE' => false,
+                $prefix . 'NULL' => null,
+                $prefix . 'ARRAY' => ['not an environment value'],
+                $prefix . 'STRINGABLE' => new class {
+                    public function __toString(): string
+                    {
+                        return 'application string';
+                    }
+                },
+                'SYMFONY_DOTENV_VARS' => implode(',', [$prefix . 'APP', $prefix . 'OVERRIDE', $prefix . 'REMOVE', $prefix . 'OS']),
+            ]);
+            $_SERVER[$prefix . 'SERVER'] = 'server-only';
+            $names = ['APP', 'OS', 'OVERRIDE', 'REMOVE', 'EMPTY', 'NUMBER', 'FALSE', 'NULL', 'ARRAY', 'STRINGABLE', 'SERVER', 'PUTENV'];
+            $source = 'echo serialize(array_map(getenv(...), array_slice($argv, 1)));';
+            $argv = [PHP_BINARY, '-r', $source, '--', ...array_map(static fn(string $name): string => $prefix . $name, $names), 'SYMFONY_DOTENV_VARS'];
+            $runner = new $engine();
+            $overrides = [$prefix . 'OVERRIDE' => 'explicit', $prefix . 'REMOVE' => false];
+            $expected = ['app', 'app wins', 'explicit', false, '', '23', false, '', false, 'application string', false, 'putenv only'];
+            $composed = $runner->run($argv, Deadline::afterSeconds(2), $overrides);
+            self::assertSame(serialize([...$expected, $prefix . 'APP,' . $prefix . 'OS']), $composed->stdout);
+
+            unset($_ENV['SYMFONY_DOTENV_VARS']);
+            $inherited = $runner->run($argv, Deadline::afterSeconds(2), $overrides);
+            self::assertSame(serialize([...$expected, $prefix . 'PUTENV']), $inherited->stdout);
+
+            foreach ([$prefix . 'REMOVE', false] as $marker) {
+                $reply = $runner->run($argv, Deadline::afterSeconds(2), $overrides + ['SYMFONY_DOTENV_VARS' => $marker]);
+                self::assertSame(serialize([...$expected, $marker]), $reply->stdout);
+            }
+        } finally {
+            $_ENV = $savedEnv;
+            $_SERVER = $savedServer;
+            foreach ($osNames as $index => $name) {
+                putenv($savedOs[$index] === false ? $name : $name . '=' . $savedOs[$index]);
+            }
         }
     }
 
@@ -306,6 +438,32 @@ final class CommandRunnerTest extends TestCase
         }
     }
 
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testOutputFailureSurvivesALaterCancellation(bool $yieldDuringCheck): void
+    {
+        $failure = new RuntimeException('The output consumer failed.');
+        $observed = false;
+        $policy = new OutputPolicy(onStdout: static function () use (&$observed, $failure): never {
+            $observed = true;
+            throw $failure;
+        });
+        $cancelled = static function () use (&$observed, $yieldDuringCheck): bool {
+            if ($yieldDuringCheck) {
+                $wait = EventLoop::getSuspension();
+                EventLoop::delay(0.025, static fn() => $wait->resume());
+                $wait->suspend();
+            }
+            return $observed;
+        };
+        try {
+            (new RevoltRunner())->run(['/usr/bin/printf', 'x'], Deadline::afterSeconds(2), cancelled: $cancelled, output: $policy);
+            self::fail('A failed output consumer returned a result.');
+        } catch (RuntimeException $caught) {
+            self::assertSame($failure, $caught);
+        }
+    }
+
     /** @return array<string, array{bool, bool}> */
     public static function slowConsumers(): array
     {
@@ -358,7 +516,55 @@ final class CommandRunnerTest extends TestCase
         self::assertSame($descriptors, scandir('/proc/self/fd'));
     }
 
-    public function testADescendantHoldingStdoutCannotKeepTheDirectChildOrLoopAlive(): void
+    /** @param class-string<CommandRunner> $engine */
+    #[DataProvider('engines')]
+    public function testDescendantOutputIsDrainedAfterTheDirectChildExits(string $engine): void
+    {
+        if (!function_exists('pcntl_fork')) {
+            self::markTestSkipped('This control needs pcntl_fork in the child.');
+        }
+        $source = <<<'PHP'
+            $pid = pcntl_fork();
+            if ($pid === -1) {
+                exit(70);
+            }
+            if ($pid === 0) {
+                usleep(100000);
+                fwrite(STDOUT, "\0late\xff");
+                fwrite(STDERR, "late stderr");
+                exit(0);
+            }
+            fwrite(STDOUT, "direct stdout");
+            fwrite(STDERR, "direct stderr");
+            exit(23);
+            PHP;
+        $result = (new $engine())->run([PHP_BINARY, '-r', $source], Deadline::afterSeconds(2));
+        self::assertSame(DispatchState::Replied, $result->dispatch);
+        self::assertSame(23, $result->exitCode);
+        self::assertSame("direct stdout\0late\xff", $result->stdout);
+        self::assertSame('direct stderrlate stderr', $result->stderr);
+    }
+
+    /** @param class-string<CommandRunner> $engine */
+    #[DataProvider('engines')]
+    public function testCollectsTheReplyWhenAChildClosesStdinEarly(string $engine): void
+    {
+        $reply = (new $engine())->run(
+            [PHP_BINARY, '-r', 'fclose(STDIN); echo "ready"; exit(23);'],
+            Deadline::afterSeconds(2),
+            stdin: str_repeat('x', 1_048_576),
+        );
+        self::assertSame(DispatchState::Replied, $reply->dispatch);
+        self::assertSame(23, $reply->exitCode);
+        self::assertSame('ready', $reply->stdout);
+    }
+
+    /** @param class-string<CommandRunner> $engine */
+    #[TestWith([SymfonyCommandRunner::class, false])]
+    #[TestWith([SymfonyCommandRunner::class, true])]
+    #[TestWith([RevoltRunner::class, false])]
+    #[TestWith([RevoltRunner::class, true])]
+    public function testADescendantHoldingStdoutCannotKeepTheDirectChildOrLoopAlive(string $engine, bool $signal): void
     {
         if (!function_exists('pcntl_fork')) {
             self::markTestSkipped('This control needs pcntl_fork in the child.');
@@ -366,15 +572,31 @@ final class CommandRunnerTest extends TestCase
         $directory = TmuxFixture::privateDirectory();
         $done = $directory . '/done';
         $release = $directory . '/release';
-        $runner = new RevoltRunner();
+        $runner = new $engine();
         $watchers = EventLoop::getIdentifiers();
         try {
-            $source = 'if (pcntl_fork() === 0) { $end = hrtime(true) + 3_000_000_000; while (!is_file($argv[1]) && hrtime(true) < $end) {usleep(1000);} touch($argv[2]); }';
+            $source = <<<'PHP'
+                if (pcntl_fork() === 0) {
+                    $end = hrtime(true) + 3_000_000_000;
+                    while (!is_file($argv[1]) && hrtime(true) < $end) {
+                        usleep(1000);
+                    }
+                    touch($argv[2]);
+                    exit(0);
+                }
+                if ($argv[3] === 'signal') {
+                    pcntl_exec('/bin/sh', ['-c', 'kill -TERM $$']);
+                    exit(70);
+                }
+                exit(23);
+                PHP;
             try {
-                $runner->run([PHP_BINARY, '-r', $source, '--', $release, $done], Deadline::afterSeconds(2));
+                $runner->run([PHP_BINARY, '-r', $source, '--', $release, $done, $signal ? 'signal' : 'exit'], Deadline::afterSeconds(2));
                 self::fail('An open descendant pipe produced a complete receipt.');
             } catch (TransportFailure $error) {
                 self::assertSame(DispatchState::Started, $error->dispatch);
+                self::assertSame($signal ? 143 : 23, $error->exitCode);
+                self::assertSame($signal ? 15 : null, $error->terminationSignal);
                 self::assertStringContainsString('descendant held', $error->getMessage());
                 self::assertFileDoesNotExist($done);
                 self::assertSame($watchers, EventLoop::getIdentifiers());

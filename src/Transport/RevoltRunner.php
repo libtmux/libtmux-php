@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace LibTmux\Transport;
 
 use Composer\InstalledVersions;
-use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnsupportedFeature;
 use Revolt\EventLoop;
-use Throwable;
 
 /** Runs direct argv commands on the application's Revolt event loop. */
 final class RevoltRunner implements ScopedCommandRunner
@@ -46,31 +44,6 @@ final class RevoltRunner implements ScopedCommandRunner
         ?callable $cancelled = null,
         OutputPolicy $output = new OutputPolicy(),
     ): CommandResult {
-        $start = hrtime(true);
-        $scope = $this->processes;
-        $out = new CommandOutput('stdout', $output->stdoutLimit, $output->tailBytes, $output->onStdout, $scope);
-        $err = new CommandOutput('stderr', $output->stderrLimit, $output->tailBytes, $output->onStderr, $scope);
-        $size = strlen($stdin);
-        $scope->beginCommand($size);
-        $child = null;
-        try {
-            $child = $scope->spawn($argv, $deadline, $environment, $stdin, $cancelled, $out->receive(...), $err->receive(...));
-            $child->wait($deadline, $cancelled);
-            $exit = $child->exitCode();
-            if ($exit === null) {
-                throw new TransportFailure('The child exited without a status.', DispatchState::Started);
-            }
-
-            return new CommandResult($argv, $exit, $out->bytes, $err->bytes, (hrtime(true) - $start) / 1_000_000_000, $child->terminationSignal());
-        } catch (Throwable $failure) {
-            try {
-                $child?->close();
-            } catch (Throwable) {
-                // Preserve the operation's first failure. An unreaped child stays with its handle.
-            }
-            throw $failure;
-        } finally {
-            $scope->endCommand($size + strlen($out->bytes) + strlen($err->bytes));
-        }
+        return $this->processes->run($argv, $deadline, $environment, $stdin, $cancelled, $output);
     }
 }

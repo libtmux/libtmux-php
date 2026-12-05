@@ -8,12 +8,14 @@ use Closure;
 use InvalidArgumentException;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnreapedChild;
+use Stringable;
 use Throwable;
 
 /** @internal A direct child. Its first terminal wait status and each pipe's EOF are independent. */
 final class ChildProcess
 {
     private const int BYTES_PER_TURN = 65_536;
+    private const string DEFAULT_SEARCH_PATH = '/bin:/usr/bin';
 
     public readonly int $pid;
     /** @var resource|null */
@@ -53,6 +55,12 @@ final class ChildProcess
         private ?Closure $onStderr,
         private ?Closure $onEnd,
     ) {
+        $path = $environment['PATH'] ?? null;
+        if (!str_contains($argv[0], '/') && ($path === null || $path !== getenv('PATH', local_only: true))) {
+            // PHP builds using posix_spawnp may search the parent's PATH instead of the child's.
+            $argv[0] = self::findExecutable($argv[0], $path, $cwd)
+                ?? throw new TransportFailure('The child executable was not found on its PATH.');
+        }
         // PHP omits empty associative values. A list of name=value strings preserves them.
         $pairs = [];
         foreach ($environment as $name => $value) {
@@ -89,6 +97,24 @@ final class ChildProcess
         }
     }
 
+    public static function findExecutable(string $executable, ?string $path, ?string $cwd): ?string
+    {
+        clearstatcache();
+        $hasDirectory = str_contains($executable, '/');
+        $directories = $hasDirectory ? [''] : explode(PATH_SEPARATOR, $path ?? self::DEFAULT_SEARCH_PATH);
+        foreach ($directories as $directory) {
+            $file = $hasDirectory ? $executable : ($directory === '' ? '.' : $directory) . '/' . $executable;
+            if ($cwd !== null && !str_starts_with($file, '/')) {
+                $file = $cwd . '/' . $file;
+            }
+            if (is_file($file) && is_executable($file)) {
+                return $file;
+            }
+        }
+
+        return null;
+    }
+
     /**
      * @param non-empty-list<string> $argv
      * @param array<string, string|false> $overrides
@@ -102,6 +128,10 @@ final class ChildProcess
             }
         }
         $environment = getenv();
+        $cli = in_array(PHP_SAPI, ['cli', 'phpdbg', 'embed'], true);
+        if (!$cli) {
+            $environment = self::webEnvironment($environment);
+        }
         foreach ($overrides as $name => $value) {
             if ($name === '' || strpbrk($name, "=\0") !== false || ($value !== false && str_contains($value, "\0"))) {
                 throw new InvalidArgumentException('Invalid child environment entry.');
@@ -112,8 +142,69 @@ final class ChildProcess
                 $environment[$name] = $value;
             }
         }
+        if ($cli) {
+            $environment = self::applicationEnvironment($overrides) + $environment;
+        }
+        if (isset($environment['SYMFONY_DOTENV_VARS']) && !isset($overrides['SYMFONY_DOTENV_VARS'])) {
+            // Keep caller overrides authoritative when the child loads Dotenv.
+            $names = explode(',', $environment['SYMFONY_DOTENV_VARS']);
+            $environment['SYMFONY_DOTENV_VARS'] = implode(',', array_diff($names, array_keys($overrides)));
+        }
 
         return $environment;
+    }
+
+    /**
+     * @param array<string, string|false> $overrides
+     * @return array<string, string>
+     */
+    private static function applicationEnvironment(array $overrides): array
+    {
+        $environment = [];
+        foreach ($_ENV as $key => $value) {
+            $name = (string) $key;
+            if (isset($overrides[$name]) || $value === false
+                || in_array($name, ['', 'argc', 'argv', 'ARGC', 'ARGV'], true)
+                || strpbrk($name, "=\0") !== false
+                || ($value !== null && !is_scalar($value) && !$value instanceof Stringable)) {
+                continue;
+            }
+            $value = (string) $value;
+            if (!str_contains($value, "\0")) {
+                $environment[$name] = $value;
+            }
+        }
+        return $environment;
+    }
+
+    /**
+     * @param array<string, string> $environment
+     * @return array<string, string>
+     */
+    private static function webEnvironment(array $environment): array
+    {
+        $inherited = [];
+        foreach (array_keys($environment) as $key) {
+            $name = (string) $key;
+            // CGI can put request metadata in the OS environment itself.
+            if (str_starts_with($name, 'HTTP_') || str_starts_with($name, 'ORIG_') || str_starts_with($name, 'REDIRECT_')
+                || in_array($name, [
+                    'AUTH_TYPE', 'CONTENT_LENGTH', 'CONTENT_TYPE', 'DOCUMENT_ROOT', 'DOCUMENT_URI', 'GATEWAY_INTERFACE',
+                    'HTTPS', 'PATH_INFO', 'PATH_TRANSLATED', 'PHP_AUTH_DIGEST', 'PHP_AUTH_PW', 'PHP_AUTH_USER', 'PHP_SELF',
+                    'QUERY_STRING', 'REMOTE_ADDR', 'REMOTE_HOST', 'REMOTE_IDENT', 'REMOTE_PORT', 'REMOTE_USER',
+                    'REQUEST_METHOD', 'REQUEST_SCHEME', 'REQUEST_TIME', 'REQUEST_TIME_FLOAT', 'REQUEST_URI',
+                    'SCRIPT_FILENAME', 'SCRIPT_NAME', 'SCRIPT_URI', 'SCRIPT_URL', 'SERVER_ADDR', 'SERVER_ADMIN',
+                    'SERVER_NAME', 'SERVER_PORT', 'SERVER_PROTOCOL', 'SERVER_SIGNATURE', 'SERVER_SOFTWARE',
+                ], true)) {
+                continue;
+            }
+            // FastCGI also overlays request values when getenv() is called without a name.
+            $value = getenv($name, local_only: true);
+            if (is_string($value)) {
+                $inherited[$name] = $value;
+            }
+        }
+        return $inherited;
     }
 
     /**
@@ -160,8 +251,15 @@ final class ChildProcess
     public function wait(Deadline $deadline, ?callable $cancelled): void
     {
         do {
-            $this->scope->check($deadline, $cancelled, DispatchState::Started);
-            $this->poll();
+            if ($this->failure === null) {
+                try {
+                    $this->scope->check($deadline, $cancelled, DispatchState::Started);
+                } catch (Throwable $interruption) {
+                    // A cancellation callback can suspend while a pipe consumer fails.
+                    throw $this->failure ?? $interruption;
+                }
+                $this->poll();
+            }
             if ($this->failure !== null) {
                 throw $this->failure;
             }
@@ -228,7 +326,12 @@ final class ChildProcess
         if ($this->exitedAt !== null) {
             $this->closeInput();
             if ($this->activeConsumers === 0 && hrtime(true) - $this->exitedAt > $this->drainAllowance && $this->pipes !== []) {
-                $this->failure ??= new TransportFailure('The direct child exited while a descendant held its output pipe open.', DispatchState::Started);
+                $this->failure ??= new TransportFailure(
+                    'The direct child exited while a descendant held its output pipe open.',
+                    DispatchState::Started,
+                    $this->exitCode,
+                    $this->terminationSignal,
+                );
                 $this->closePipe(1);
                 $this->closePipe(2);
             }
@@ -272,7 +375,9 @@ final class ChildProcess
         $size = min(self::BYTES_PER_TURN, strlen($this->input) - $this->offset);
         $written = @fwrite($this->pipes[0], substr($this->input, $this->offset, $size));
         if ($written === false) {
-            throw new TransportFailure('The child closed stdin before all input was delivered.', DispatchState::Started);
+            // A command can return a complete reply after declining the rest of its input.
+            $this->closeInput();
+            return;
         }
         $this->offset += $written;
         if ($this->offset === strlen($this->input)) {

@@ -6,6 +6,7 @@ namespace LibTmux\Tests\Support;
 
 use LibTmux\Transport\Deadline;
 use RuntimeException;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 final class TmuxFixture
@@ -31,6 +32,41 @@ final class TmuxFixture
             putenv($key);
             unset($_ENV[$key], $_SERVER[$key]);
         }
+    }
+
+    /** Set PATH for programs that use the public server factory's default executable. */
+    public static function prepareExampleEnvironment(): void
+    {
+        self::clearAmbientSelectors();
+        $selected = self::executable();
+        if ($selected !== 'tmux') {
+            $binary = str_contains($selected, '/') ? $selected : (new ExecutableFinder())->find($selected);
+            if (!is_string($binary) || !is_file($binary) || !is_executable($binary)) {
+                throw new RuntimeException("Cannot execute the selected tmux: $selected.");
+            }
+            $directory = realpath(dirname($binary));
+            if ($directory === false) {
+                throw new RuntimeException("Cannot resolve the selected tmux directory: $selected.");
+            }
+            if (basename($binary) !== 'tmux') {
+                $path = $directory . '/' . basename($binary);
+                $directory = self::privateDirectory();
+                $launcher = $directory . '/tmux';
+                register_shutdown_function(static function () use ($directory, $launcher): void {
+                    if (is_file($launcher)) {
+                        unlink($launcher);
+                    }
+                    rmdir($directory);
+                });
+                file_put_contents($launcher, "#!/bin/sh\nexec " . escapeshellarg($path) . ' "$@"' . "\n");
+                chmod($launcher, 0o700);
+            }
+            $path = $directory . PATH_SEPARATOR . getenv('PATH');
+            putenv('PATH=' . $path);
+            $_ENV['PATH'] = $_SERVER['PATH'] = $path;
+        }
+        putenv('LIBTMUX_TEST_TMUX');
+        unset($_ENV['LIBTMUX_TEST_TMUX'], $_SERVER['LIBTMUX_TEST_TMUX']);
     }
 
     /** @return array<string, string|false> */
