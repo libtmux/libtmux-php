@@ -1,0 +1,237 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LibTmux\Transport;
+
+use Closure;
+use Fiber;
+use LibTmux\Exception\EndpointUnavailable;
+use LogicException;
+use Revolt\EventLoop\Driver;
+use Throwable;
+use WeakMap;
+
+/** @internal Owns the children, waits and callbacks of one server handle. */
+final class ProcessScope
+{
+    private readonly ProcessBudget $budget;
+    /** @var WeakMap<object, true> */
+    private readonly WeakMap $callbacks;
+    /** @var array<int, ChildProcess> */
+    private array $children = [];
+    private int $commands = 0;
+    private bool $closing = false;
+    private bool $closed = false;
+    private ?Throwable $closeFailure = null;
+
+    public function __construct(public readonly ?Driver $driver = null)
+    {
+        $this->budget = ProcessBudget::forDriver($driver);
+        $this->callbacks = new WeakMap();
+    }
+
+    /** @param (callable(): bool)|null $cancelled */
+    public function check(Deadline $deadline, ?callable $cancelled, DispatchState $state = DispatchState::NotStarted): void
+    {
+        $this->assertOutsideCallback();
+        $this->requireOpen($state);
+        $deadline->check($cancelled === null ? null : fn(): bool => $this->invoke($cancelled), $state);
+        if ($cancelled !== null) {
+            // A user callback can suspend while another fiber closes this handle.
+            $this->requireOpen($state);
+        }
+    }
+
+    private function requireOpen(DispatchState $state): void
+    {
+        if ($this->closing) {
+            throw new EndpointUnavailable('The tmux server handle is closing.', $state);
+        }
+    }
+
+    public function assertOutsideCallback(): void
+    {
+        if (isset($this->callbacks[Fiber::getCurrent() ?? $this])) {
+            throw new LogicException('A process callback cannot wait on its own server handle.');
+        }
+    }
+
+    /**
+     * @template T
+     * @param callable(): T $callback
+     * @return T
+     */
+    public function invoke(callable $callback): mixed
+    {
+        $fiber = Fiber::getCurrent() ?? $this;
+        $this->callbacks[$fiber] = true;
+        try {
+            return $callback();
+        } finally {
+            unset($this->callbacks[$fiber]);
+        }
+    }
+
+    public function delay(float $seconds): void
+    {
+        $this->assertOutsideCallback();
+        if ($this->driver === null) {
+            usleep((int) ceil($seconds * 1_000_000));
+
+            return;
+        }
+        $suspension = $this->driver->getSuspension();
+        $timer = $this->driver->delay($seconds, static fn() => $suspension->resume());
+        try {
+            $suspension->suspend();
+        } finally {
+            $this->driver->cancel($timer);
+        }
+    }
+
+    /**
+     * Hold stdin open until closeInput() for a daemon, control observer or PTY holder.
+     * @param non-empty-list<string> $argv
+     * @param array<string, string|false> $environment
+     * @param (callable(): bool)|null $cancelled
+     * @param (callable(string): void)|null $onStdout
+     * @param (callable(string): void)|null $onStderr
+     * @param (callable(): void)|null $onEnd Called once on stdout EOF or closure.
+     */
+    public function open(
+        array $argv,
+        Deadline $deadline,
+        array $environment = [],
+        ?callable $cancelled = null,
+        ?callable $onStdout = null,
+        ?callable $onStderr = null,
+        ?callable $onEnd = null,
+    ): ChildProcess {
+        return $this->spawn($argv, $deadline, $environment, null, $cancelled, $onStdout, $onStderr, $onEnd);
+    }
+
+    /**
+     * @param non-empty-list<string> $argv
+     * @param array<string, string|false> $environment
+     * @param (callable(): bool)|null $cancelled
+     * @param (callable(string): void)|null $onStdout
+     * @param (callable(string): void)|null $onStderr
+     * @param (callable(): void)|null $onEnd
+     */
+    public function spawn(
+        array $argv,
+        Deadline $deadline,
+        array $environment,
+        ?string $stdin,
+        ?callable $cancelled,
+        ?callable $onStdout,
+        ?callable $onStderr,
+        ?callable $onEnd = null,
+    ): ChildProcess {
+        $environment = ChildProcess::environment($argv, $environment);
+        $cwd = getcwd();
+        $this->budget->acquire($this, $stdin === null, $deadline, $cancelled, ChildProcess::requestBytes($argv, $environment));
+        try {
+            $child = new ChildProcess(
+                $this,
+                $argv,
+                $environment,
+                $cwd === false ? null : $cwd,
+                $stdin,
+                $onStdout === null ? null : Closure::fromCallable($onStdout),
+                $onStderr === null ? null : Closure::fromCallable($onStderr),
+                $onEnd === null ? null : Closure::fromCallable($onEnd),
+            );
+        } catch (Throwable $failure) {
+            $this->budget->release($this);
+            throw $failure;
+        }
+        $this->children[$child->pid] = $child;
+
+        return $child;
+    }
+
+    /** @param (callable(): bool)|null $cancelled */
+    public function acquireFinite(Deadline $deadline, ?callable $cancelled, int $requestBytes): void
+    {
+        $this->budget->acquire($this, false, $deadline, $cancelled, $requestBytes);
+    }
+
+    public function releaseFinite(): void
+    {
+        $this->budget->release($this);
+    }
+
+    public function reaped(ChildProcess $child): void
+    {
+        unset($this->children[$child->pid]);
+        $this->budget->release($this);
+    }
+
+    public function beginCommand(int $inputBytes): void
+    {
+        $this->assertOutsideCallback();
+        $this->requireOpen(DispatchState::NotStarted);
+        $this->reserveBytes($inputBytes);
+        ++$this->commands;
+    }
+
+    public function endCommand(int $pendingBytes): void
+    {
+        $this->releaseBytes($pendingBytes);
+        --$this->commands;
+    }
+
+    public function reserveBytes(int $bytes, DispatchState $dispatch = DispatchState::NotStarted): void
+    {
+        $this->budget->reserveBytes($bytes, $dispatch);
+    }
+
+    public function releaseBytes(int $bytes): void
+    {
+        $this->budget->releaseBytes($bytes);
+    }
+
+    public function reserveSubscription(): void
+    {
+        $this->budget->reserveSubscription();
+    }
+
+    public function releaseSubscription(): void
+    {
+        $this->budget->releaseSubscription();
+    }
+
+    public function close(): void
+    {
+        $this->assertOutsideCallback();
+        if (!$this->closing) {
+            $this->closing = true;
+            try {
+                foreach ($this->children as $child) {
+                    try {
+                        $child->close();
+                    } catch (Throwable $failure) {
+                        $this->closeFailure ??= $failure;
+                    }
+                }
+                $end = Deadline::afterSeconds(0.5);
+                while ($this->commands > 0 && $end->remainingSeconds() > 0) {
+                    $this->delay(min(0.005, $end->remainingSeconds()));
+                }
+                if ($this->commands > 0) {
+                    $this->closeFailure ??= new EndpointUnavailable('Cleanup expired while an application callback was suspended.', DispatchState::Started);
+                }
+            } finally {
+                $this->closed = true;
+            }
+        }
+        while (!$this->closed) {
+            $this->delay(0.001);
+        }
+        if ($this->closeFailure !== null) {
+            throw $this->closeFailure;
+        }
+    }
+}

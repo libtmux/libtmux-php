@@ -4,16 +4,28 @@ declare(strict_types=1);
 
 namespace LibTmux\Transport;
 
-use InvalidArgumentException;
-use LibTmux\Exception\OutputLimitExceeded;
 use LibTmux\Exception\TransportFailure;
 use Symfony\Component\Process\Exception\ExceptionInterface;
 use Symfony\Component\Process\Process;
 use Throwable;
 
-final class SymfonyCommandRunner implements LocalCommandRunner
+final class SymfonyCommandRunner implements ScopedCommandRunner
 {
     use ResolvesExecutables;
+
+    /** @internal */
+    public readonly ProcessScope $processes;
+
+    public function __construct()
+    {
+        $this->processes = new ProcessScope();
+    }
+
+    /** @internal */
+    public function forHandle(): self
+    {
+        return new self();
+    }
 
     public function run(
         array $argv,
@@ -23,76 +35,68 @@ final class SymfonyCommandRunner implements LocalCommandRunner
         ?callable $cancelled = null,
         OutputPolicy $output = new OutputPolicy(),
     ): CommandResult {
-        foreach ($argv as $argument) {
-            if (str_contains($argument, "\0")) {
-                throw new InvalidArgumentException('An OS argument cannot contain a NUL byte.');
-            }
-        }
-        foreach ($environment as $name => $value) {
-            if ($name === '' || strpbrk($name, "=\0") !== false || ($value !== false && str_contains($value, "\0"))) {
-                throw new InvalidArgumentException('Invalid child environment entry.');
-            }
-        }
-        $deadline->check($cancelled);
+        $environment += ChildProcess::environment($argv, $environment);
         $start = hrtime(true);
         $dispatch = DispatchState::NotStarted;
         $process = new Process($argv, env: $environment, input: $stdin, timeout: null);
         $process->disableOutput();
-        $buffers = [Process::OUT => '', Process::ERR => ''];
-        $counts = [Process::OUT => 0, Process::ERR => 0];
+        $scope = $this->processes;
+        $stdout = new CommandOutput('stdout', $output->stdoutLimit, $output->tailBytes, $output->onStdout, $scope);
+        $stderr = new CommandOutput('stderr', $output->stderrLimit, $output->tailBytes, $output->onStderr, $scope);
         $failure = null;
-        $receive = static function (string $type, string $bytes) use ($output, &$counts, &$buffers, &$failure): void {
+        $receive = static function (string $type, string $bytes) use ($scope, $stdout, $stderr, &$failure): void {
             if ($failure !== null) {
                 return;
             }
-            $stdout = $type === Process::OUT;
-            $limit = $stdout ? $output->stdoutLimit : $output->stderrLimit;
-            $counts[$type] += strlen($bytes);
-            if ($counts[$type] > $limit) {
-                $failure = new OutputLimitExceeded(($stdout ? 'stdout' : 'stderr') . " exceeded its $limit-byte limit.", DispatchState::Started);
-
-                return;
-            }
-            $consumer = $stdout ? $output->onStdout : $output->onStderr;
-            if ($consumer === null) {
-                $buffers[$type] .= $bytes;
-
-                return;
-            }
-            if ($output->tailBytes > 0) {
-                $buffers[$type] = substr($buffers[$type] . substr($bytes, -$output->tailBytes), -$output->tailBytes);
-            }
             try {
-                $consumer($bytes);
+                $pipe = $type === Process::OUT ? $stdout : $stderr;
+                $scope->invoke(static fn() => $pipe->receive($bytes));
             } catch (Throwable $error) {
                 $failure = $error;
             }
         };
 
+        $size = strlen($stdin);
+        $scope->beginCommand($size);
+        $admitted = false;
         try {
-            $process->start($receive);
+            $scope->acquireFinite($deadline, $cancelled, ChildProcess::requestBytes($argv, $environment));
+            $admitted = true;
+            try {
+                $process->start($receive);
+            } catch (ExceptionInterface) {
+                throw new TransportFailure('The child process could not be started.');
+            }
             $dispatch = DispatchState::Started;
             do {
-                $running = $process->isRunning();
+                try {
+                    $running = $process->isRunning();
+                } catch (ExceptionInterface) {
+                    throw new TransportFailure('The child process could not be monitored.', $dispatch);
+                }
                 if ($failure !== null) {
                     throw $failure;
                 }
-                $deadline->check($cancelled, $dispatch);
+                $scope->check($deadline, $cancelled, $dispatch);
                 if ($running) {
-                    usleep(1_000);
+                    $scope->delay(min(0.001, $deadline->remainingSeconds()));
                 }
             } while ($running);
             $status = $process->getExitCode();
-            if ($status === null) {
-                throw new TransportFailure('The child exited without a status.', $dispatch);
+            if ($status === null || $status < 0) {
+                throw new TransportFailure('The child exited without an available wait status.', $dispatch);
             }
 
-            return new CommandResult($argv, $status, $buffers[Process::OUT], $buffers[Process::ERR], (hrtime(true) - $start) / 1_000_000_000, $process->hasBeenSignaled() ? $process->getTermSignal() : null);
-        } catch (ExceptionInterface) {
-            throw new TransportFailure('The child process could not be started or monitored.', $dispatch);
+            return new CommandResult($argv, $status, $stdout->bytes, $stderr->bytes, (hrtime(true) - $start) / 1_000_000_000, $process->hasBeenSignaled() ? $process->getTermSignal() : null);
         } finally {
-            // The cleanup allowance applies even when the caller's deadline has expired.
-            $process->stop(0.25);
+            try {
+                $process->stop(0.25);
+            } finally {
+                if ($admitted) {
+                    $scope->releaseFinite();
+                }
+                $scope->endCommand($size + strlen($stdout->bytes) + strlen($stderr->bytes));
+            }
         }
     }
 }
