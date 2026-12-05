@@ -20,8 +20,16 @@ use LibTmux\Transport\Deadline;
 trait ReadsSnapshots
 {
     /**
+     * Read sessions, window links, physical panes and clients into one immutable observation.
+     * Membership changes during listing cause up to three capture attempts within the same deadline.
+     *
      * @param (callable(): bool)|null $cancelled
      * @param list<string> $omit Optional native fields to leave unloaded.
+     * @throws IncompleteSnapshot Use partial: true to inspect {@link Snapshot::$diagnostics} and the observed rows after those attempts.
+     * @see Snapshot::panes()
+     * @see Snapshot::paneRows()
+     * @example ../examples/shared-links.php
+     * @phpstan-impure
      */
     public function snapshot(
         ?Deadline $deadline = null,

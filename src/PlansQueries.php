@@ -16,6 +16,11 @@ use LibTmux\Transport\Deadline;
 /** @internal */
 trait PlansQueries
 {
+    /**
+     * Prepare a pane query. The query reads the server when {@link PaneQuery::fetch()} is called.
+     *
+     * @example ../examples/query-plan.php
+     */
     public function queryPanes(): PaneQuery
     {
         return new PaneQuery($this->fetchPanes(...));

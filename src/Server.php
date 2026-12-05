@@ -15,6 +15,7 @@ use LibTmux\Exception\StaleReference;
 use LibTmux\Exception\TargetGone;
 use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
+use LibTmux\Exception\UnsupportedVersion;
 use LibTmux\Exception\UnverifiableTarget;
 use LibTmux\Exception\WrongOrigin;
 use LibTmux\Model\PaneRef;
@@ -59,6 +60,12 @@ final class Server
 
     private function __clone() {}
 
+    /**
+     * Select an existing endpoint. The first operation contacts the daemon.
+     *
+     * @see self::close()
+     * @example ../examples/ownership.php
+     */
     public static function connect(
         ?string $socketPath = null,
         ?string $socketName = null,
@@ -68,7 +75,17 @@ final class Server
         return new self(Endpoint::select($executable, $socketPath, $socketName), $runner);
     }
 
-    /** @param (callable(): bool)|null $cancelled */
+    /**
+     * Start an isolated tmux daemon. Close the returned handle in finally to stop the daemon and release its socket.
+     *
+     * @param (callable(): bool)|null $cancelled
+     * @throws UnsupportedVersion Choose a supported tmux executable.
+     * @throws TransportFailure Startup failed or was interrupted. Inspect the dispatch state and any diagnostics.
+     * @see self::close()
+     * @example ../examples/quickstart.php
+     * @example ../examples/select-pane.php
+     * @phpstan-impure
+     */
     public static function createPrivate(
         string $executable = 'tmux',
         ?Deadline $deadline = null,
@@ -81,9 +98,14 @@ final class Server
     }
 
     /**
+     * Run a validated tmux command and return its standard output.
+     *
      * @phpstan-impure
      * @param list<string> $arguments
      * @param (callable(): bool)|null $cancelled
+     * @throws CommandFailed Inspect {@link CommandFailed::diagnostics()} for the client output.
+     * @throws InvalidArgumentException Supply a supported tmux command and argument list.
+     * @throws TransportFailure Inspect {@link TransportFailure::$dispatch} before retrying a command with side effects.
      */
     public function raw(array $arguments, ?Deadline $deadline = null, ?callable $cancelled = null): string
     {
@@ -325,6 +347,12 @@ final class Server
         throw new CommandFailed("The tmux command failed with status $result->exitCode.", $result->exitCode, $result->stdout, $result->stderr);
     }
 
+    /**
+     * Release this handle. Closing a private handle stops the daemon it owns. A borrowed daemon keeps running.
+     *
+     * @example ../examples/ownership.php
+     * @phpstan-impure
+     */
     public function close(): void
     {
         if (!$this->closed) {

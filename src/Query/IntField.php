@@ -48,7 +48,11 @@ readonly class IntField extends Field
         return $this->test('lte', [$value]);
     }
 
-    /** @return Filter<T> */
+    /**
+     * Match the inclusive lower and upper bounds. Rust V1 saves the two comparisons in a conjunction.
+     *
+     * @return Filter<T>
+     */
     public function between(int $lower, int $upper): Filter
     {
         return $this->gte($lower)->and($this->lte($upper));

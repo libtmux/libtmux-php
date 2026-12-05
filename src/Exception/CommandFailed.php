@@ -6,6 +6,7 @@ namespace LibTmux\Exception;
 
 use LibTmux\Transport\DispatchState;
 
+/** The tmux client replied with an unsuccessful status. Inspect {@link self::diagnostics()} for stdout and stderr. */
 final class CommandFailed extends TransportFailure
 {
     public function __construct(

@@ -44,6 +44,11 @@ final readonly class Pane extends Observation
         return $this->placement instanceof FloatingPlacement ? PlacementKind::Floating : PlacementKind::Tiled;
     }
 
+    /**
+     * Look up this pane's physical window in the same snapshot.
+     *
+     * @see Snapshot::windowById()
+     */
     public function window(): Window
     {
         return $this->snapshot->windowById($this->windowId);

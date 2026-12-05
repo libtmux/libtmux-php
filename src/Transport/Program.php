@@ -11,6 +11,9 @@ final readonly class Program
     /** @param non-empty-list<string> $arguments */
     private function __construct(public array $arguments) {}
 
+    /**
+     * Keep each argument separate when tmux starts a program. Arguments must be free of NUL bytes. An executable with no arguments cannot contain an equals sign.
+     */
     public static function argv(string $executable, string ...$arguments): self
     {
         Endpoint::validateArgument($executable, 'program executable');

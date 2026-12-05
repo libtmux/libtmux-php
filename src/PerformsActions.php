@@ -25,7 +25,14 @@ use LibTmux\Transport\ShellCommand;
 /** @internal */
 trait PerformsActions
 {
-    /** @param (callable(): bool)|null $cancelled */
+    /**
+     * Create a detached session and return the session ID and first pane reported by tmux.
+     *
+     * @param (callable(): bool)|null $cancelled
+     * @throws TransportFailure A lost creation reply can leave a session running. Inspect the server before repeating the request.
+     * @see https://libtmux.org/en/tmux/latest/manual/new-session/
+     * @phpstan-impure
+     */
     public function newSession(
         string $name,
         Program|ShellCommand|null $program = null,
@@ -48,7 +55,14 @@ trait PerformsActions
         return new SessionTarget(new SessionId($ids[1]), $this->pane($ref));
     }
 
-    /** @param (callable(): bool)|null $cancelled */
+    /**
+     * Link the existing window at a nonnegative index in the destination session.
+     *
+     * @param (callable(): bool)|null $cancelled
+     * @see https://libtmux.org/en/tmux/latest/manual/link-window/
+     * @example ../examples/shared-links.php
+     * @phpstan-impure
+     */
     public function linkWindow(WindowId $window, SessionId $session, int $index, ?Deadline $deadline = null, ?callable $cancelled = null): void
     {
         if ($index < 0) {
@@ -61,9 +75,13 @@ trait PerformsActions
 
     /**
      * Execute independently acknowledged managed commands in order.
+     * A stopped batch leaves the remaining items unstarted. Inspect the state of each item before replaying effects.
+     *
      * @param list<list<string>> $commands
      * @param (callable(): bool)|null $cancelled
      * @return list<BatchItem>
+     * @example ../examples/batch.php
+     * @phpstan-impure
      */
     public function batch(array $commands, ?Deadline $deadline = null, ?callable $cancelled = null): array
     {
@@ -102,6 +120,11 @@ trait PerformsActions
         return $items;
     }
 
+    /**
+     * Request ordered pane output from the synchronous server.
+     *
+     * @throws UnsupportedFeature Use {@link PaneTarget::capture()} to read the visible screen.
+     */
     public function watchOutput(): never
     {
         throw new UnsupportedFeature('Ordered output requires a control engine. This package provides capture polling.');

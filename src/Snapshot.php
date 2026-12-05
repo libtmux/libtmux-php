@@ -197,13 +197,22 @@ final readonly class Snapshot
         }
     }
 
-    /** @param class-string|null $scope Observation model, or PaneRow for contextual membership. */
+    /**
+     * Check the whole observation or the membership of one model.
+     *
+     * @param class-string|null $scope Observation model, or PaneRow for contextual membership.
+     */
     public function complete(?string $scope = null): bool
     {
         return $this->issues($scope) === [];
     }
 
-    /** @param class-string|null $scope */
+    /**
+     * Require consistent membership before depending on a count or absence.
+     *
+     * @param class-string|null $scope
+     * @throws IncompleteSnapshot Inspect {@link self::$diagnostics} or take a fresh snapshot.
+     */
     public function requireComplete(?string $scope = null): void
     {
         $issues = $this->issues($scope);
@@ -221,7 +230,12 @@ final readonly class Snapshot
         return $scope === null ? $this->diagnostics : ($this->scopeDiagnostics[$scope] ?? throw new InvalidArgumentException("Unknown snapshot scope $scope."));
     }
 
-    /** @return Selection<Session> */
+    /**
+     * Select sessions from this snapshot.
+     *
+     * @return Selection<Session>
+     * @throws IncompleteSnapshot Use {@link self::observedSessions()} to inspect the captured rows when membership is incomplete.
+     */
     public function sessions(): Selection
     {
         $this->requireComplete(Session::class);
@@ -229,13 +243,23 @@ final readonly class Snapshot
         return $this->observedSessions();
     }
 
-    /** @return Selection<Session> */
+    /**
+     * Read captured sessions even when the membership check failed.
+     *
+     * @return Selection<Session>
+     * @see self::complete()
+     */
     public function observedSessions(): Selection
     {
         return new Selection(Session::class, $this->sessions);
     }
 
-    /** @return Selection<Window> */
+    /**
+     * Select distinct physical windows from this snapshot.
+     *
+     * @return Selection<Window>
+     * @throws IncompleteSnapshot Use {@link self::observedWindows()} to inspect the captured rows when membership is incomplete.
+     */
     public function windows(): Selection
     {
         $this->requireComplete(Window::class);
@@ -243,13 +267,23 @@ final readonly class Snapshot
         return $this->observedWindows();
     }
 
-    /** @return Selection<Window> */
+    /**
+     * Read captured distinct physical windows even when the membership check failed.
+     *
+     * @return Selection<Window>
+     * @see self::complete()
+     */
     public function observedWindows(): Selection
     {
         return new Selection(Window::class, $this->windows);
     }
 
-    /** @return Selection<WindowLink> */
+    /**
+     * Select window occurrences, retaining their session and index from this snapshot.
+     *
+     * @return Selection<WindowLink>
+     * @throws IncompleteSnapshot Use {@link self::observedWindowLinks()} to inspect the captured rows when membership is incomplete.
+     */
     public function windowLinks(): Selection
     {
         $this->requireComplete(WindowLink::class);
@@ -257,13 +291,23 @@ final readonly class Snapshot
         return $this->observedWindowLinks();
     }
 
-    /** @return Selection<WindowLink> */
+    /**
+     * Read captured window occurrences, retaining their session and index even when the membership check failed.
+     *
+     * @return Selection<WindowLink>
+     * @see self::complete()
+     */
     public function observedWindowLinks(): Selection
     {
         return new Selection(WindowLink::class, $this->links);
     }
 
-    /** @return Selection<Pane> */
+    /**
+     * Select distinct physical panes in first-observed order from this snapshot.
+     *
+     * @return Selection<Pane>
+     * @throws IncompleteSnapshot Use {@link self::observedPanes()} to inspect the captured rows when membership is incomplete.
+     */
     public function panes(): Selection
     {
         $this->requireComplete(Pane::class);
@@ -271,13 +315,23 @@ final readonly class Snapshot
         return $this->observedPanes();
     }
 
-    /** @return Selection<Pane> */
+    /**
+     * Read captured distinct physical panes in first-observed order even when the membership check failed.
+     *
+     * @return Selection<Pane>
+     * @see self::complete()
+     */
     public function observedPanes(): Selection
     {
         return new Selection(Pane::class, $this->panes);
     }
 
-    /** @return Selection<PaneRow> */
+    /**
+     * Select pane occurrences on each session's window links from this snapshot.
+     *
+     * @return Selection<PaneRow>
+     * @throws IncompleteSnapshot Use {@link self::observedPaneRows()} to inspect the captured rows when membership is incomplete.
+     */
     public function paneRows(): Selection
     {
         $this->requireComplete(PaneRow::class);
@@ -285,13 +339,23 @@ final readonly class Snapshot
         return $this->observedPaneRows();
     }
 
-    /** @return Selection<PaneRow> */
+    /**
+     * Read captured pane occurrences on each session's window links even when the membership check failed.
+     *
+     * @return Selection<PaneRow>
+     * @see self::complete()
+     */
     public function observedPaneRows(): Selection
     {
         return new Selection(PaneRow::class, $this->rows);
     }
 
-    /** @return Selection<Client> */
+    /**
+     * Select connected client observations from this snapshot.
+     *
+     * @return Selection<Client>
+     * @throws IncompleteSnapshot Use {@link self::observedClients()} to inspect the captured rows when membership is incomplete.
+     */
     public function clients(): Selection
     {
         $this->requireComplete(Client::class);
@@ -299,12 +363,22 @@ final readonly class Snapshot
         return $this->observedClients();
     }
 
-    /** @return Selection<Client> */
+    /**
+     * Read captured connected client observations even when the membership check failed.
+     *
+     * @return Selection<Client>
+     * @see self::complete()
+     */
     public function observedClients(): Selection
     {
         return new Selection(Client::class, $this->clients);
     }
 
+    /**
+     * Look up a physical window by ID in this snapshot.
+     *
+     * @throws IncompleteSnapshot The window scope is incomplete or this snapshot has no such window.
+     */
     public function windowById(WindowId $id): Window
     {
         $this->requireComplete(Window::class);
@@ -312,6 +386,11 @@ final readonly class Snapshot
         return $this->windows[$id->value] ?? throw new IncompleteSnapshot("Missing window $id.");
     }
 
+    /**
+     * Look up a session by ID in this snapshot.
+     *
+     * @throws IncompleteSnapshot The session scope is incomplete or this snapshot has no such session.
+     */
     public function sessionById(SessionId $id): Session
     {
         $this->requireComplete(Session::class);

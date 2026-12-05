@@ -17,6 +17,12 @@ abstract readonly class Observation
     /** @param array<string, string|int|bool|null> $values */
     public function __construct(protected Snapshot $snapshot, private array $values) {}
 
+    /**
+     * Read a native format from this observation by its tmux token.
+     *
+     * @throws UnsupportedField The captured daemon predates the field.
+     * @throws UnloadedField Take a new snapshot that includes the omitted field.
+     */
     public function value(string $field): string|int|bool|null
     {
         $definition = Catalogue::fields(static::class)[$field] ?? throw new InvalidArgumentException("Unknown field $field.");

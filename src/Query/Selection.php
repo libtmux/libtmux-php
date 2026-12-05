@@ -48,6 +48,8 @@ final readonly class Selection implements IteratorAggregate, Countable
     }
 
     /**
+     * Keep the rows for which the predicate returns true, in their observed order.
+     *
      * @param callable(T): bool $predicate
      * @return self<T>
      */
@@ -73,8 +75,11 @@ final readonly class Selection implements IteratorAggregate, Countable
     }
 
     /**
+     * Apply a saved or local field filter to observations of its declared model.
+     *
      * @param Filter<T> $filter
      * @return self<T>
+     * @example ../../examples/filter-exchange.php
      */
     public function matching(Filter $filter): self
     {
@@ -85,19 +90,35 @@ final readonly class Selection implements IteratorAggregate, Countable
         return $this->filter($filter->matches(...));
     }
 
-    /** @return T|null */
+    /**
+     * Return the first observed row, or null for an empty selection.
+     *
+     * @return T|null
+     */
     public function first(): ?object
     {
         return $this->items[0] ?? null;
     }
 
-    /** @return T */
+    /**
+     * Return the only matching row.
+     *
+     * @return T
+     * @throws NoMatchException The selection is empty. Use {@link self::oneOrNull()} when absence is expected.
+     * @throws MultipleMatchesException Several rows matched. Narrow the selection with {@link self::matching()} or inspect {@link self::toArray()}.
+     * @example ../../examples/select-pane.php
+     */
     public function one(): object
     {
         return $this->oneOrNull() ?? throw new NoMatchException("No $this->model matched.");
     }
 
-    /** @return T|null */
+    /**
+     * Return the only row, or null for an empty selection.
+     *
+     * @return T|null
+     * @throws MultipleMatchesException Several rows matched. Refine the predicate or iterate over the selection.
+     */
     public function oneOrNull(): ?object
     {
         if (isset($this->items[1])) {
@@ -132,6 +153,8 @@ final readonly class Selection implements IteratorAggregate, Countable
     }
 
     /**
+     * Transform the selected rows in their observed order.
+     *
      * @template U
      * @param callable(T): U $transform
      * @return list<U>

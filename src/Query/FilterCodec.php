@@ -33,10 +33,14 @@ final class FilterCodec
     private const int JSON_FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
 
     /**
+     * Reload a saved filter for its declared observation model and wire profile. Malformed documents raise an invalid-argument exception.
+     *
      * @template T of Observation
      * @param class-string<T> $model
      * @param array<array-key, mixed>|string $document
      * @return Filter<T>
+     * @throws UnrepresentableFilter The selected profile cannot represent the field, operand or expression.
+     * @example ../../examples/filter-exchange.php
      */
     public static function decode(string $model, array|string $document, WireProfile $profile = WireProfile::RustV1): Filter
     {
@@ -71,9 +75,13 @@ final class FilterCodec
     }
 
     /**
+     * Build the checked wire document for the chosen profile.
+     *
      * @template T of object
      * @param Filter<T> $filter
      * @return array<string, mixed>
+     * @throws UnrepresentableFilter Evaluate the predicate locally or choose a supported form.
+     * @see self::encode()
      */
     public static function toArray(Filter $filter, WireProfile $profile = WireProfile::RustV1): array
     {
@@ -96,8 +104,13 @@ final class FilterCodec
     }
 
     /**
+     * Save a filter as JSON in the selected wire profile. Use the same profile when reloading it.
+     *
      * @template T of object
      * @param Filter<T> $filter
+     * @throws UnrepresentableFilter Choose supported field predicates or evaluate the original filter locally.
+     * @see self::decode()
+     * @example ../../examples/filter-exchange.php
      */
     public static function encode(Filter $filter, WireProfile $profile = WireProfile::RustV1): string
     {

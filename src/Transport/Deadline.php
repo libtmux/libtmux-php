@@ -13,6 +13,9 @@ final readonly class Deadline
 {
     private function __construct(private float $expiresAt) {}
 
+    /**
+     * Create a monotonic deadline from a finite, nonnegative duration.
+     */
     public static function afterSeconds(float $seconds): self
     {
         if (!is_finite($seconds) || $seconds < 0) {
@@ -27,7 +30,14 @@ final readonly class Deadline
         return max(0.0, $this->expiresAt - hrtime(true) / 1_000_000_000);
     }
 
-    /** @param (callable(): bool)|null $cancelled */
+    /**
+     * Check cancellation and remaining time at the given dispatch state.
+     *
+     * @param (callable(): bool)|null $cancelled
+     * @throws CancelledBeforeDispatch The caller cancelled before dispatch.
+     * @throws Cancelled A command may already have started. Inspect its dispatch state.
+     * @throws TimedOut The deadline expired. Inspect the dispatch state before repeating effects.
+     */
     public function check(?callable $cancelled = null, DispatchState $dispatch = DispatchState::NotStarted): void
     {
         if ($cancelled !== null && $cancelled()) {

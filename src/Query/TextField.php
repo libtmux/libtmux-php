@@ -30,7 +30,12 @@ final readonly class TextField extends Field
         return $this->test('contains', [$value]);
     }
 
-    /** @return Filter<T> */
+    /**
+     * Match a byte prefix in the local observation.
+     *
+     * @return Filter<T>
+     * @see FilterCodec::encode()
+     */
     public function startsWith(string $value): Filter
     {
         return $this->test('starts_with', [$value]);
@@ -42,7 +47,12 @@ final readonly class TextField extends Field
         return $this->test('ends_with', [$value]);
     }
 
-    /** @return Filter<T> */
+    /**
+     * Apply the supplied PCRE pattern to the local observation.
+     *
+     * @return Filter<T>
+     * @see FilterCodec::encode()
+     */
     public function matches(PcrePattern $pattern): Filter
     {
         return $this->test('pcre', [], $pattern);

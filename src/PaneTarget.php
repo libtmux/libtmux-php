@@ -36,7 +36,17 @@ final readonly class PaneTarget
         $this->id = $target instanceof PaneRef ? $target->id : $target;
     }
 
-    /** @param (callable(): bool)|null $cancelled */
+    /**
+     * Read the visible pane screen as bytes. Set joinWrapped to join physical rows wrapped by tmux.
+     *
+     * @param (callable(): bool)|null $cancelled
+     * @throws \LibTmux\Exception\TargetGone Select a surviving pane in a fresh snapshot.
+     * @throws \LibTmux\Exception\StaleReference Reconnect and obtain a reference from the current daemon.
+     * @throws TransportFailure Check the endpoint and dispatch state when the target cannot be verified.
+     * @see https://libtmux.org/en/tmux/latest/manual/capture-pane/
+     * @example ../examples/split-and-capture.php
+     * @phpstan-impure
+     */
     public function capture(bool $joinWrapped = false, ?Deadline $deadline = null, ?callable $cancelled = null): string
     {
         $options = $joinWrapped ? ['-J'] : [];
@@ -44,7 +54,13 @@ final readonly class PaneTarget
         return ($this->dispatch)(['capture-pane', '-p', ...$options, '-t', $this->id->value], $deadline ?? Deadline::afterSeconds(5), $cancelled)->result->stdout;
     }
 
-    /** @param (callable(): bool)|null $cancelled */
+    /**
+     * Send up to 1024 literal bytes as hexadecimal key values. An empty string sends nothing.
+     *
+     * @param (callable(): bool)|null $cancelled
+     * @see https://libtmux.org/en/tmux/latest/manual/send-keys/
+     * @phpstan-impure
+     */
     public function sendText(string $bytes, ?Deadline $deadline = null, ?callable $cancelled = null): void
     {
         if (strlen($bytes) > 1024) {
@@ -60,8 +76,12 @@ final readonly class PaneTarget
     }
 
     /**
+     * Send one named key or a nonempty sequence in order.
+     *
      * @param Key|array<array-key, Key> $keys
      * @param (callable(): bool)|null $cancelled
+     * @see https://libtmux.org/en/tmux/latest/manual/send-keys/
+     * @phpstan-impure
      */
     public function sendKeys(Key|array $keys, ?Deadline $deadline = null, ?callable $cancelled = null): void
     {
@@ -73,7 +93,15 @@ final readonly class PaneTarget
         ($this->dispatch)(['send-keys', '-t', $this->id->value, '--', ...$names], $deadline ?? Deadline::afterSeconds(5), $cancelled);
     }
 
-    /** @param (callable(): bool)|null $cancelled */
+    /**
+     * Split the pane side by side and return the new pane target. Supply a percentage from 1 through 99.
+     *
+     * @param (callable(): bool)|null $cancelled
+     * @throws TransportFailure If dispatch started and the reply lacks a pane ID, inspect the server before repeating the split.
+     * @see https://libtmux.org/en/tmux/latest/manual/split-window/
+     * @example ../examples/split-and-capture.php
+     * @phpstan-impure
+     */
     public function splitHorizontal(Program|ShellCommand|null $program = null, ?int $percent = null, ?Deadline $deadline = null, ?callable $cancelled = null): self
     {
         if ($percent !== null && ($percent < 1 || $percent > 99)) {
@@ -90,7 +118,16 @@ final readonly class PaneTarget
         return ($this->bind)($reply->identity->paneRef(new PaneId($match[1])));
     }
 
-    /** @param (callable(): bool)|null $cancelled */
+    /**
+     * Poll the visible screen for a nonempty byte substring and return the matching joined screen. Echoed input also appears on that screen.
+     *
+     * @param (callable(): bool)|null $cancelled
+     * @throws PaneDied A retained pane exited before a match. Inspect its final screen with {@link self::capture()}.
+     * @throws \LibTmux\Exception\TimedOut The deadline expired before a match. Inspect the screen or retry with a new deadline.
+     * @see self::capture()
+     * @example ../examples/split-and-capture.php
+     * @phpstan-impure
+     */
     public function waitForText(string $text, Deadline $deadline, ?callable $cancelled = null): string
     {
         if ($text === '') {

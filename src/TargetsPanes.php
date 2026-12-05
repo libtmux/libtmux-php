@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LibTmux;
 
+use LibTmux\Exception\WrongOrigin;
 use LibTmux\Model\PaneId;
 use LibTmux\Model\PaneRef;
 use LibTmux\Transport\ActionReply;
@@ -12,6 +13,12 @@ use LibTmux\Transport\Deadline;
 /** @internal */
 trait TargetsPanes
 {
+    /**
+     * Bind a pane for operations. A numeric ID addresses the current daemon. An observed reference also checks its origin and generation.
+     *
+     * @throws WrongOrigin Use the server on which the pane was observed.
+     * @example ../examples/recover-reference.php
+     */
     public function pane(PaneId|PaneRef $target): PaneTarget
     {
         if ($target instanceof PaneRef) {

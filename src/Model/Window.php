@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace LibTmux\Model;
 
-use LibTmux\Support\TmuxVersion;
 use LibTmux\Query\Selection;
 use LibTmux\Snapshot;
+use LibTmux\Support\TmuxVersion;
 
 final readonly class Window extends Observation
 {
@@ -23,17 +23,24 @@ final readonly class Window extends Observation
         $this->layout = Layout::parse($this->text('window_layout'), TmuxVersion::atLeast($snapshot->release, '3.8'));
     }
 
+    /** Whether tmux zoomed a pane when the snapshot was taken. */
     public function zoomed(): bool
     {
         return $this->boolean('window_zoomed_flag');
     }
 
+    /** Read the displayed layout, including the effect of a zoomed pane. */
     public function visibleLayout(): Layout
     {
         return Layout::parse($this->text('window_visible_layout'), TmuxVersion::atLeast($this->snapshot->release, '3.8'));
     }
 
-    /** @return Selection<Pane> */
+    /**
+     * Select the physical panes of this window from the same snapshot.
+     *
+     * @return Selection<Pane>
+     * @see Snapshot::panes()
+     */
     public function panes(): Selection
     {
         return $this->snapshot->panes()->filter(fn(Pane $pane): bool => $pane->windowId->value === $this->id->value);

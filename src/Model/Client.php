@@ -26,6 +26,11 @@ final readonly class Client extends Observation
         $this->sessionId = $id === null ? null : new SessionId($this->text('session_id'));
     }
 
+    /**
+     * Return the attached session from this snapshot, or null when the client has no session.
+     *
+     * @see Snapshot::sessionById()
+     */
     public function session(): ?Session
     {
         $this->snapshot->requireComplete(self::class);

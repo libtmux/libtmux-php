@@ -22,7 +22,12 @@ final readonly class Session extends Observation
         $this->name = $this->text('session_name');
     }
 
-    /** @return Selection<WindowLink> */
+    /**
+     * Select the window occurrences in this session from the same snapshot.
+     *
+     * @return Selection<WindowLink>
+     * @see Snapshot::windowLinks()
+     */
     public function windowLinks(): Selection
     {
         return $this->snapshot->windowLinks()->filter(fn(WindowLink $link): bool => $link->sessionId->value === $this->id->value);

@@ -21,6 +21,11 @@ final readonly class Layout
         $this->floating = array_values($floating);
     }
 
+    /**
+     * Read tmux's checksummed layout. Enable modern syntax for floating cells on tmux 3.8.
+     *
+     * @example ../../examples/layout.php
+     */
     public static function parse(string $bytes, bool $modern = false): self
     {
         return new self($bytes, (new LayoutParser())->parse($bytes, $modern));
