@@ -39,9 +39,9 @@ final class TmuxFixture
         return array_replace(getenv(), array_fill_keys(self::SELECTORS, false));
     }
 
-    public static function privateDirectory(): string
+    public static function privateDirectory(?string $parent = null): string
     {
-        $directory = rtrim(sys_get_temp_dir(), '/') . '/libtmux-test-' . bin2hex(random_bytes(8));
+        $directory = rtrim($parent ?? sys_get_temp_dir(), '/') . '/libtmux-test-' . bin2hex(random_bytes(8));
         if (!mkdir($directory, 0o700) || !chmod($directory, 0o700)) {
             throw new RuntimeException("Cannot create fixture directory '$directory'.");
         }
@@ -74,12 +74,12 @@ final class TmuxFixture
     }
 
     /** @param callable(string, array<string, string|false>): void $use */
-    public static function withNamedServer(callable $use): void
+    public static function withNamedServer(callable $use, string $name = 'fixture', ?string $parent = null): void
     {
-        $directory = self::privateDirectory();
+        $directory = self::privateDirectory($parent);
         $environment = self::environment();
         $environment['TMUX_TMPDIR'] = $environment['LIBTMUX_TEST_SANDBOX'] = $directory;
-        $argv = [self::executable(), '-u', '-L', 'fixture'];
+        $argv = [self::executable(), '-u', '-L', $name];
         $daemon = new Process([...$argv, '-D', '-f', '/dev/null'], env: $environment, timeout: null);
         $daemon->disableOutput();
         try {
@@ -93,7 +93,11 @@ final class TmuxFixture
                 }
                 $probe = new Process([...$argv, '-N', 'display-message', '-p', '#{socket_path}'], env: $environment, timeout: 2);
                 if ($probe->run() === 0) {
-                    $use(rtrim($probe->getOutput(), "\n"), $environment);
+                    $directories = glob($directory . '/tmux-*', GLOB_ONLYDIR);
+                    if ($directories === false || count($directories) !== 1) {
+                        throw new RuntimeException('The named fixture has no unique socket directory.');
+                    }
+                    $use($directories[0] . '/' . $name, $environment);
 
                     return;
                 }
@@ -103,7 +107,7 @@ final class TmuxFixture
             self::requireNamedSandbox($environment);
             $daemon->stop(0.25);
             foreach (glob($directory . '/tmux-*', GLOB_ONLYDIR) ?: [] as $socketDirectory) {
-                $socket = $socketDirectory . '/fixture';
+                $socket = $socketDirectory . '/' . $name;
                 if (file_exists($socket)) {
                     unlink($socket);
                 }

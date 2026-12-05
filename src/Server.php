@@ -17,6 +17,8 @@ use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnverifiableTarget;
 use LibTmux\Exception\WrongOrigin;
+use LibTmux\Model\PaneRef;
+use LibTmux\Model\SessionRef;
 use LibTmux\Support\Capabilities;
 use LibTmux\Support\TmuxVersion;
 use LibTmux\Transport\CommandEncoding;
@@ -30,6 +32,7 @@ use LibTmux\Transport\LocalCommandRunner;
 use LibTmux\Transport\OutputPolicy;
 use LibTmux\Transport\OwnedDaemon;
 use LibTmux\Transport\RawCommand;
+use LibTmux\Transport\SocketLease;
 use LibTmux\Transport\SymfonyCommandRunner;
 
 final class Server
@@ -42,12 +45,14 @@ final class Server
     public readonly ?string $socketPath;
     public readonly string $endpointSource;
     private bool $closed = false;
+    private ?SocketLease $lease;
 
     private function __construct(
         private readonly Endpoint $endpoint,
         private readonly CommandRunner $runner,
         private readonly ?OwnedDaemon $owner = null,
     ) {
+        $this->lease = $owner?->lease;
         $this->socketPath = $endpoint->socketPath;
         $this->endpointSource = $endpoint->source;
     }
@@ -93,6 +98,13 @@ final class Server
         return $this->guardedCommand($command, $identity, $deadline, $cancelled)->stdout;
     }
 
+    private function requireOpen(): void
+    {
+        if ($this->closed) {
+            throw new EndpointUnavailable('The tmux server handle is closed.');
+        }
+    }
+
     private function origin(): string
     {
         $endpoint = $this->endpoint;
@@ -106,11 +118,10 @@ final class Server
     }
 
     /** @param (callable(): bool)|null $cancelled */
-    private function observeDaemon(Deadline $deadline, ?callable $cancelled = null): DaemonIdentity
+    private function observeDaemon(Deadline $deadline, ?callable $cancelled = null, ?SocketLease $lease = null): DaemonIdentity
     {
-        if ($this->closed) {
-            throw new EndpointUnavailable('The tmux server handle is closed.');
-        }
+        $this->requireOpen();
+        $lease?->assertFresh();
         if ($this->runner instanceof LocalCommandRunner) {
             $this->runner->requireExecutable($this->endpoint->executable);
         }
@@ -121,7 +132,7 @@ final class Server
             $format .= '/#{==:#{' . OwnedDaemon::GENERATION_OPTION . '},' . $marker . '}';
         }
         try {
-            $result = $this->runner->run($this->endpoint->argv('run-shell', '-C', $format), $deadline, $this->endpoint->environment, cancelled: $cancelled, output: new OutputPolicy(4096, 4096));
+            $result = $this->runner->run($this->endpoint->argvAt($lease?->alias, 'run-shell', '-C', $format), $deadline, $this->endpoint->environment, cancelled: $cancelled, output: new OutputPolicy(4096, 4096));
         } catch (Cancelled) {
             throw new CancelledBeforeDispatch('The operation was cancelled during daemon admission.');
         } catch (TimedOut) {
@@ -146,19 +157,85 @@ final class Server
         }
         TmuxVersion::requireCore($observed[1]);
 
-        return new DaemonIdentity($observed[1], $this->origin(), $observed[2], $observed[3], ($observed[4] ?? '') === '1' ? $marker : null);
+        return new DaemonIdentity($observed[1], $this->origin(), $observed[2], $observed[3], ($observed[4] ?? '') === '1' ? $marker : null, $lease);
     }
 
-    private function requireObservedTarget(string $origin, string $generation, DaemonIdentity $current): void
+    /** @param (callable(): bool)|null $cancelled */
+    private function observeTargetDaemon(Deadline $deadline, ?callable $cancelled, bool $required = true): DaemonIdentity
+    {
+        $this->requireOpen();
+        $observed = null;
+        try {
+            $path = $this->socketPath;
+            if ($path === null) {
+                $observed = $this->observeDaemon($deadline, $cancelled);
+                $path = $this->endpoint->discoverSocket($this->runner, $observed, $deadline, $cancelled);
+            }
+            if ($this->lease !== null) {
+                try {
+                    if ($this->lease->published !== $path) {
+                        throw new StaleReference('The tmux selector changed its published socket.');
+                    }
+                    $this->lease->assertFresh();
+                } catch (StaleReference $stale) {
+                    if ($this->owner !== null) {
+                        throw $stale;
+                    }
+                    $this->lease->close();
+                    $this->lease = null;
+                }
+            }
+            if ($this->lease === null) {
+                $observed ??= $this->observeDaemon($deadline, $cancelled);
+                $this->requireOpen();
+                $this->lease ??= SocketLease::borrow($path);
+            }
+            $lease = $this->lease;
+            $current = $this->observeDaemon($deadline, $cancelled, $lease);
+            if (($observed !== null && !$observed->sameDaemon($current)) || ($this->owner !== null && $current->marker === null)) {
+                throw new StaleReference('The tmux generation changed while admitting its socket.');
+            }
+            $lease->assertFresh();
+
+            return $current;
+        } catch (UnverifiableTarget|StaleReference $failure) {
+            if ($required) {
+                throw $failure;
+            }
+
+            return $observed ?? $this->observeDaemon($deadline, $cancelled);
+        }
+    }
+
+    /** @param (callable(): bool)|null $cancelled */
+    private function observeReference(PaneRef|SessionRef $reference, Deadline $deadline, ?callable $cancelled): DaemonIdentity
+    {
+        $this->requireOrigin($reference->origin);
+        $leaseId = $reference->leaseId ?? null;
+        $identity = $leaseId === null ? $this->observeDaemon($deadline, $cancelled) : $this->observeTargetDaemon($deadline, $cancelled);
+        $this->requireObservedTarget($reference->origin, $reference->generation, $identity, $leaseId);
+
+        return $identity;
+    }
+
+    private function requireOrigin(string $origin): void
     {
         if ($origin !== $this->origin()) {
             throw new WrongOrigin('The target was observed at another endpoint.');
         }
+    }
+
+    private function requireObservedTarget(string $origin, string $generation, DaemonIdentity $current, ?string $leaseId): void
+    {
+        $this->requireOrigin($origin);
         if ($generation !== $current->generation) {
             throw new StaleReference('The observed tmux generation has changed.');
         }
-        if ($this->owner === null || $current->marker === null) {
-            throw new UnverifiableTarget('This endpoint cannot verify the lifetime of the observed target.');
+        if ($leaseId === null || $current->lease === null) {
+            throw new UnverifiableTarget('The target was observed without a verified socket lease.');
+        }
+        if ($current->lease->id !== $leaseId) {
+            throw new StaleReference('The socket lease for this tmux generation has changed.');
         }
     }
 
@@ -189,12 +266,8 @@ final class Server
      */
     private function prepareCommand(array $arguments, DaemonIdentity $identity, ?string $paneId = null): array
     {
-        if ($this->closed) {
-            throw new EndpointUnavailable('The tmux server handle is closed.');
-        }
-        if ($identity->origin !== $this->origin()) {
-            throw new WrongOrigin('The command belongs to a different endpoint.');
-        }
+        $this->requireOpen();
+        $this->requireOrigin($identity->origin);
         $arguments = Capabilities::prepare($arguments, $identity->release);
         $guard = $identity->guard();
         $prefix = 'libtmux-refused-' . bin2hex(random_bytes(16));
@@ -213,7 +286,8 @@ final class Server
             $refusal = CommandEncoding::branch(['if-shell', '-F', $guard, 'run-shell -C ' . $gone, $refusal]);
             $guard = '#{&&:' . $guard . ',#{==:#{pane_id},' . $paneId . '}}';
         }
-        $argv = $this->endpoint->argv(...[...$flags, $guard, CommandEncoding::branch($arguments), $refusal]);
+        $identity->lease?->assertFresh();
+        $argv = $this->endpoint->argvAt($identity->lease?->alias, ...[...$flags, $guard, CommandEncoding::branch($arguments), $refusal]);
         if (strlen(implode("\0", $argv)) + 1 > CommandEncoding::MAX_COMMAND_BYTES) {
             throw new LengthException('The tmux command including admission guards exceeds its size limit.');
         }
@@ -254,6 +328,7 @@ final class Server
     public function close(): void
     {
         if (!$this->closed) {
+            $this->lease?->close();
             $this->owner?->close();
             $this->closed = true;
         }

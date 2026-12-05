@@ -60,6 +60,7 @@ final readonly class Snapshot
         array $paneRows,
         array $clientRows,
         array $diagnostics = [],
+        public ?string $leaseId = null,
     ) {
         $sessions = $windows = $links = $panes = $rows = $clients = [];
         $sessionCounts = $windowCounts = $physicalRows = $occurrences = $layoutWitnesses = [];

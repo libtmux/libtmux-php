@@ -25,7 +25,7 @@ final readonly class PaneTarget
 
     /**
      * @internal
-     * @param Closure(non-empty-list<string>, Deadline, (callable(): bool)|null): ActionReply $dispatch
+     * @param Closure(non-empty-list<string>, Deadline, (callable(): bool)|null, bool=): ActionReply $dispatch
      * @param Closure(PaneRef): self $bind
      */
     public function __construct(
@@ -82,12 +82,12 @@ final readonly class PaneTarget
         $size = $percent === null ? [] : ['-p', (string) $percent];
         $arguments = $program instanceof Program ? $program->arguments : ($program === null ? [] : [$program->source]);
         $argv = ['split-window', '-d', '-h', '-P', '-F', '#{pane_id}', ...$size, '-t', $this->id->value, '--', ...$arguments];
-        $reply = ($this->dispatch)($argv, $deadline ?? Deadline::afterSeconds(5), $cancelled);
+        $reply = ($this->dispatch)($argv, $deadline ?? Deadline::afterSeconds(5), $cancelled, true);
         if (preg_match('/\A(%(?:0|[1-9][0-9]*))\n\z/', $reply->result->stdout, $match) !== 1) {
             throw new TransportFailure('The split returned no attributable pane ID.', DispatchState::Started);
         }
 
-        return ($this->bind)(new PaneRef(new PaneId($match[1]), $reply->identity->origin, $reply->identity->generation));
+        return ($this->bind)($reply->identity->paneRef(new PaneId($match[1])));
     }
 
     /** @param (callable(): bool)|null $cancelled */

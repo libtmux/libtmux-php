@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace LibTmux\Transport;
 
+use LibTmux\Model\PaneId;
+use LibTmux\Model\PaneRef;
+
 /** @internal */
 final readonly class DaemonIdentity
 {
@@ -15,8 +18,20 @@ final readonly class DaemonIdentity
         public string $pid,
         public string $started,
         public ?string $marker,
+        public ?SocketLease $lease = null,
     ) {
         $this->generation = $marker ?? "borrowed:$pid:$started";
+    }
+
+    public function paneRef(PaneId $id): PaneRef
+    {
+        return new PaneRef($id, $this->origin, $this->generation, $this->lease?->id);
+    }
+
+    public function sameDaemon(self $other): bool
+    {
+        return $this->release === $other->release && $this->pid === $other->pid
+            && $this->started === $other->started && $this->marker === $other->marker;
     }
 
     public function guard(): string

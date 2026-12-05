@@ -13,7 +13,6 @@ use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnsupportedFeature;
 use LibTmux\Model\PaneId;
-use LibTmux\Model\PaneRef;
 use LibTmux\Model\SessionId;
 use LibTmux\Model\WindowId;
 use LibTmux\Transport\CommandEncoding;
@@ -37,14 +36,14 @@ trait PerformsActions
             throw new InvalidArgumentException('Provide a nonempty session name without NUL bytes.');
         }
         $deadline ??= Deadline::afterSeconds(5);
-        $identity = $this->observeDaemon($deadline, $cancelled);
+        $identity = $this->observeTargetDaemon($deadline, $cancelled);
         $arguments = $program instanceof Program ? $program->arguments : ($program === null ? [] : [$program->source]);
         $command = ['new-session', '-d', '-P', '-F', '#{session_id}/#{pane_id}', '-s', CommandEncoding::formatLiteral($name), '--', ...$arguments];
         $reply = $this->guardedCommand($command, $identity, $deadline, $cancelled);
         if (preg_match('/\A(\$(?:0|[1-9][0-9]*))\/(%(?:0|[1-9][0-9]*))\n\z/', $reply->stdout, $ids) !== 1) {
             throw new TransportFailure('The daemon created a session without an attributable receipt.', DispatchState::Started);
         }
-        $ref = new PaneRef(new PaneId($ids[2]), $identity->origin, $identity->generation);
+        $ref = $identity->paneRef(new PaneId($ids[2]));
 
         return new SessionTarget(new SessionId($ids[1]), $this->pane($ref));
     }

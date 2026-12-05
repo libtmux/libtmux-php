@@ -38,7 +38,7 @@ trait ReadsSnapshots
         $snapshot = null;
         for ($attempt = 0; $attempt < 3; ++$attempt) {
             $started = hrtime(true) / 1e9;
-            $identity = $this->observeDaemon($deadline, $cancelled);
+            $identity = $this->observeTargetDaemon($deadline, $cancelled, required: false);
             $projections = [
                 'list-sessions' => new Projection([Session::class], $identity->release),
                 'list-windows' => new Projection([WindowLink::class, Window::class], $identity->release, $omit),
@@ -60,7 +60,7 @@ trait ReadsSnapshots
                 if ($records['list-sessions'] === [] && $this->listing(['list-sessions', '-F', $projections['list-sessions']->template()], $identity, $deadline, $cancelled) !== '') {
                     $diagnostics[] = 'A session appeared during an empty capture.';
                 }
-                $final = $this->observeDaemon($deadline, $cancelled);
+                $final = $this->observeDaemon($deadline, $cancelled, $identity->lease);
                 if ($identity->generation !== $final->generation || $identity->origin !== $final->origin) {
                     $diagnostics[] = 'The tmux generation changed during capture.';
                 }
@@ -84,6 +84,7 @@ trait ReadsSnapshots
                 $records['list-panes'] ?? [],
                 $records['list-clients'] ?? [],
                 $diagnostics,
+                $identity->lease?->id,
             );
             if ($snapshot->complete()) {
                 return $snapshot;

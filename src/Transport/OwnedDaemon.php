@@ -29,6 +29,7 @@ final class OwnedDaemon
     private string $startupStdout = '';
     private string $startupStderr = '';
     public readonly Endpoint $endpoint;
+    public private(set) ?SocketLease $lease = null;
 
     private function __construct(
         string $executable,
@@ -50,6 +51,7 @@ final class OwnedDaemon
     public static function start(string $executable, Deadline $deadline, ?callable $cancelled, CommandRunner $runner): self
     {
         Endpoint::validateArgument($executable, 'tmux executable');
+        $executable = Endpoint::executablePath($executable);
         if ($runner instanceof LocalCommandRunner) {
             $runner->requireExecutable($executable);
         }
@@ -175,6 +177,8 @@ final class OwnedDaemon
                         throw new RuntimeException('The published private tmux socket changed during startup.');
                     }
 
+                    $this->lease = SocketLease::owned($socket, $anchor, ...$this->socketIdentity);
+
                     return;
                 }
                 if (!str_contains($error, 'no server running') && !str_contains($error, 'error connecting')) {
@@ -209,6 +213,7 @@ final class OwnedDaemon
         if ($this->closed) {
             return;
         }
+        $this->lease?->close();
         $this->process->stop(0.25);
         $socket = $this->directory . '/s';
         $anchor = $this->directory . '/owned-socket';

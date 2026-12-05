@@ -26,7 +26,7 @@ final readonly class Pane extends Observation
         parent::__construct($snapshot, $values);
         $this->id = new PaneId($this->text('pane_id'));
         $this->windowId = new WindowId($this->text('window_id'));
-        $this->ref = new PaneRef($this->id, $snapshot->origin, $snapshot->generation);
+        $this->ref = new PaneRef($this->id, $snapshot->origin, $snapshot->generation, $snapshot->leaseId);
         $this->width = $this->integer('pane_width');
         $this->height = $this->integer('pane_height');
         $this->active = $this->boolean('pane_active');

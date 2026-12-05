@@ -5,6 +5,13 @@ declare(strict_types=1);
 namespace LibTmux\Transport;
 
 use InvalidArgumentException;
+use LibTmux\Exception\Cancelled;
+use LibTmux\Exception\CancelledBeforeDispatch;
+use LibTmux\Exception\OutputLimitExceeded;
+use LibTmux\Exception\TimedOut;
+use LibTmux\Exception\UnverifiableTarget;
+use LibTmux\Format\Records;
+use UnexpectedValueException;
 use RuntimeException;
 
 /** @internal */
@@ -25,10 +32,15 @@ final readonly class Endpoint
         public string $source,
         bool $private = false,
     ) {
+        $tmp = getenv('TMUX_TMPDIR');
+        $tmux = $private ? false : getenv('TMUX');
+        if ($tmux !== false && preg_match('/\A(.+)(,[0-9]+,[0-9]+)\z/s', $tmux, $parts) === 1) {
+            $tmux = self::absolutePath($parts[1]) . $parts[2];
+        }
         $this->environment = ($private ? self::PRIVATE_ENVIRONMENT : []) + [
-            'TMUX' => getenv('TMUX'),
+            'TMUX' => $tmux,
             'TMUX_PANE' => getenv('TMUX_PANE'),
-            'TMUX_TMPDIR' => getenv('TMUX_TMPDIR'),
+            'TMUX_TMPDIR' => $tmp === false || $tmp === '' ? $tmp : self::absolutePath($tmp),
         ];
     }
 
@@ -59,31 +71,76 @@ final readonly class Endpoint
         }
         if ($socketPath !== null) {
             self::validateArgument($socketPath, 'socket path');
-            if (!str_starts_with($socketPath, '/')) {
-                $cwd = getcwd();
-                if ($cwd === false) {
-                    throw new RuntimeException('Cannot resolve the working directory for the tmux socket.');
-                }
-                $socketPath = $cwd . '/' . $socketPath;
-            }
+            $socketPath = self::absolutePath($socketPath);
         }
         if ($socketName !== null) {
             self::validateArgument($socketName, 'socket name');
         }
 
-        return new self($executable, $socketPath, $socketName, $source);
+        return new self(self::executablePath($executable), $socketPath, $socketName, $source);
+    }
+
+    public static function executablePath(string $executable): string
+    {
+        return str_contains($executable, '/') ? self::absolutePath($executable) : $executable;
+    }
+
+    private static function absolutePath(string $path): string
+    {
+        if (str_starts_with($path, '/')) {
+            return $path;
+        }
+        $cwd = getcwd();
+
+        return $cwd === false ? throw new RuntimeException('Cannot resolve the working directory for the tmux endpoint.') : $cwd . '/' . $path;
     }
 
     /** @return non-empty-list<string> */
     public function argv(string ...$arguments): array
     {
+        return $this->argvAt(null, ...$arguments);
+    }
+
+    /** @return non-empty-list<string> */
+    public function argvAt(?string $socket, string ...$arguments): array
+    {
+        $socket ??= $this->socketPath;
         $selector = match (true) {
-            $this->socketPath !== null => ['-S', $this->socketPath],
+            $socket !== null => ['-S', $socket],
             $this->socketName !== null => ['-L', $this->socketName],
             default => [],
         };
 
         return [$this->executable, '-u', '-N', ...$selector, ...array_values($arguments)];
+    }
+
+    /** @param (callable(): bool)|null $cancelled */
+    public function discoverSocket(CommandRunner $runner, DaemonIdentity $identity, Deadline $deadline, ?callable $cancelled): string
+    {
+        try {
+            $result = $runner->run($this->argv('display-message', '-p', '"#{q:socket_path}"'), $deadline, $this->environment, cancelled: $cancelled, output: new OutputPolicy(4096, 4096));
+        } catch (Cancelled) {
+            throw new CancelledBeforeDispatch('The operation was cancelled during socket discovery.');
+        } catch (TimedOut) {
+            throw new TimedOut('The deadline expired during socket discovery.');
+        } catch (OutputLimitExceeded) {
+            throw new UnverifiableTarget('The socket discovery reply exceeded its byte limit.');
+        }
+        if ($result->dispatch !== DispatchState::Replied || $result->exitCode !== 0 || $result->terminationSignal !== null || $result->stderr !== '') {
+            throw new UnverifiableTarget('Cannot discover the published tmux socket.');
+        }
+        $records = new Records(1, fieldLimit: SocketLease::MAX_PATH_BYTES, rowLimit: 4096, byteLimit: 4096, rowCountLimit: 1, release: $identity->release);
+        try {
+            $records->feed($result->stdout);
+            $path = $records->finish()[0][0] ?? '';
+        } catch (UnexpectedValueException) {
+            throw new UnverifiableTarget('Malformed tmux socket discovery reply.');
+        }
+        if (!str_starts_with($path, '/') || str_contains($path, "\0")) {
+            throw new UnverifiableTarget('Cannot verify an absolute tmux socket path.');
+        }
+
+        return $path;
     }
 
     public static function validateArgument(string $value, string $name): void
