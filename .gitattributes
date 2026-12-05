@@ -1,0 +1,24 @@
+/* export-ignore
+/.* export-ignore
+
+/src -export-ignore
+/src/** -export-ignore
+/examples -export-ignore
+/examples/** -export-ignore
+
+/composer.json -export-ignore
+/README.md -export-ignore
+/CHANGELOG.md -export-ignore
+/capabilities.json -export-ignore
+
+/docs -export-ignore
+/docs/* export-ignore
+/docs/api.md -export-ignore
+/docs/fields.md -export-ignore
+/docs/filter-rust-v1.schema.json -export-ignore
+/docs/filter-ts-v1.schema.json -export-ignore
+
+/assets -export-ignore
+/assets/* export-ignore
+/assets/logo.svg -export-ignore
+/assets/logo-512.png -export-ignore

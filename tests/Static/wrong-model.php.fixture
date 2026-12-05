@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+
+use LibTmux\Model\Pane;
+use LibTmux\Query\Selection;
+use LibTmux\Query\SessionFields;
+
+/** @param Selection<Pane> $panes */
+function wrongModel(Selection $panes): void
+{
+    $panes->matching(SessionFields::name()->eq('demo'));
+}
