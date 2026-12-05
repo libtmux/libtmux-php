@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LibTmux\Model;
+
+use LibTmux\Query\Selection;
+use LibTmux\Snapshot;
+
+final readonly class Session extends Observation
+{
+    public SessionId $id;
+    public string $name;
+
+    /** @param array<string, string|int|bool|null> $values */
+    public function __construct(Snapshot $snapshot, array $values)
+    {
+        parent::__construct($snapshot, $values);
+        $this->id = new SessionId($this->text('session_id'));
+        $this->name = $this->text('session_name');
+    }
+
+    /** @return Selection<WindowLink> */
+    public function windowLinks(): Selection
+    {
+        return $this->snapshot->windowLinks()->filter(fn(WindowLink $link): bool => $link->sessionId->value === $this->id->value);
+    }
+}

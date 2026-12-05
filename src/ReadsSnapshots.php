@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LibTmux;
+
+use InvalidArgumentException;
+use LibTmux\Exception\CommandFailed;
+use LibTmux\Exception\IncompleteSnapshot;
+use LibTmux\Exception\StaleReference;
+use LibTmux\Format\Projection;
+use LibTmux\Model\Client;
+use LibTmux\Model\Pane;
+use LibTmux\Model\Session;
+use LibTmux\Model\Window;
+use LibTmux\Model\WindowLink;
+use LibTmux\Transport\Deadline;
+
+/** @internal */
+trait ReadsSnapshots
+{
+    /**
+     * @param (callable(): bool)|null $cancelled
+     * @param list<string> $omit Optional native fields to leave unloaded.
+     */
+    public function snapshot(
+        ?Deadline $deadline = null,
+        ?callable $cancelled = null,
+        bool $partial = false,
+        array $omit = [],
+    ): Snapshot {
+        foreach ($omit as $field) {
+            if ($field !== 'pane_dead_status') {
+                throw new InvalidArgumentException("Cannot omit required or unknown field $field.");
+            }
+        }
+        $deadline ??= Deadline::afterSeconds(5);
+        $snapshot = null;
+        for ($attempt = 0; $attempt < 3; ++$attempt) {
+            $started = hrtime(true) / 1e9;
+            $identity = $this->observeDaemon($deadline, $cancelled);
+            $projections = [
+                'list-sessions' => new Projection([Session::class], $identity->release),
+                'list-windows' => new Projection([WindowLink::class, Window::class], $identity->release),
+                'list-panes' => new Projection([WindowLink::class, Pane::class], $identity->release, $omit),
+                'list-clients' => new Projection([Client::class], $identity->release),
+            ];
+            $records = [];
+            $diagnostics = [];
+            try {
+                foreach ($projections as $operation => $projection) {
+                    if ($operation !== 'list-sessions' && ($records['list-sessions'] ?? null) === []) {
+                        // Without a session tmux has no current target for its other list commands.
+                        break;
+                    }
+                    $scope = in_array($operation, ['list-windows', 'list-panes'], true) ? ['-a'] : [];
+                    $bytes = $this->listing([$operation, ...$scope, '-F', $projection->template()], $identity, $deadline, $cancelled);
+                    $records[$operation] = $projection->decode($bytes);
+                }
+                if ($records['list-sessions'] === [] && $this->listing(['list-sessions', '-F', $projections['list-sessions']->template()], $identity, $deadline, $cancelled) !== '') {
+                    $diagnostics[] = 'A session appeared during an empty capture.';
+                }
+                $final = $this->observeDaemon($deadline, $cancelled);
+                if ($identity->generation !== $final->generation || $identity->origin !== $final->origin) {
+                    $diagnostics[] = 'The tmux generation changed during capture.';
+                }
+            } catch (StaleReference $changed) {
+                $diagnostics[] = $changed->getMessage();
+            } catch (CommandFailed $failure) {
+                if ($failure->diagnostics()['stderr'] !== "no current target\n") {
+                    throw $failure;
+                }
+                $diagnostics[] = 'The current session disappeared during capture.';
+            }
+            $snapshot = new Snapshot(
+                $identity->origin,
+                $identity->generation,
+                $identity->release,
+                $started,
+                hrtime(true) / 1e9,
+                array_map(static fn(Projection $projection): array => $projection->tokens, $projections),
+                $records['list-sessions'] ?? [],
+                $records['list-windows'] ?? [],
+                $records['list-panes'] ?? [],
+                $records['list-clients'] ?? [],
+                $diagnostics,
+            );
+            if ($snapshot->complete()) {
+                return $snapshot;
+            }
+            $deadline->check($cancelled);
+        }
+        if (!$partial) {
+            throw new IncompleteSnapshot(implode(' ', array_slice($snapshot->diagnostics, 0, 5)));
+        }
+
+        return $snapshot;
+    }
+}

@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LibTmux\Model;
+
+use LibTmux\Snapshot;
+
+final readonly class Client extends Observation
+{
+    public string $name;
+    public string $tty;
+    public int $pid;
+    public int $created;
+    public ?SessionId $sessionId;
+
+    /** @param array<string, string|int|bool|null> $values */
+    public function __construct(Snapshot $snapshot, array $values)
+    {
+        parent::__construct($snapshot, $values);
+        $this->name = $this->text('client_name');
+        $this->tty = $this->text('client_tty');
+        $this->pid = $this->integer('client_pid');
+        $this->created = $this->integer('client_created');
+        $id = $this->value('session_id');
+        $this->sessionId = $id === null ? null : new SessionId($this->text('session_id'));
+    }
+
+    public function session(): ?Session
+    {
+        $this->snapshot->requireComplete();
+
+        return $this->sessionId === null ? null : $this->snapshot->sessionById($this->sessionId);
+    }
+}

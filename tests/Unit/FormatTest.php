@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace LibTmux\Tests\Unit;
 
+use InvalidArgumentException;
+use LibTmux\Format\Catalogue;
 use LibTmux\Format\CheckedJson;
 use LibTmux\Format\Records;
 use LibTmux\Model\Layout;
+use LibTmux\Model\Pane;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use UnexpectedValueException;
@@ -44,6 +47,28 @@ final class FormatTest extends TestCase
         $this->expectExceptionMessageMatches('/row [12], column [12], byte [0-9]+/');
         $decoder->feed($wire);
         $decoder->finish();
+    }
+
+    /** @return list<array{string,string}> */
+    public static function invalidScalars(): array
+    {
+        return [['uint', '01'], ['uint', '-1'], ['int', (string) PHP_INT_MAX . '1'], ['bool', 'true'], ['pane-id', '@1'], ['pane-id', '%09']];
+    }
+
+    #[DataProvider('invalidScalars')]
+    public function testRejectsMalformedScalar(string $type, string $bytes): void
+    {
+        $this->expectException(in_array($type, ['pane-id'], true) ? InvalidArgumentException::class : UnexpectedValueException::class);
+        Catalogue::convert($type, $bytes);
+    }
+
+    public function testProjectionsAndKnownAbsence(): void
+    {
+        self::assertContains('pane_z', Catalogue::projection([Pane::class], '3.8'));
+        self::assertNotContains('pane_z', Catalogue::projection([Pane::class], '3.3a'));
+        self::assertNull(Catalogue::convert('nullable-uint', ''));
+        self::assertSame('', Catalogue::convert('text', ''));
+        self::assertFalse(Catalogue::convert('bool', '0'));
     }
 
     public function testLayoutReadsBothFormats(): void

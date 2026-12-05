@@ -34,6 +34,8 @@ use LibTmux\Transport\SymfonyCommandRunner;
 
 final class Server
 {
+    use ReadsSnapshots;
+
     public readonly ?string $socketPath;
     public readonly string $endpointSource;
     private bool $closed = false;
