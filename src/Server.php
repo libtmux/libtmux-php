@@ -15,7 +15,6 @@ use LibTmux\Exception\StaleReference;
 use LibTmux\Exception\TargetGone;
 use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
-use LibTmux\Exception\UnsupportedVersion;
 use LibTmux\Exception\UnverifiableTarget;
 use LibTmux\Exception\WrongOrigin;
 use LibTmux\Support\Capabilities;
@@ -27,6 +26,7 @@ use LibTmux\Transport\DaemonIdentity;
 use LibTmux\Transport\Deadline;
 use LibTmux\Transport\DispatchState;
 use LibTmux\Transport\Endpoint;
+use LibTmux\Transport\LocalCommandRunner;
 use LibTmux\Transport\OutputPolicy;
 use LibTmux\Transport\OwnedDaemon;
 use LibTmux\Transport\RawCommand;
@@ -111,6 +111,9 @@ final class Server
         if ($this->closed) {
             throw new EndpointUnavailable('The tmux server handle is closed.');
         }
+        if ($this->runner instanceof LocalCommandRunner) {
+            $this->runner->requireExecutable($this->endpoint->executable);
+        }
         $prefix = 'libtmux-metadata-' . bin2hex(random_bytes(16)) . '-';
         $format = $prefix . '#{version}/#{pid}/#{start_time}';
         $marker = $this->owner?->generation;
@@ -131,19 +134,22 @@ final class Server
         if ($result->dispatch !== DispatchState::Replied || $result->exitCode !== 1 || $result->terminationSignal !== null || $result->stdout !== ''
             || preg_match('~\Aunknown command: ' . $prefix . '([a-zA-Z0-9.+_-]{1,64})/([1-9][0-9]{0,18})/([1-9][0-9]{0,18})'
                 . ($marker !== null ? '/([01])' : '') . '\n\z~', $result->stderr, $observed) !== 1) {
-            if (str_starts_with($result->stderr, 'error connecting to ') || str_starts_with($result->stderr, 'no server running on ')
-                || str_starts_with($result->stderr, 'connect to ')) {
+            if ($result->dispatch === DispatchState::Replied && $result->terminationSignal === null && $result->exitCode > 1) {
+                throw new CommandFailed("The tmux admission probe failed with status $result->exitCode.", $result->exitCode, $result->stdout, $result->stderr, dispatch: DispatchState::NotStarted);
+            }
+            if ($result->dispatch === DispatchState::Replied && $result->exitCode === 1 && $result->terminationSignal === null && $result->stdout === ''
+                && (str_starts_with($result->stderr, 'error connecting to ') || str_starts_with($result->stderr, 'no server running on ')
+                    || str_starts_with($result->stderr, 'connect to '))) {
                 throw new EndpointUnavailable('The selected tmux endpoint is unavailable.');
             }
-            throw new UnsupportedVersion('The daemon did not return a verifiable tmux release and identity.');
+            throw new TransportFailure('The tmux daemon returned a malformed admission reply.', exitCode: $result->exitCode, terminationSignal: $result->terminationSignal);
         }
         TmuxVersion::requireCore($observed[1]);
 
         return new DaemonIdentity($observed[1], $this->origin(), $observed[2], $observed[3], ($observed[4] ?? '') === '1' ? $marker : null);
     }
 
-    /** @internal */
-    protected function requireObservedTarget(string $origin, string $generation, DaemonIdentity $current): void
+    private function requireObservedTarget(string $origin, string $generation, DaemonIdentity $current): void
     {
         if ($origin !== $this->origin()) {
             throw new WrongOrigin('The target was observed at another endpoint.');

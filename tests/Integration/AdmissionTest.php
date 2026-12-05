@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LibTmux\Tests\Integration;
 
 use InvalidArgumentException;
+use LibTmux\Exception\CommandFailed;
 use LibTmux\Exception\EndpointUnavailable;
 use LibTmux\Exception\StaleReference;
 use LibTmux\Exception\TargetGone;
@@ -16,12 +17,87 @@ use LibTmux\Transport\CommandResult;
 use LibTmux\Transport\Deadline;
 use LibTmux\Transport\OutputPolicy;
 use LibTmux\Transport\SymfonyCommandRunner;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 
 final class AdmissionTest extends TestCase
 {
     private ?Process $replacement = null;
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testMissingExecutableAndAProgramReturning127HaveDistinctDiagnoses(bool $owned): void
+    {
+        $directory = TmuxFixture::privateDirectory();
+        $program = 'tmux-probe-' . bin2hex(random_bytes(8));
+        $file = $directory . '/' . $program;
+        $path = getenv('PATH');
+        $open = static function (string $executable) use ($owned, $directory): void {
+            $handle = $owned ? Server::createPrivate($executable) : Server::connect(socketPath: $directory . '/missing', executable: $executable);
+            try {
+                $handle->snapshot();
+            } finally {
+                $handle->close();
+            }
+        };
+        try {
+            putenv('PATH=' . $directory . ':' . $path);
+            foreach ([$program, $file] as $executable) {
+                try {
+                    $open($executable);
+                    self::fail('A missing tmux executable was admitted.');
+                } catch (EndpointUnavailable $error) {
+                    self::assertStringContainsString($executable, $error->getMessage());
+                    self::assertStringContainsString('executable', $error->getMessage());
+                }
+            }
+
+            file_put_contents($file, "#!/bin/sh\nprintf 'real error' >&2\nexit 127\n");
+            chmod($file, 0o700);
+            foreach ([$program, $file] as $executable) {
+                try {
+                    $open($executable);
+                    self::fail('An executable failure was discarded.');
+                } catch (CommandFailed $error) {
+                    self::assertSame(127, $error->exitCode);
+                    self::assertSame('real error', $error->diagnostics()['stderr']);
+                }
+            }
+        } finally {
+            putenv($path === false ? 'PATH' : 'PATH=' . $path);
+            if (is_file($file)) {
+                unlink($file);
+            }
+            rmdir($directory);
+        }
+    }
+
+    public function testConnectResolvesTheExecutableAtFirstUse(): void
+    {
+        $owner = Server::createPrivate(TmuxFixture::executable());
+        $path = $owner->socketPath;
+        self::assertNotNull($path);
+        $directory = TmuxFixture::privateDirectory();
+        $name = 'tmux-' . bin2hex(random_bytes(8));
+        $originalPath = getenv('PATH');
+        try {
+            putenv('PATH=' . $directory . ':' . $originalPath);
+            $borrower = Server::connect(socketPath: $path, executable: $name);
+            file_put_contents($directory . '/' . $name, "#!/bin/sh\nexec " . escapeshellarg(TmuxFixture::executable()) . ' "$@"' . "\n");
+            chmod($directory . '/' . $name, 0o700);
+            try {
+                self::assertSame(TmuxFixture::command($path, 'display-message', '-p', '#{pid}'), $borrower->raw(['display-message', '-p', '#{pid}']));
+            } finally {
+                $borrower->close();
+            }
+        } finally {
+            putenv($originalPath === false ? 'PATH' : 'PATH=' . $originalPath);
+            $owner->close();
+            unlink($directory . '/' . $name);
+            rmdir($directory);
+        }
+    }
 
     public function testNamedBuffersShellOutputAndBreakPaneCheckTheDaemonBeforeEffects(): void
     {

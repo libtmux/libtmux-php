@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace LibTmux\Tests\Integration;
 
+use LibTmux\BatchState;
 use LibTmux\Exception\CommandFailed;
+use LibTmux\Exception\TargetGone;
 use LibTmux\Exception\UnsupportedFeature;
 use LibTmux\Server;
 use LibTmux\Support\TmuxVersion;
@@ -82,6 +84,10 @@ final class CapabilitiesTest extends TestCase
                 }
             } else {
                 $server->raw($break);
+                $missing = $server->batch([['break-pane', '-d', '-s', '%999999'], ['set-option', '-g', '@after', 'yes']]);
+                self::assertSame([BatchState::Failed, BatchState::Unstarted], array_column($missing, 'state'));
+                self::assertInstanceOf(TargetGone::class, $missing[0]->error);
+                self::assertSame('', $server->raw(['show-options', '-gqv', '@after']));
                 self::assertCount(2, $server->snapshot()->windows());
             }
         } finally {

@@ -84,7 +84,11 @@ final class ActionTest extends TestCase
             $pane = $server->newSession('death', Program::argv('cat', '-u'))->pane;
             self::assertNotNull($server->socketPath);
             TmuxFixture::command($server->socketPath, 'set-option', '-w', '-t', $pane->id->value, 'remain-on-exit', 'on');
+            $pane->sendText('last-visible-line');
+            $pane->sendKeys(Key::Enter);
+            $pane->waitForText('last-visible-line', Deadline::afterSeconds(2));
             $pane->sendKeys(Key::CtrlD);
+            self::assertStringContainsString('last-visible-line', $pane->waitForText('last-visible-line', Deadline::afterSeconds(2)));
             $this->expectException(PaneDied::class);
             $pane->waitForText('never printed', Deadline::afterSeconds(2));
         } finally {

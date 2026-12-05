@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use LibTmux\Exception\Cancelled;
 use LibTmux\Exception\CommandFailed;
 use LibTmux\Exception\StaleReference;
+use LibTmux\Exception\TargetGone;
 use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnsupportedFeature;
@@ -89,7 +90,7 @@ trait PerformsActions
             }
             try {
                 $items[] = new BatchItem(BatchState::Completed, $this->guardedCommand($command, $identity, $deadline, $cancelled));
-            } catch (CommandFailed|StaleReference $error) {
+            } catch (CommandFailed|StaleReference|TargetGone $error) {
                 $items[] = new BatchItem(BatchState::Failed, error: $error);
                 $stopped = true;
             } catch (TransportFailure $error) {

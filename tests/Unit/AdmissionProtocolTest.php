@@ -6,6 +6,7 @@ namespace LibTmux\Tests\Unit;
 
 use LibTmux\Exception\Cancelled;
 use LibTmux\Exception\CancelledBeforeDispatch;
+use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnsupportedVersion;
 use LibTmux\Server;
 use LibTmux\Tests\Support\CallbackRunner;
@@ -51,7 +52,13 @@ final class AdmissionProtocolTest extends TestCase
         try {
             $server->raw(['set-option', '-g', '@sentinel', 'changed']);
             self::fail('An unverified daemon received the write.');
-        } catch (UnsupportedVersion $failure) {
+        } catch (TransportFailure $failure) {
+            if (str_contains($stderr, 'next-3.9') || str_contains($stderr, 'PREFIX3.3/')) {
+                self::assertInstanceOf(UnsupportedVersion::class, $failure);
+            } else {
+                self::assertSame(TransportFailure::class, $failure::class);
+                self::assertStringContainsString('malformed', $failure->getMessage());
+            }
             self::assertSame(DispatchState::NotStarted, $failure->dispatch);
         }
         self::assertSame(1, $calls);

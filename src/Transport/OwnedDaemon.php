@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace LibTmux\Transport;
 
+use LibTmux\Exception\Cancelled;
+use LibTmux\Exception\CancelledBeforeDispatch;
 use LibTmux\Exception\CommandFailed;
-use LibTmux\Exception\UnsupportedVersion;
+use LibTmux\Exception\OutputLimitExceeded;
+use LibTmux\Exception\TimedOut;
+use LibTmux\Exception\TransportFailure;
 use LibTmux\Support\TmuxVersion;
 use RuntimeException;
 use Symfony\Component\Process\Process;
@@ -33,10 +37,10 @@ final class OwnedDaemon
         private readonly CommandRunner $runner,
     ) {
         $socket = $directory . '/s';
-        $this->endpoint = Endpoint::select($executable, socketPath: $socket);
+        $this->endpoint = Endpoint::privateSocket($executable, $socket);
         $this->process = new Process(
             [$executable, '-u', '-D', '-f', $directory . '/tmux.conf', '-S', $socket],
-            env: ['TMUX' => false, 'TMUX_PANE' => false],
+            env: $this->endpoint->environment,
             timeout: null,
         );
         $this->process->disableOutput();
@@ -46,10 +50,28 @@ final class OwnedDaemon
     public static function start(string $executable, Deadline $deadline, ?callable $cancelled, CommandRunner $runner): self
     {
         Endpoint::validateArgument($executable, 'tmux executable');
-        $versionResult = $runner->run([$executable, '-V'], $deadline, cancelled: $cancelled, output: new OutputPolicy(4096, 4096));
-        if ($versionResult->exitCode !== 0 || $versionResult->terminationSignal !== null
-            || preg_match('/\A[^\x00-\x1f]+ ([^\s]+)\n\z/', $versionResult->stdout, $version) !== 1) {
-            throw new UnsupportedVersion('Cannot read the selected tmux executable release.');
+        if ($runner instanceof LocalCommandRunner) {
+            $runner->requireExecutable($executable);
+        }
+        try {
+            $versionResult = $runner->run([$executable, '-V'], $deadline, Endpoint::PRIVATE_ENVIRONMENT, cancelled: $cancelled, output: new OutputPolicy(4096, 4096));
+        } catch (Cancelled) {
+            throw new CancelledBeforeDispatch('Private creation was cancelled during the executable check.');
+        } catch (TimedOut) {
+            throw new TimedOut('The deadline expired before private creation.');
+        } catch (OutputLimitExceeded) {
+            throw new OutputLimitExceeded('The executable version reply exceeded its output limit.');
+        } catch (TransportFailure $failure) {
+            throw new TransportFailure('The executable check failed before private creation.', exitCode: $failure->exitCode, terminationSignal: $failure->terminationSignal);
+        }
+        if ($versionResult->dispatch !== DispatchState::Replied || $versionResult->terminationSignal !== null) {
+            throw new TransportFailure('The executable check ended without a complete reply.', exitCode: $versionResult->exitCode, terminationSignal: $versionResult->terminationSignal);
+        }
+        if ($versionResult->exitCode !== 0) {
+            throw new CommandFailed("The tmux executable check failed with status $versionResult->exitCode.", $versionResult->exitCode, $versionResult->stdout, $versionResult->stderr, dispatch: DispatchState::NotStarted);
+        }
+        if (preg_match('/\A[^\x00-\x1f]+ ([^\s]+)\n\z/', $versionResult->stdout, $version) !== 1) {
+            throw new TransportFailure('The tmux executable returned a malformed version reply.');
         }
         TmuxVersion::requireCore($version[1]);
         $directory = rtrim(sys_get_temp_dir(), '/') . '/libtmux-php-' . bin2hex(random_bytes(8));
@@ -112,6 +134,7 @@ final class OwnedDaemon
         $socket = $this->directory . '/s';
         $anchor = $this->directory . '/owned-socket';
         $prefix = 'libtmux-private-' . $this->generation . '-';
+        $runner = $cleanup ? new SymfonyCommandRunner() : $this->runner;
         $match = '#{==:#{' . self::GENERATION_OPTION . '},' . $this->generation . '}';
         $format = $prefix . '#{version}/#{pid}/#{start_time}/' . $match;
         while (true) {
@@ -136,7 +159,10 @@ final class OwnedDaemon
                 // run-shell -C reports formatted text in a parse error without invoking tmux after-hooks.
                 $executable = $cleanup ? $this->nativeServerExecutable($socket) : $this->endpoint->executable;
                 $argv = [$executable, '-u', '-N', '-S', $anchor, 'run-shell', '-C', $format];
-                $result = $this->runner->run($argv, $deadline, $this->endpoint->environment, cancelled: $cancelled, output: new OutputPolicy(4096, 4096));
+                $result = $runner->run($argv, $deadline, $this->endpoint->environment, cancelled: $cancelled, output: new OutputPolicy(4096, 4096));
+                if ($result->dispatch !== DispatchState::Replied) {
+                    throw new RuntimeException('The private tmux readiness probe returned without a complete reply.');
+                }
                 $error = $result->stderr;
                 $pattern = '~\Aunknown command: ' . $prefix . '([^/\r\n]+)/([1-9][0-9]*)/[0-9]+/1\n\z~';
                 if ($result->exitCode === 1 && $result->terminationSignal === null && $result->stdout === '' && preg_match($pattern, $error, $observed) === 1

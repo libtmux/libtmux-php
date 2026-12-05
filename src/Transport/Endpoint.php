@@ -10,6 +10,11 @@ use RuntimeException;
 /** @internal */
 final readonly class Endpoint
 {
+    public const array PRIVATE_ENVIRONMENT = [
+        'TMUX' => false, 'TMUX_PANE' => false, 'LIBTMUX_SOCKET' => false,
+        'LIBTMUX_SOCKET_PATH' => false, 'LIBTMUX_SOCKET_NAME' => false,
+    ];
+
     /** @var array<string, string|false> */
     public array $environment;
 
@@ -18,12 +23,18 @@ final readonly class Endpoint
         public ?string $socketPath,
         public ?string $socketName,
         public string $source,
+        bool $private = false,
     ) {
-        $this->environment = [
+        $this->environment = ($private ? self::PRIVATE_ENVIRONMENT : []) + [
             'TMUX' => getenv('TMUX'),
             'TMUX_PANE' => getenv('TMUX_PANE'),
             'TMUX_TMPDIR' => getenv('TMUX_TMPDIR'),
         ];
+    }
+
+    public static function privateSocket(string $executable, string $path): self
+    {
+        return new self($executable, $path, null, 'explicit', true);
     }
 
     public static function select(string $executable, ?string $socketPath = null, ?string $socketName = null): self

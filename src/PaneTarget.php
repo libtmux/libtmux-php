@@ -98,12 +98,12 @@ final readonly class PaneTarget
         }
         do {
             $screen = $this->capture(joinWrapped: true, deadline: $deadline, cancelled: $cancelled);
+            if (str_contains($screen, $text)) {
+                return $screen;
+            }
             $reply = ($this->dispatch)(['display-message', '-p', '-t', $this->id->value, '#{pane_dead}'], $deadline, $cancelled);
             if ($reply->result->stdout !== "0\n") {
                 throw new PaneDied('The pane died before the screen wait completed.');
-            }
-            if (str_contains($screen, $text)) {
-                return $screen;
             }
             $deadline->check($cancelled);
             usleep((int) min(10_000, $deadline->remainingSeconds() * 1_000_000));

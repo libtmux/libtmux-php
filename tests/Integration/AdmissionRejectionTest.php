@@ -37,7 +37,9 @@ final class AdmissionRejectionTest extends TestCase
         try {
             // Both independently built clients can submit qualified operations to a 3.3a daemon.
             $oldClient = Server::connect(socketPath: $socket, executable: $old);
-            self::assertSame("3.3a\n", $oldClient->raw(['display-message', '-p', '#{version}']));
+            $release = $oldClient->raw(['display-message', '-p', '#{version}']);
+            self::assertSame("3.3a\n", $release);
+            fwrite(STDOUT, "Admitted daemon " . $release);
             $newClient = Server::connect(socketPath: $socket, executable: $modern);
             $oldClient->raw(['set-option', '-g', '@sentinel', 'modern']);
             self::assertSame("modern\n", $newClient->raw(['show-options', '-gqv', '@sentinel']));
@@ -45,6 +47,9 @@ final class AdmissionRejectionTest extends TestCase
             $daemon->stop(0.25);
             $daemon = self::start($old, $socket);
             TmuxFixture::command($socket, 'new-session', '-d');
+            $release = TmuxFixture::command($socket, 'display-message', '-p', '#{version}');
+            self::assertSame("3.3\n", $release);
+            fwrite(STDOUT, "Below-floor replacement daemon " . $release);
             TmuxFixture::command($socket, 'set-option', '-g', '@sentinel', 'untouched');
             TmuxFixture::command($socket, 'set-hook', '-g', 'after-display-message', 'set-option -g @hook yes');
             foreach ([$oldClient, $newClient] as $handle) {

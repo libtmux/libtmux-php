@@ -11,8 +11,10 @@ use Symfony\Component\Process\Exception\ExceptionInterface;
 use Symfony\Component\Process\Process;
 use Throwable;
 
-final class SymfonyCommandRunner implements CommandRunner
+final class SymfonyCommandRunner implements LocalCommandRunner
 {
+    use ResolvesExecutables;
+
     public function run(
         array $argv,
         Deadline $deadline,

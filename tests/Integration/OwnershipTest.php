@@ -7,12 +7,14 @@ namespace LibTmux\Tests\Integration;
 use LibTmux\Exception\Cancelled;
 use LibTmux\Exception\CommandFailed;
 use LibTmux\Exception\TimedOut;
+use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnsupportedVersion;
 use LibTmux\Server;
 use LibTmux\Tests\Support\CallbackRunner;
 use LibTmux\Tests\Support\TmuxFixture;
 use LibTmux\Transport\CommandResult;
 use LibTmux\Transport\Deadline;
+use LibTmux\Transport\DispatchState;
 use LibTmux\Transport\OutputPolicy;
 use LibTmux\Transport\SymfonyCommandRunner;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -22,6 +24,79 @@ use Symfony\Component\Process\Process;
 
 final class OwnershipTest extends TestCase
 {
+    public function testPrivateDaemonDropsParentSocketSelectors(): void
+    {
+        $names = ['TMUX', 'TMUX_PANE', 'LIBTMUX_SOCKET', 'LIBTMUX_SOCKET_PATH', 'LIBTMUX_SOCKET_NAME'];
+        $previous = [];
+        foreach ($names as $name) {
+            $previous[$name] = getenv($name);
+            putenv($name . '=parent-selector-sentinel');
+        }
+        try {
+            $owner = Server::createPrivate(TmuxFixture::executable());
+            try {
+                self::assertNotNull($owner->socketPath);
+                self::assertStringNotContainsString('parent-selector-sentinel', TmuxFixture::command($owner->socketPath, 'show-environment', '-g'));
+            } finally {
+                $owner->close();
+            }
+        } finally {
+            foreach ($previous as $name => $value) {
+                putenv($value === false ? $name : $name . '=' . $value);
+            }
+        }
+    }
+
+    public function testPrivateCreationRequiresCompleteTransportReplies(): void
+    {
+        foreach (['version', 'readiness'] as $phase) {
+            $native = new SymfonyCommandRunner();
+            $seen = new class {
+                public ?string $directory = null;
+            };
+            $runner = new CallbackRunner(static function (array $argv, Deadline $deadline, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($phase, $native, $seen): CommandResult {
+                $reply = $native->run($argv, $deadline, $env, $stdin, $cancelled, $output);
+                $version = end($argv) === '-V';
+                if (!$version && isset($argv[4])) {
+                    $seen->directory = dirname($argv[4]);
+                }
+                if ($version === ($phase === 'version')) {
+                    return new CommandResult($argv, $reply->exitCode, $reply->stdout, $reply->stderr, $reply->durationSeconds, dispatch: DispatchState::Started);
+                }
+
+                return $reply;
+            });
+            try {
+                Server::createPrivate(TmuxFixture::executable(), runner: $runner)->close();
+                self::fail('An incomplete probe admitted a private server.');
+            } catch (RuntimeException $error) {
+                if ($phase === 'version') {
+                    self::assertInstanceOf(TransportFailure::class, $error);
+                    self::assertStringContainsString('complete reply', $error->getMessage());
+                    self::assertNull($seen->directory);
+                } else {
+                    self::assertStringContainsString('complete reply', $error->getMessage());
+                    self::assertNotNull($seen->directory);
+                    self::assertDirectoryDoesNotExist($seen->directory);
+                }
+            }
+        }
+    }
+
+    public function testAnInterruptedExecutableCheckNeverDispatchesCreation(): void
+    {
+        $runner = new CallbackRunner(static function (array $argv): never {
+            self::assertSame(['tmux', '-V'], $argv);
+            throw new Cancelled('Interrupted version probe.', DispatchState::Started);
+        });
+        try {
+            Server::createPrivate(runner: $runner);
+            self::fail('The cancelled probe admitted a server.');
+        } catch (Cancelled $failure) {
+            self::assertSame(DispatchState::NotStarted, $failure->dispatch);
+        }
+    }
+
     public function testBorrowerLeavesTheOwnedServerRunning(): void
     {
         $owner = Server::createPrivate(executable: TmuxFixture::executable());
