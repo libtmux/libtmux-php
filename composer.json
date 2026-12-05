@@ -1,7 +1,7 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
     "name": "libtmux/libtmux-php",
-    "description": "Typed snapshots, pane selections and commands for tmux.",
+    "description": "tmux client library for PHP 8.4+",
     "type": "library",
     "license": "MIT",
     "keywords": ["tmux", "terminal", "libtmux"],

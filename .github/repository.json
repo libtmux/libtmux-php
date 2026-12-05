@@ -15,7 +15,7 @@
     ]
   },
   "default_branch": "master",
-  "description": "Typed snapshots, pane selections and commands for tmux in PHP.",
+  "description": "tmux client library for PHP 8+",
   "topics": [
     "composer",
     "library",
