@@ -71,13 +71,15 @@ final class ExactTargetTest extends TestCase
             } while ($replacement->isRunning() && hrtime(true) < $end);
             self::assertSame("%0\n", TmuxFixture::command($path, 'new-session', '-d', '-P', '-F', '#{pane_id}', '-s', 'replacement', 'cat', '-u'));
             TmuxFixture::command($path, 'select-pane', '-t', '%0', '-T', 'untouched');
+            $before = TmuxFixture::command($path, 'capture-pane', '-p', '-t', '%0');
             try {
-                $owner->pane($ref)->capture();
+                $owner->pane($ref)->sendText('stale input');
                 self::fail('The old reference reached the replacement pane.');
             } catch (StaleReference $failure) {
                 self::assertStringContainsString('generation', $failure->getMessage());
             }
             self::assertSame("untouched\n", TmuxFixture::command($path, 'display-message', '-p', '-t', '%0', '#{pane_title}'));
+            self::assertSame($before, TmuxFixture::command($path, 'capture-pane', '-p', '-t', '%0'));
             $owner->close();
             self::assertTrue($replacement->isRunning());
         } finally {

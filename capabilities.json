@@ -1,0 +1,110 @@
+{
+    "schema": "libtmux-capabilities/1",
+    "port": "php",
+    "floor": {
+        "minimum": "3.3a"
+    },
+    "capabilities": [
+        {
+            "id": "buffer-delete-named",
+            "name": "Delete a named buffer",
+            "summary": "Remove the requested paste buffer by name.",
+            "since": "3.4",
+            "handling": "refuse",
+            "error": "LibTmux\\Exception\\UnsupportedFeature",
+            "apis": [
+                "LibTmux\\Server::raw",
+                "LibTmux\\Server::batch"
+            ],
+            "commands": [
+                {
+                    "command": "delete-buffer",
+                    "flags": [
+                        "-b"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "buffer-rename",
+            "name": "Rename a named buffer",
+            "summary": "Rename the requested paste buffer by name.",
+            "since": "3.4",
+            "handling": "refuse",
+            "error": "LibTmux\\Exception\\UnsupportedFeature",
+            "apis": [
+                "LibTmux\\Server::raw",
+                "LibTmux\\Server::batch"
+            ],
+            "commands": [
+                {
+                    "command": "set-buffer",
+                    "flags": [
+                        "-b",
+                        "-n"
+                    ]
+                }
+            ]
+        }
+    ],
+    "workarounds": [
+        {
+            "id": "run-shell-output-in-copy-mode",
+            "name": "Native shell output",
+            "summary": "Refuse shell output on releases that redirect it into a pane.",
+            "releases": [
+                "3.3a",
+                "3.4"
+            ],
+            "handling": "refuse",
+            "apis": [
+                "LibTmux\\Server::raw",
+                "LibTmux\\Server::batch"
+            ],
+            "commands": [
+                {
+                    "command": "run-shell"
+                }
+            ]
+        },
+        {
+            "id": "break-pane-misnames-windows",
+            "name": "Break a pane into a window",
+            "summary": "Refuse a break on the release that misnames the new window.",
+            "releases": [
+                "3.7"
+            ],
+            "handling": "refuse",
+            "apis": [
+                "LibTmux\\Server::raw",
+                "LibTmux\\Server::batch"
+            ],
+            "commands": [
+                {
+                    "command": "break-pane"
+                }
+            ]
+        },
+        {
+            "id": "split-window-percent-size",
+            "name": "Split by percentage",
+            "summary": "Encode the split percentage in the portable size form.",
+            "releases": [
+                "3.4"
+            ],
+            "handling": "repair",
+            "apis": [
+                "LibTmux\\PaneTarget::splitHorizontal"
+            ],
+            "commands": [
+                {
+                    "command": "split-window",
+                    "flags": [
+                        "-p",
+                        "-l"
+                    ]
+                }
+            ]
+        }
+    ]
+}

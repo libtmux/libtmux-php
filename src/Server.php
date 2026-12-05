@@ -37,6 +37,7 @@ final class Server
     use ReadsSnapshots;
     use TargetsPanes;
     use PlansQueries;
+    use PerformsActions;
 
     public readonly ?string $socketPath;
     public readonly string $endpointSource;
@@ -188,7 +189,7 @@ final class Server
         if ($identity->origin !== $this->origin()) {
             throw new WrongOrigin('The command belongs to a different endpoint.');
         }
-        Capabilities::requireCommand($arguments, $identity->release);
+        $arguments = Capabilities::prepare($arguments, $identity->release);
         $guard = $identity->guard();
         $prefix = 'libtmux-refused-' . bin2hex(random_bytes(16));
         $stale = $prefix . '-stale';

@@ -78,6 +78,11 @@ final class RawCommand
                     return $arguments;
                 }
                 break;
+            case 'has-session':
+                if ($count === 3 && $first === '-t' && $second !== null && preg_match('/\A\$(0|[1-9][0-9]*)\z/', $second) === 1) {
+                    return $arguments;
+                }
+                break;
             case 'list-sessions':
             case 'list-windows':
             case 'list-panes':

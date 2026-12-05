@@ -5,30 +5,78 @@ declare(strict_types=1);
 namespace LibTmux\Support;
 
 use LibTmux\Exception\UnsupportedFeature;
+use LibTmux\PaneTarget;
+use LibTmux\Server;
 
 /** @internal */
 final class Capabilities
 {
-    public const array MINIMUM = [
-        'buffer-delete-named' => '3.4',
-        'buffer-rename' => '3.4',
-        'run-shell-output-in-copy-mode' => '3.5',
-    ];
-    public const array EXCEPT = ['break-pane-misnames-windows' => ['3.7']];
+    private const array RAW_APIS = [Server::class . '::raw', Server::class . '::batch'];
 
-    /** @param non-empty-list<string> $arguments */
-    public static function requireCommand(array $arguments, string $release): void
+    public const array FEATURES = [
+        'buffer-delete-named' => [
+            'name' => 'Delete a named buffer', 'summary' => 'Remove the requested paste buffer by name.',
+            'since' => '3.4', 'handling' => 'refuse', 'error' => UnsupportedFeature::class,
+            'apis' => self::RAW_APIS, 'commands' => [['command' => 'delete-buffer', 'flags' => ['-b']]],
+        ],
+        'buffer-rename' => [
+            'name' => 'Rename a named buffer', 'summary' => 'Rename the requested paste buffer by name.',
+            'since' => '3.4', 'handling' => 'refuse', 'error' => UnsupportedFeature::class,
+            'apis' => self::RAW_APIS, 'commands' => [['command' => 'set-buffer', 'flags' => ['-b', '-n']]],
+        ],
+    ];
+    public const array WORKAROUNDS = [
+        'run-shell-output-in-copy-mode' => [
+            'name' => 'Native shell output', 'summary' => 'Refuse shell output on releases that redirect it into a pane.',
+            'releases' => ['3.3a', '3.4'], 'handling' => 'refuse',
+            'apis' => self::RAW_APIS, 'commands' => [['command' => 'run-shell']],
+        ],
+        'break-pane-misnames-windows' => [
+            'name' => 'Break a pane into a window', 'summary' => 'Refuse a break on the release that misnames the new window.',
+            'releases' => ['3.7'], 'handling' => 'refuse',
+            'apis' => self::RAW_APIS, 'commands' => [['command' => 'break-pane']],
+        ],
+        'split-window-percent-size' => [
+            'name' => 'Split by percentage', 'summary' => 'Encode the split percentage in the portable size form.',
+            'releases' => ['3.4'], 'handling' => 'repair',
+            'apis' => [PaneTarget::class . '::splitHorizontal'], 'commands' => [['command' => 'split-window', 'flags' => ['-p', '-l']]],
+        ],
+    ];
+
+    /**
+     * @param non-empty-list<string> $arguments
+     * @return non-empty-list<string>
+     */
+    public static function prepare(array $arguments, string $release): array
     {
         $id = match ($arguments[0]) {
             'delete-buffer' => ($arguments[1] ?? null) === '-b' ? 'buffer-delete-named' : null,
             'set-buffer' => ($arguments[3] ?? null) === '-n' ? 'buffer-rename' : null,
             'run-shell' => 'run-shell-output-in-copy-mode',
             'break-pane' => 'break-pane-misnames-windows',
+            'split-window' => 'split-window-percent-size',
             default => null,
         };
-        if ($id !== null && ((isset(self::MINIMUM[$id]) && !TmuxVersion::atLeast($release, self::MINIMUM[$id]))
-            || in_array($release, self::EXCEPT[$id] ?? [], true))) {
-            throw new UnsupportedFeature("tmux $release does not support the requested $id operation.");
+        if ($id === null) {
+            return $arguments;
         }
+        $feature = self::FEATURES[$id] ?? null;
+        if ($feature !== null && !TmuxVersion::atLeast($release, $feature['since'])) {
+            throw new UnsupportedFeature("tmux $release does not support $id.");
+        }
+        $workaround = self::WORKAROUNDS[$id] ?? null;
+        if ($workaround === null || !in_array($release, $workaround['releases'], true)) {
+            return $arguments;
+        }
+        if ($workaround['handling'] === 'refuse') {
+            throw new UnsupportedFeature("tmux $release does not support $id.");
+        }
+        // The typed split puts its size before the target and the program's -- boundary.
+        if (($arguments[6] ?? null) === '-p' && isset($arguments[7])) {
+            $arguments[6] = '-l';
+            $arguments[7] .= '%';
+        }
+
+        return $arguments;
     }
 }

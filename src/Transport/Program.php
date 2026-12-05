@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LibTmux\Transport;
+
+use InvalidArgumentException;
+
+final readonly class Program
+{
+    /** @param non-empty-list<string> $arguments */
+    private function __construct(public array $arguments) {}
+
+    public static function argv(string $executable, string ...$arguments): self
+    {
+        Endpoint::validateArgument($executable, 'program executable');
+        foreach ($arguments as $argument) {
+            if (str_contains($argument, "\0")) {
+                throw new InvalidArgumentException('A program argument contains a NUL byte.');
+            }
+        }
+        if ($arguments === []) {
+            // tmux interprets a single argument as shell source. env supplies an argv without shell parsing.
+            if (str_contains($executable, '=')) {
+                throw new InvalidArgumentException('A zero-argument executable name containing "=" is ambiguous for env.');
+            }
+
+            return new self(['/usr/bin/env', '--', $executable]);
+        }
+
+        return new self([$executable, ...array_values($arguments)]);
+    }
+}
