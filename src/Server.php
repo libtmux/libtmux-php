@@ -36,6 +36,7 @@ final class Server
 {
     use ReadsSnapshots;
     use TargetsPanes;
+    use PlansQueries;
 
     public readonly ?string $socketPath;
     public readonly string $endpointSource;

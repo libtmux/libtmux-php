@@ -6,6 +6,8 @@ namespace LibTmux\Tests\Integration;
 
 use LibTmux\Model\FloatingPlacement;
 use LibTmux\Model\PaneRow;
+use LibTmux\Query\PaneFields;
+use LibTmux\Query\Pushdown;
 use LibTmux\Server;
 use LibTmux\Tests\Support\TmuxFixture;
 use PHPUnit\Framework\TestCase;
@@ -31,6 +33,11 @@ final class SnapshotTest extends TestCase
             $shared = $snapshot->paneRows()->filter(static fn(PaneRow $row): bool => $row->pane->id->value === '%0');
             self::assertCount(3, $shared);
             self::assertSame($shared->toArray()[0]->pane, $shared->toArray()[2]->pane);
+            $query = $server->queryPanes()->matching(PaneFields::width()->gte(65));
+            $local = $query->fetch(Pushdown::Never)->map(static fn($pane): string => $pane->id->value);
+            foreach ([Pushdown::Auto, Pushdown::Require] as $policy) {
+                self::assertSame($local, $query->fetch($policy)->map(static fn($pane): string => $pane->id->value));
+            }
             TmuxFixture::command($path, 'move-window', '-s', '=alpha:7', '-t', '=alpha:8');
             TmuxFixture::command($path, 'kill-pane', '-t', '%1');
             $later = $server->snapshot();
@@ -60,7 +67,7 @@ final class SnapshotTest extends TestCase
             }
             TmuxFixture::command($path, 'new-pane', '-O', '-x', '30', '-y', '9', '-t', '%0', 'cat', '-u');
             $updated = $server->snapshot();
-            $placement = $updated->panes()->filter(static fn($pane): bool => $pane->placement instanceof FloatingPlacement)->one()->placement;
+            $placement = $updated->panes()->matching(PaneFields::floating()->eq(true))->one()->placement;
             self::assertInstanceOf(FloatingPlacement::class, $placement);
             self::assertSame(28, $placement->geometry->width);
             self::assertSame(7, $placement->geometry->height);
