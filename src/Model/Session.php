@@ -13,13 +13,27 @@ final readonly class Session extends Observation
     public SessionRef $ref;
     public string $name;
 
-    /** @param array<string, string|int|bool|null> $values */
+    /**
+     * @internal
+     * @param array<string, string|int|bool|null> $values
+     */
     public function __construct(Snapshot $snapshot, array $values)
     {
         parent::__construct($snapshot, $values);
         $this->id = new SessionId($this->text('session_id'));
         $this->ref = new SessionRef($this->id, $snapshot->origin, $snapshot->generation, $snapshot->leaseId);
         $this->name = $this->text('session_name');
+    }
+
+    /**
+     * Select pane occurrences on the window links of this observed session.
+     *
+     * @return Selection<PaneRow>
+     * @see Snapshot::paneRows()
+     */
+    public function paneRows(): Selection
+    {
+        return $this->snapshot->paneRows()->filter(fn(PaneRow $row): bool => $row->link->sessionId->value === $this->id->value);
     }
 
     /**

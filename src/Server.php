@@ -25,6 +25,7 @@ use LibTmux\Support\TmuxVersion;
 use LibTmux\Transport\CommandEncoding;
 use LibTmux\Transport\CommandResult;
 use LibTmux\Transport\CommandRunner;
+use LibTmux\Transport\ControlConnection;
 use LibTmux\Transport\DaemonIdentity;
 use LibTmux\Transport\Deadline;
 use LibTmux\Transport\DispatchState;
@@ -51,6 +52,8 @@ final class Server
     public readonly string $endpointSource;
     private bool $closed = false;
     private ?SocketLease $lease;
+    /** @var array<string, ControlConnection> */
+    private array $observers = [];
     private bool $cleanupFinished = false;
     private ?Throwable $cleanupFailure = null;
 
@@ -398,7 +401,8 @@ final class Server
         if (!$this->closed) {
             $this->closed = true;
             try {
-                foreach ([$this->processes, ...array_values($this->programs), $this->lease, $this->owner] as $resource) {
+                // Stop the owned daemon before removing files its pane launchers may still write.
+                foreach ([...array_values($this->observers), $this->processes, ...array_values($this->programs), $this->lease, $this->owner] as $resource) {
                     try {
                         $resource?->close();
                     } catch (Throwable $failure) {

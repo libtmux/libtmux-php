@@ -14,6 +14,12 @@ final class Capabilities
     private const array RAW_APIS = [Server::class . '::raw', Server::class . '::batch'];
 
     public const array FEATURES = [
+        'pane-output' => [
+            'name' => 'Observe pane output', 'summary' => 'Read pane bytes with a session control client on a matching qualified release.',
+            'since' => '3.7', 'clientDaemonPairs' => [['3.7', '3.7'], ['3.7a', '3.7a'], ['3.8', '3.8']],
+            'handling' => 'refuse', 'error' => UnsupportedFeature::class,
+            'apis' => [Server::class . '::watchOutput'], 'commands' => [['command' => 'attach-session', 'flags' => ['-E', '-f']]],
+        ],
         'buffer-delete-named' => [
             'name' => 'Delete a named buffer', 'summary' => 'Remove the requested paste buffer by name.',
             'since' => '3.4', 'handling' => 'refuse', 'error' => UnsupportedFeature::class,
@@ -42,6 +48,13 @@ final class Capabilities
             'apis' => [PaneTarget::class . '::splitHorizontal'], 'commands' => [['command' => 'split-window', 'flags' => ['-p', '-l']]],
         ],
     ];
+
+    public static function requireOutputPair(string $client, string $daemon): void
+    {
+        if (!in_array([$client, $daemon], self::FEATURES['pane-output']['clientDaemonPairs'], true)) {
+            throw new UnsupportedFeature("Pane output requires a qualified matching tmux client and daemon. Found client $client and daemon $daemon.");
+        }
+    }
 
     /**
      * @param non-empty-list<string> $arguments

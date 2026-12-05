@@ -6,6 +6,40 @@
     },
     "capabilities": [
         {
+            "id": "pane-output",
+            "name": "Observe pane output",
+            "summary": "Read pane bytes with a session control client on a matching qualified release.",
+            "since": "3.7",
+            "clientDaemonPairs": [
+                [
+                    "3.7",
+                    "3.7"
+                ],
+                [
+                    "3.7a",
+                    "3.7a"
+                ],
+                [
+                    "3.8",
+                    "3.8"
+                ]
+            ],
+            "handling": "refuse",
+            "error": "LibTmux\\Exception\\UnsupportedFeature",
+            "apis": [
+                "LibTmux\\Server::watchOutput"
+            ],
+            "commands": [
+                {
+                    "command": "attach-session",
+                    "flags": [
+                        "-E",
+                        "-f"
+                    ]
+                }
+            ]
+        },
+        {
             "id": "buffer-delete-named",
             "name": "Delete a named buffer",
             "summary": "Remove the requested paste buffer by name.",

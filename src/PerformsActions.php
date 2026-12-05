@@ -13,9 +13,11 @@ use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnsupportedFeature;
 use LibTmux\Model\PaneId;
+use LibTmux\Model\Session;
 use LibTmux\Model\SessionId;
 use LibTmux\Model\WindowId;
 use LibTmux\Transport\CommandEncoding;
+use LibTmux\Transport\ControlConnection;
 use LibTmux\Transport\Deadline;
 use LibTmux\Transport\DispatchState;
 use LibTmux\Transport\Program;
@@ -121,12 +123,56 @@ trait PerformsActions
     }
 
     /**
-     * Request ordered pane output from the synchronous server.
+     * Observe output from the physical panes in a captured session. Install revolt/event-loop and select RevoltRunner.
      *
-     * @throws UnsupportedFeature Use {@link PaneTarget::capture()} to read the visible screen.
+     * Pane membership is fixed when the subscriber opens. See {@see OutputSubscription subscription limits}
+     * and {@see \LibTmux\Exception\OutputLost::$reason loss reasons and recovery}.
+     *
+     * @param (callable(): bool)|null $cancelled
+     * @throws UnsupportedFeature Select a qualified matching tmux client and daemon.
+     * @throws \LibTmux\Exception\OutputLimitExceeded The subscriber count or frozen pane membership exceeds its allowance.
+     * @throws \LibTmux\Exception\OutputLost The attach stream or final client identity could not be verified.
+     * @example ../examples/watch-output.php
+     * @see https://github.com/libtmux/libtmux-php/blob/master/capabilities.json
+     * @see OutputSubscription::next()
      */
-    public function watchOutput(): never
+    public function watchOutput(?Session $session = null, ?Deadline $deadline = null, ?callable $cancelled = null): OutputSubscription
     {
-        throw new UnsupportedFeature('Ordered output requires a control engine. This package provides capture polling.');
+        if ($session === null || $this->processes->driver === null) {
+            throw new UnsupportedFeature('Pane output requires an observed session and RevoltRunner.');
+        }
+        $this->requireOpen();
+        $deadline ??= Deadline::afterSeconds(5);
+        $this->processes->check($deadline, $cancelled);
+        $subscription = new OutputSubscription($this->processes, $session);
+        try {
+            $identity = $this->observeReference($session->ref, $deadline, $cancelled);
+            $key = $session->ref->leaseId . '/' . $identity->generation . '/' . $session->id->value;
+            ($this->observers[$key] ?? null)?->finishIfClosed();
+            $this->requireOpen();
+            $handle = \WeakReference::create($this);
+            $connection = $this->observers[$key] ??= new ControlConnection(
+                $this->endpoint,
+                $this->runner,
+                $this->processes,
+                $identity,
+                $session->id,
+                static function (ControlConnection $finished) use ($key, $handle): void {
+                    $server = $handle->get();
+                    if ($server !== null && ($server->observers[$key] ?? null) === $finished) {
+                        unset($server->observers[$key]);
+                    }
+                },
+            );
+            $connection->subscribe($subscription, $deadline, $cancelled);
+
+            return $subscription;
+        } catch (\Throwable $failure) {
+            try {
+                $subscription->close();
+            } finally {
+                throw $failure;
+            }
+        }
     }
 }
