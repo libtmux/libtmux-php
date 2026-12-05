@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LibTmux\Query;
 
 use InvalidArgumentException;
+use LibTmux\Format\Catalogue;
 use LibTmux\Model\Observation;
 
 /** @template T of object */
@@ -19,6 +20,32 @@ final readonly class Filter
         if ($model !== $expression->model) {
             throw new InvalidArgumentException('Filter model differs from expression model.');
         }
+    }
+
+    /**
+     * @template M of Observation
+     * @param class-string<M> $model
+     * @param Filter<M> ...$filters
+     * @return Filter<M>
+     */
+    public static function allOf(string $model, self ...$filters): self
+    {
+        Catalogue::fields($model);
+
+        return new self($model, Expression::group($model, 'and', array_map(static fn(self $filter): Expression => $filter->expression, array_values($filters))));
+    }
+
+    /**
+     * @template M of Observation
+     * @param class-string<M> $model
+     * @param Filter<M> ...$filters
+     * @return Filter<M>
+     */
+    public static function anyOf(string $model, self ...$filters): self
+    {
+        Catalogue::fields($model);
+
+        return new self($model, Expression::group($model, 'or', array_map(static fn(self $filter): Expression => $filter->expression, array_values($filters))));
     }
 
     /**

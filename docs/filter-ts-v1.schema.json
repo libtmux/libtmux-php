@@ -1,0 +1,33 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+        "version": {
+            "const": 1
+        },
+        "model": {
+            "const": "pane"
+        },
+        "where": {
+            "type": "object",
+            "properties": {
+                "pane_active": {
+                    "enum": [
+                        "0",
+                        "1"
+                    ]
+                }
+            },
+            "required": [
+                "pane_active"
+            ],
+            "additionalProperties": false
+        }
+    },
+    "required": [
+        "version",
+        "model",
+        "where"
+    ],
+    "additionalProperties": false
+}

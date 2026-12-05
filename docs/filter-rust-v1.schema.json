@@ -1,0 +1,1245 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+        {
+            "type": "object",
+            "properties": {
+                "version": {
+                    "const": 1
+                },
+                "target": {
+                    "const": "pane"
+                },
+                "expr": {
+                    "$ref": "#/$defs/pane"
+                }
+            },
+            "required": [
+                "version",
+                "target",
+                "expr"
+            ],
+            "additionalProperties": false
+        },
+        {
+            "type": "object",
+            "properties": {
+                "version": {
+                    "const": 1
+                },
+                "target": {
+                    "const": "session"
+                },
+                "expr": {
+                    "$ref": "#/$defs/session"
+                }
+            },
+            "required": [
+                "version",
+                "target",
+                "expr"
+            ],
+            "additionalProperties": false
+        },
+        {
+            "type": "object",
+            "properties": {
+                "version": {
+                    "const": 1
+                },
+                "target": {
+                    "const": "window"
+                },
+                "expr": {
+                    "$ref": "#/$defs/window"
+                }
+            },
+            "required": [
+                "version",
+                "target",
+                "expr"
+            ],
+            "additionalProperties": false
+        },
+        {
+            "type": "object",
+            "properties": {
+                "version": {
+                    "const": 1
+                },
+                "target": {
+                    "const": "client"
+                },
+                "expr": {
+                    "$ref": "#/$defs/client"
+                }
+            },
+            "required": [
+                "version",
+                "target",
+                "expr"
+            ],
+            "additionalProperties": false
+        }
+    ],
+    "$defs": {
+        "pane": {
+            "oneOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "and",
+                                "or"
+                            ]
+                        },
+                        "args": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/pane"
+                            },
+                            "minItems": 2,
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "args"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "not"
+                        },
+                        "expr": {
+                            "$ref": "#/$defs/pane"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "expr"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq"
+                            ]
+                        },
+                        "field": {
+                            "const": "pane_id"
+                        },
+                        "value": {
+                            "type": "string",
+                            "pattern": "^%(0|[1-9][0-9]*)$"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "pane_id"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "pattern": "^%(0|[1-9][0-9]*)$"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq",
+                                "gt",
+                                "gte",
+                                "lt",
+                                "lte"
+                            ]
+                        },
+                        "field": {
+                            "const": "pane_width"
+                        },
+                        "value": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]*)$"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "pane_width"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "pattern": "^(0|[1-9][0-9]*)$"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq",
+                                "gt",
+                                "gte",
+                                "lt",
+                                "lte"
+                            ]
+                        },
+                        "field": {
+                            "const": "pane_height"
+                        },
+                        "value": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]*)$"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "pane_height"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "pattern": "^(0|[1-9][0-9]*)$"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq"
+                            ]
+                        },
+                        "field": {
+                            "const": "pane_active"
+                        },
+                        "value": {
+                            "type": "boolean"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "pane_active"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "boolean"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq"
+                            ]
+                        },
+                        "field": {
+                            "const": "pane_dead"
+                        },
+                        "value": {
+                            "type": "boolean"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "pane_dead"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "boolean"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq"
+                            ]
+                        },
+                        "field": {
+                            "const": "pane_title"
+                        },
+                        "value": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "pane_title"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq"
+                            ]
+                        },
+                        "field": {
+                            "const": "pane_current_command"
+                        },
+                        "value": {
+                            "type": "string",
+                            "minLength": 1
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "pane_current_command"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq",
+                                "gt",
+                                "gte",
+                                "lt",
+                                "lte"
+                            ]
+                        },
+                        "field": {
+                            "const": "pane_left"
+                        },
+                        "value": {
+                            "type": "string",
+                            "pattern": "^(0|-?[1-9][0-9]*)$"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "pane_left"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "pattern": "^(0|-?[1-9][0-9]*)$"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq",
+                                "gt",
+                                "gte",
+                                "lt",
+                                "lte"
+                            ]
+                        },
+                        "field": {
+                            "const": "pane_top"
+                        },
+                        "value": {
+                            "type": "string",
+                            "pattern": "^(0|-?[1-9][0-9]*)$"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "pane_top"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "pattern": "^(0|-?[1-9][0-9]*)$"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                }
+            ]
+        },
+        "session": {
+            "oneOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "and",
+                                "or"
+                            ]
+                        },
+                        "args": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/session"
+                            },
+                            "minItems": 2,
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "args"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "not"
+                        },
+                        "expr": {
+                            "$ref": "#/$defs/session"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "expr"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq"
+                            ]
+                        },
+                        "field": {
+                            "const": "session_id"
+                        },
+                        "value": {
+                            "type": "string",
+                            "pattern": "^\\$(0|[1-9][0-9]*)$"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "session_id"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "pattern": "^\\$(0|[1-9][0-9]*)$"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq"
+                            ]
+                        },
+                        "field": {
+                            "const": "session_name"
+                        },
+                        "value": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "session_name"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq",
+                                "gt",
+                                "gte",
+                                "lt",
+                                "lte"
+                            ]
+                        },
+                        "field": {
+                            "const": "session_windows"
+                        },
+                        "value": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]*)$"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "session_windows"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "pattern": "^(0|[1-9][0-9]*)$"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                }
+            ]
+        },
+        "window": {
+            "oneOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "and",
+                                "or"
+                            ]
+                        },
+                        "args": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/window"
+                            },
+                            "minItems": 2,
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "args"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "not"
+                        },
+                        "expr": {
+                            "$ref": "#/$defs/window"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "expr"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq"
+                            ]
+                        },
+                        "field": {
+                            "const": "window_id"
+                        },
+                        "value": {
+                            "type": "string",
+                            "pattern": "^@(0|[1-9][0-9]*)$"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "window_id"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "pattern": "^@(0|[1-9][0-9]*)$"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq"
+                            ]
+                        },
+                        "field": {
+                            "const": "window_name"
+                        },
+                        "value": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "window_name"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq",
+                                "gt",
+                                "gte",
+                                "lt",
+                                "lte"
+                            ]
+                        },
+                        "field": {
+                            "const": "window_width"
+                        },
+                        "value": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]*)$"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "window_width"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "pattern": "^(0|[1-9][0-9]*)$"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq",
+                                "gt",
+                                "gte",
+                                "lt",
+                                "lte"
+                            ]
+                        },
+                        "field": {
+                            "const": "window_height"
+                        },
+                        "value": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]*)$"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "window_height"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "pattern": "^(0|[1-9][0-9]*)$"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq",
+                                "gt",
+                                "gte",
+                                "lt",
+                                "lte"
+                            ]
+                        },
+                        "field": {
+                            "const": "window_panes"
+                        },
+                        "value": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]*)$"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "window_panes"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "pattern": "^(0|[1-9][0-9]*)$"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                }
+            ]
+        },
+        "client": {
+            "oneOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "and",
+                                "or"
+                            ]
+                        },
+                        "args": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/client"
+                            },
+                            "minItems": 2,
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "args"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "not"
+                        },
+                        "expr": {
+                            "$ref": "#/$defs/client"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "expr"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq"
+                            ]
+                        },
+                        "field": {
+                            "const": "client_name"
+                        },
+                        "value": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "client_name"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq"
+                            ]
+                        },
+                        "field": {
+                            "const": "client_tty"
+                        },
+                        "value": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "client_tty"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "enum": [
+                                "eq",
+                                "gt",
+                                "gte",
+                                "lt",
+                                "lte"
+                            ]
+                        },
+                        "field": {
+                            "const": "client_pid"
+                        },
+                        "value": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]*)$"
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "const": "in"
+                        },
+                        "field": {
+                            "const": "client_pid"
+                        },
+                        "value": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "pattern": "^(0|[1-9][0-9]*)$"
+                            },
+                            "maxItems": 128
+                        }
+                    },
+                    "required": [
+                        "op",
+                        "field",
+                        "value"
+                    ],
+                    "additionalProperties": false
+                }
+            ]
+        }
+    }
+}
