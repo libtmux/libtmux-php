@@ -51,6 +51,17 @@
             "@php scripts/generate-schema.php --check",
             "@php scripts/generate-capabilities.php --check",
             "@docs:api"
+        ],
+        "check": [
+            "@lint",
+            "@analyse",
+            "@format:check",
+            "@test",
+            "@test:integration",
+            "@analyse:consumer",
+            "@examples",
+            "@generated:check",
+            "@php scripts/check-docs.php"
         ]
     },
     "support": {

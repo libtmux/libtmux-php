@@ -1,0 +1,154 @@
+name: PHP package checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    name: PHP ${{ matrix.php }} · tmux ${{ matrix.tmux }} · ${{ matrix.mode }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - {php: '8.4', tmux: '3.3a', mode: locked}
+          - {php: '8.4', tmux: '3.8', mode: locked}
+          - {php: '8.5', tmux: '3.3a', mode: locked}
+          - {php: '8.5', tmux: '3.8', mode: quality}
+          - {php: '8.6', tmux: '3.3a', mode: locked}
+          - {php: '8.6', tmux: '3.8', mode: locked}
+          - {php: '8.5', tmux: '3.3', mode: refusal}
+          - {php: '8.5', tmux: '3.4', mode: boundary}
+          - {php: '8.5', tmux: '3.6b', mode: boundary}
+          - {php: '8.5', tmux: '3.7', mode: boundary}
+          - {php: '8.5', tmux: '3.7a', mode: boundary}
+          - {php: '8.4.0', tmux: '3.3a', mode: floor}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Sample runner resources
+        run: |
+          mkdir -p "$HOME/.cache/composer" "$HOME/.npm" "$HOME/.cargo" "$HOME/.local/share/pnpm"
+          paths=("$PWD" "$RUNNER_TEMP" /tmp "$HOME/.cache/composer" "$HOME/.npm" "$HOME/.cargo" "$HOME/.local/share/pnpm")
+          python3 scripts/ci/resources.py "$RUNNER_TEMP/libtmux-resources.json" "${paths[@]}" > /dev/null 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/libtmux-resource.pid"
+          free -h
+          df -B1 --output=target,avail,iavail "${paths[@]}"
+          vmstat -w -y 5 1
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.mode == 'floor' && '8.5' || matrix.php }}
+          tools: composer:2.11.3
+          extensions: mbstring, dom, xml, xmlwriter
+          coverage: none
+
+      - name: Build PHP 8.4.0 from its upstream tag
+        if: matrix.mode == 'floor'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y bison re2c autoconf pkg-config libssl-dev zlib1g-dev
+          /usr/bin/time -v -o "$RUNNER_TEMP/php-floor.time" bash scripts/ci/build-php-floor.sh "$RUNNER_TEMP/php-floor" > "$RUNNER_TEMP/php-floor.log" 2>&1 || { tail -60 "$RUNNER_TEMP/php-floor.log"; exit 1; }
+          echo "$RUNNER_TEMP/php-floor/bin" >> "$GITHUB_PATH"
+          echo 'PHP_INI_SCAN_DIR=' >> "$GITHUB_ENV"
+
+      - name: Build tmux ${{ matrix.tmux }}
+        id: tmux
+        uses: libtmux/.github/actions/build-tmux@30f81842b1e639ea4e25f93f1f2543504178e228
+        with:
+          ref: ${{ matrix.tmux }}
+          add-to-path: 'true'
+
+      - name: Build the second client for admission checks
+        id: other
+        if: matrix.mode == 'refusal'
+        uses: libtmux/.github/actions/build-tmux@30f81842b1e639ea4e25f93f1f2543504178e228
+        with:
+          ref: '3.8'
+
+      - name: Build the supported floor for mixed clients
+        id: floor-daemon
+        if: matrix.mode == 'refusal'
+        uses: libtmux/.github/actions/build-tmux@30f81842b1e639ea4e25f93f1f2543504178e228
+        with:
+          ref: '3.3a'
+
+      - name: Check the selected cell
+        env:
+          LIBTMUX_TEST_TMUX: ${{ steps.tmux.outputs.binary }}
+          LIBTMUX_TEST_OTHER_TMUX: ${{ steps.other.outputs.binary }}
+          LIBTMUX_TEST_FLOOR_TMUX: ${{ steps.floor-daemon.outputs.binary }}
+          TMUX_SOURCE_ID: ${{ steps.tmux.outputs.source }}
+          CELL_MODE: ${{ matrix.mode }}
+        run: |
+          echo "$TMUX_SOURCE_ID"
+          bash scripts/ci/test-cell.sh "$CELL_MODE"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        if: matrix.mode == 'quality'
+        with:
+          node-version: '26.5.1'
+          package-manager-cache: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: matrix.mode == 'quality'
+        with:
+          repository: libtmux/libtmux-rs
+          ref: 4640e707a93a2a7da39bed767bad499ef284d9b0
+          path: .cache/qualify/rust
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: matrix.mode == 'quality'
+        with:
+          repository: libtmux/libtmux-ts
+          ref: 032324c66bd0fb6534b9cdd450838a6ba4890188
+          path: .cache/qualify/ts
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: matrix.mode == 'quality'
+        with:
+          repository: libtmux/docs
+          ref: 191af5e536204d15812287dd0889a730c9583f21
+          path: .cache/qualify/docs
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Qualify Rust and TypeScript filters
+        if: matrix.mode == 'quality'
+        env:
+          LIBTMUX_TEST_TMUX: ${{ steps.tmux.outputs.binary }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/site-tools" --no-audit --no-fund pnpm@12.15.0 bun@1.3.14
+          echo "$RUNNER_TEMP/site-tools/node_modules/.bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/site-tools/node_modules/.bin:$PATH"
+          rustup toolchain install 1.99.1 --profile minimal
+          /usr/bin/time -v -o "$RUNNER_TEMP/peers.time" python3 scripts/interop/verify.py --php-root . --rust-repo .cache/qualify/rust --ts-repo .cache/qualify/ts --output "$RUNNER_TEMP/wire"
+
+      - name: Build and verify private versioned documentation
+        if: matrix.mode == 'quality'
+        env:
+          no_cache: '1'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ripgrep jq
+          /usr/bin/time -v -o "$RUNNER_TEMP/site.time" bash scripts/site/qualify.sh .cache/qualify/docs "$RUNNER_TEMP/php-site" > "$RUNNER_TEMP/php-site.log" 2>&1 || { tail -80 "$RUNNER_TEMP/php-site.log"; exit 1; }
+          tail -30 "$RUNNER_TEMP/php-site.log"
+
+      - name: Record resource use and command timings
+        if: always()
+        run: |
+          kill -TERM "$(cat "$RUNNER_TEMP/libtmux-resource.pid")" || true
+          python3 -m json.tool "$RUNNER_TEMP/libtmux-resources.json"
+          find "$RUNNER_TEMP" -maxdepth 2 -name '*.time' -exec cat {} \;
