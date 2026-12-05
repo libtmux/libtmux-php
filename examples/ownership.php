@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 use LibTmux\Server;
 
-require dirname(__DIR__) . '/vendor/autoload.php';
+require __DIR__ . '/bootstrap.php';
 
 $server = Server::createPrivate();
 try {
     $borrowed = Server::connect(socketPath: $server->socketPath);
-    $borrowed->close();
-    echo "Private tmux server is available.\n";
+    try {
+        $sessions = $borrowed->snapshot()->sessions()->count();
+        echo $borrowed->endpointSource, " socket, $sessions sessions\n";
+    } finally {
+        $borrowed->close();
+    }
 } finally {
     $server->close();
 }

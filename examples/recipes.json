@@ -1,0 +1,14 @@
+{
+    "quickstart.php": "%0\n",
+    "ownership.php": "explicit socket, 0 sessions\n",
+    "select-pane.php": "%1 is active in work\n",
+    "split-and-capture.php": "Captured reply=ready on %1\n",
+    "filter-exchange.php": "{\"version\":1,\"target\":\"pane\",\"expr\":{\"op\":\"eq\",\"field\":\"pane_active\",\"value\":true}}\n%0\n{\"version\":1,\"model\":\"pane\",\"where\":{\"pane_active\":\"1\"}}\n%0\n",
+    "shared-links.php": "2 sessions contain the first pane\n2 physical panes, 4 pane rows\n",
+    "query-plan.php": "#{e|>=|:#{pane_width},40}\n%0\n",
+    "layout.php": "horizontal split with 2 panes\ntiled\n",
+    "batch.php": "completed work\n",
+    "recover-reference.php": "The endpoint changed. Selected %0 on the new server.\n",
+    "watch-output.php": "answer=42\n",
+    "retained-program.php": "42\n"
+}

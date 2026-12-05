@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+use LibTmux\Server;
+use LibTmux\Transport\Deadline;
+use LibTmux\Transport\Program;
+
+require __DIR__ . '/bootstrap.php';
+
+$expected = $argv[1] ?? '42';
+$status = 0;
+$server = $job = null;
+try {
+    $end = Deadline::afterSeconds(5);
+    $server = Server::createPrivate(deadline: $end);
+    $program = Program::argv(PHP_BINARY, '-r', 'echo "42\n"; exit(23);');
+    $job = $server->startProgram($program, $end);
+    $result = $job->wait($end);
+    // The launcher can return 126 or 127 if it cannot execute the program.
+    $matched = in_array($expected, $result->completeLines(), true);
+    if ($result->exitCode !== 23 || !$matched) {
+        throw new RuntimeException("Expected the line $expected and "
+            . "exit code 23.");
+    }
+    echo $expected, PHP_EOL;
+} catch (Throwable $failure) {
+    fwrite(STDERR, $failure->getMessage() . PHP_EOL);
+    $status = 1;
+} finally {
+    foreach ([$job, $server] as $resource) {
+        try {
+            $resource?->close();
+        } catch (Throwable $cleanup) {
+            fprintf(STDERR, "Cleanup failed: %s\n", $cleanup->getMessage());
+            if ($status === 0) {
+                $status = 70;
+            }
+        }
+    }
+}
+exit($status);
