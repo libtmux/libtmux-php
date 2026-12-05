@@ -6,6 +6,7 @@ namespace LibTmux\Tests\Unit;
 
 use InvalidArgumentException;
 use LibTmux\Exception\UnrepresentableFilter;
+use LibTmux\Format\Catalogue;
 use LibTmux\Model\Pane;
 use LibTmux\Model\PaneId;
 use LibTmux\Query\FilterCodec;
@@ -31,6 +32,10 @@ final class FilterCodecTest extends TestCase
         $expr = FilterCodec::toArray($width)['expr'];
         self::assertIsArray($expr);
         self::assertSame('65', $expr['value']);
+        self::assertSame(['op' => 'and', 'args' => [
+            ['op' => 'gte', 'field' => 'pane_width', 'value' => '2'],
+            ['op' => 'lte', 'field' => 'pane_width', 'value' => '4'],
+        ]], FilterCodec::toArray(PaneFields::width()->between(2, 4))['expr']);
         $this->expectException(UnrepresentableFilter::class);
         FilterCodec::encode($width, WireProfile::TypeScriptV1);
     }
@@ -104,5 +109,48 @@ final class FilterCodecTest extends TestCase
         }
         $this->expectException(InvalidArgumentException::class);
         FilterCodec::decode(Pane::class, ['version' => 1, 'target' => 'pane', 'expr' => $node]);
+    }
+
+    public function testArraySizeIncludesJsonEscapes(): void
+    {
+        $node = ['op' => 'eq', 'field' => 'pane_title', 'value' => str_repeat("\x01", 45000)];
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('byte limit');
+        FilterCodec::decode(Pane::class, ['version' => 1, 'target' => 'pane', 'expr' => $node]);
+    }
+
+    public function testFieldsSeparateLocalMethodsFromEachWireProfile(): void
+    {
+        $rows = file(dirname(__DIR__, 2) . '/docs/fields.md', FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($rows);
+        $supported = [0, 0];
+        foreach ($rows as $row) {
+            if (!str_contains($row, '<a id="field-')) {
+                continue;
+            }
+            $cells = array_map(trim(...), explode('|', trim($row, '|')));
+            self::assertCount(7, $cells, $row);
+            [, , , , $local, $rust, $ts] = $cells;
+            if (str_contains($row, 'id="field-pane-title"')) {
+                foreach (['startsWith()', 'matches()'] as $method) {
+                    self::assertStringContainsString($method, $local);
+                    self::assertStringNotContainsString($method, $rust);
+                    self::assertStringNotContainsString($method, $ts);
+                }
+            }
+            if (str_contains($row, 'id="field-pane-width"')) {
+                self::assertStringContainsString('between()', $rust);
+            }
+            if (str_contains($row, 'id="field-pane-active"')) {
+                self::assertSame('`eq()`', $ts);
+            }
+            $supported[0] += (int) ($rust !== '—');
+            $supported[1] += (int) ($ts !== '—');
+        }
+        self::assertSame([20, 1], $supported);
+        $descriptors = array_sum(array_map(count(...), Catalogue::FIELDS))
+            + array_sum(array_map(count(...), Catalogue::DERIVED))
+            + array_sum(array_map(count(...), Catalogue::RELATIONS));
+        self::assertCount($descriptors, array_filter($rows, static fn(string $row): bool => str_contains($row, '<a id="field-')));
     }
 }

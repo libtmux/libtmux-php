@@ -30,6 +30,7 @@ final class FilterCodec
 
     private const int MAX_LIST = 128;
     private const int MAX_BYTES = 262144;
+    private const int JSON_FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
 
     /**
      * @template T of Observation
@@ -62,6 +63,9 @@ final class FilterCodec
         } else {
             $expression = self::readNode($model, $map['expr'], '$.expr', 0, $budget);
         }
+        if (is_array($document) && strlen(json_encode($document, self::JSON_FLAGS)) > self::MAX_BYTES) {
+            throw new InvalidArgumentException('$: encoded array exceeds the byte limit.');
+        }
 
         return new Filter($model, $expression);
     }
@@ -84,7 +88,7 @@ final class FilterCodec
         }
         $budget = new WireBudget();
         $result = ['version' => 1, 'target' => $target, 'expr' => self::writeNode($expression, '$.expr', 0, $budget)];
-        if (strlen(json_encode($result, JSON_THROW_ON_ERROR)) > self::MAX_BYTES) {
+        if (strlen(json_encode($result, self::JSON_FLAGS)) > self::MAX_BYTES) {
             throw new UnrepresentableFilter('$: encoded filter exceeds the byte limit.');
         }
 
@@ -97,7 +101,7 @@ final class FilterCodec
      */
     public static function encode(Filter $filter, WireProfile $profile = WireProfile::RustV1): string
     {
-        return json_encode(self::toArray($filter, $profile), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        return json_encode(self::toArray($filter, $profile), self::JSON_FLAGS);
     }
 
     /** @param class-string<Observation> $model */
@@ -170,6 +174,9 @@ final class FilterCodec
             if ($expression->children === []) {
                 $identity = self::FIELDS[$expression->model][0];
                 $false = ['op' => 'in', 'field' => $identity, 'value' => []];
+                if ($op === 'and') {
+                    $budget->node("$path.expr", $depth + 1);
+                }
 
                 return $op === 'or' ? $false : ['op' => 'not', 'expr' => $false];
             }

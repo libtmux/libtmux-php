@@ -41,14 +41,14 @@ final readonly class QueryPlan
             } elseif ($expr->op === 'and') {
                 $leading = [];
                 foreach ($expr->children as $child) {
-                    if (self::compile($child) === null) {
+                    $candidate = Expression::group(Pane::class, 'and', [...$leading, $child]);
+                    $compiled = self::compile($candidate);
+                    if ($compiled === null) {
                         break;
                     }
                     $leading[] = $child;
-                }
-                if ($leading !== []) {
-                    $nativeExpression = Expression::group(Pane::class, 'and', $leading);
-                    $native = self::compile($nativeExpression);
+                    $nativeExpression = $candidate;
+                    $native = $compiled;
                 }
                 $remainder = Expression::group(Pane::class, 'and', array_slice($expr->children, count($leading)));
             } else {
@@ -66,14 +66,22 @@ final readonly class QueryPlan
 
     private static function compile(Expression $expr): ?string
     {
-        if ($expr->model !== Pane::class) {
+        // Groups add nested FORMAT expansions. Reserve room for the outer daemon guard and tmux's encoded command.
+        $remaining = 24;
+
+        return self::compileNode($expr, $remaining);
+    }
+
+    private static function compileNode(Expression $expr, int &$remaining): ?string
+    {
+        if ($expr->model !== Pane::class || --$remaining < 0) {
             return null;
         }
         if ($expr->op === 'and' || $expr->op === 'or') {
             $and = $expr->op === 'and';
             $result = $and ? '1' : '0';
             foreach ($expr->children as $child) {
-                $term = self::compile($child);
+                $term = self::compileNode($child, $remaining);
                 if ($term === null) {
                     return null;
                 }
@@ -83,9 +91,9 @@ final readonly class QueryPlan
             return $result;
         }
         if ($expr->op === 'not') {
-            $term = self::compile($expr->children[0]);
+            $term = self::compileNode($expr->children[0], $remaining);
 
-            return $term === null ? null : '#{?:' . $term . ',0,1}';
+            return $term === null ? null : '#{==:' . $term . ',0}';
         }
         $value = $expr->values[0] ?? null;
         if (in_array($expr->field, ['pane_active', 'pane_dead'], true) && $expr->op === 'eq' && is_bool($value)) {

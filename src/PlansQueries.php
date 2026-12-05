@@ -35,7 +35,7 @@ trait PlansQueries
                 if ($identity->generation !== $snapshot->generation) {
                     continue;
                 }
-                $records = new Records(1);
+                $records = new Records(1, release: $identity->release);
                 try {
                     $records->feed($this->listing(['list-panes', '-a', '-f', $plan->nativePredicate, '-F', '"#{q:pane_id}"'], $identity, $deadline, $cancelled));
                 } catch (StaleReference) {
