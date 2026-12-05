@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LibTmux\Query;
+
+use InvalidArgumentException;
+use LibTmux\Model\Observation;
+
+/** @template T of object */
+final readonly class Filter
+{
+    /**
+     * @internal
+     * @param class-string<T> $model
+     */
+    public function __construct(public string $model, public Expression $expression)
+    {
+        if ($model !== $expression->model) {
+            throw new InvalidArgumentException('Filter model differs from expression model.');
+        }
+    }
+
+    /**
+     * @param self<T> ...$others
+     * @return self<T>
+     */
+    public function and(self ...$others): self
+    {
+        return $this->join('and', array_values($others));
+    }
+
+    /**
+     * @param self<T> ...$others
+     * @return self<T>
+     */
+    public function or(self ...$others): self
+    {
+        return $this->join('or', array_values($others));
+    }
+
+    /** @return self<T> */
+    public function not(): self
+    {
+        return new self($this->model, Expression::group($this->expression->model, 'not', [$this->expression]));
+    }
+
+    /**
+     * @param list<self<T>> $others
+     * @return self<T>
+     */
+    private function join(string $operator, array $others): self
+    {
+        $expressions = [$this->expression];
+        foreach ($others as $other) {
+            $expressions[] = $other->expression;
+        }
+
+        return new self($this->model, Expression::group($this->expression->model, $operator, $expressions));
+    }
+
+    /** @param T $row */
+    public function matches(object $row): bool
+    {
+        if (!$row instanceof Observation) {
+            throw new InvalidArgumentException('Declarative matching requires a tmux observation.');
+        }
+
+        return $this->expression->matches($row);
+    }
+}

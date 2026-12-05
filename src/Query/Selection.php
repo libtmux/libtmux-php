@@ -72,6 +72,19 @@ final readonly class Selection implements IteratorAggregate, Countable
         return $value;
     }
 
+    /**
+     * @param Filter<T> $filter
+     * @return self<T>
+     */
+    public function matching(Filter $filter): self
+    {
+        if ($filter->model !== $this->model) {
+            throw new InvalidArgumentException("Cannot apply a $filter->model filter to $this->model.");
+        }
+
+        return $this->filter($filter->matches(...));
+    }
+
     /** @return T|null */
     public function first(): ?object
     {
