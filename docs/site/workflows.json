@@ -1,0 +1,7 @@
+{
+  "builder": "libtmux/docs/.github/workflows/port-docs.yml@a9eace1046e070da57318483f2a955835340325e",
+  "publisher": "libtmux/docs/.github/workflows/reusable-deploy.yml@a9eace1046e070da57318483f2a955835340325e",
+  "path-prefix": "php/latest",
+  "publish": false,
+  "publish-previews": false
+}
