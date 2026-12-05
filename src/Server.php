@@ -45,6 +45,7 @@ final class Server
     use TargetsPanes;
     use PlansQueries;
     use PerformsActions;
+    use RunsPrograms;
 
     public readonly ?string $socketPath;
     public readonly string $endpointSource;
@@ -311,7 +312,7 @@ final class Server
      * @param non-empty-list<string> $arguments Validated action or listing arguments.
      * @return array{non-empty-list<string>, string, string} Client argv and both refusal tokens.
      */
-    private function prepareCommand(array $arguments, DaemonIdentity $identity, ?string $paneId = null): array
+    private function prepareCommand(array $arguments, DaemonIdentity $identity, ?string $paneId = null, ?string $targetGuard = null): array
     {
         $this->requireOpen();
         $this->requireOrigin($identity->origin);
@@ -333,6 +334,12 @@ final class Server
             $refusal = CommandEncoding::branch(['if-shell', '-F', $guard, 'run-shell -C ' . $gone, $refusal]);
             $guard = '#{&&:' . $guard . ',#{==:#{pane_id},' . $paneId . '}}';
         }
+        if ($targetGuard !== null) {
+            if ($paneId !== null) {
+                $refusal = CommandEncoding::branch(['if-shell', '-F', '-t', $paneId, $guard, 'run-shell -C ' . $stale, $refusal]);
+            }
+            $guard = '#{&&:' . $guard . ',' . $targetGuard . '}';
+        }
         $identity->lease?->assertFresh();
         $argv = $this->endpoint->argvAt($identity->lease?->alias, ...[...$flags, $guard, CommandEncoding::branch($arguments), $refusal]);
         if (strlen(implode("\0", $argv)) + 1 > CommandEncoding::MAX_COMMAND_BYTES) {
@@ -346,10 +353,17 @@ final class Server
      * @param non-empty-list<string> $arguments Validated action or listing arguments.
      * @param (callable(): bool)|null $cancelled
      */
-    private function guardedCommand(array $arguments, DaemonIdentity $identity, Deadline $deadline, ?callable $cancelled = null, ?string $paneId = null): CommandResult
-    {
-        [$argv, $stale, $gone] = $this->prepareCommand($arguments, $identity, $paneId);
-        $result = $this->runner->run($argv, $deadline, $this->endpoint->environment, cancelled: $cancelled);
+    private function guardedCommand(
+        array $arguments,
+        DaemonIdentity $identity,
+        Deadline $deadline,
+        ?callable $cancelled = null,
+        ?string $paneId = null,
+        ?string $targetGuard = null,
+        OutputPolicy $output = new OutputPolicy(),
+    ): CommandResult {
+        [$argv, $stale, $gone] = $this->prepareCommand($arguments, $identity, $paneId, $targetGuard);
+        $result = $this->runner->run($argv, $deadline, $this->endpoint->environment, cancelled: $cancelled, output: $output);
         if ($result->dispatch !== DispatchState::Replied) {
             throw new TransportFailure('The tmux client returned without a complete reply.', $result->dispatch);
         }
@@ -358,7 +372,7 @@ final class Server
         }
         if ($result->exitCode === 1 && $result->terminationSignal === null && $result->stdout === '') {
             if ($result->stderr === "unknown command: $stale\n") {
-                throw new StaleReference('The daemon changed before the operation could run.');
+                throw new StaleReference('The daemon or guarded target changed before the operation could run.');
             }
             if ($result->stderr === "unknown command: $gone\n") {
                 throw new TargetGone('The exact target pane is gone.');
@@ -384,7 +398,7 @@ final class Server
         if (!$this->closed) {
             $this->closed = true;
             try {
-                foreach ([$this->processes, $this->lease, $this->owner] as $resource) {
+                foreach ([$this->processes, ...array_values($this->programs), $this->lease, $this->owner] as $resource) {
                     try {
                         $resource?->close();
                     } catch (Throwable $failure) {

@@ -1,0 +1,1137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LibTmux\Tests\Integration;
+
+use LibTmux\Exception\Cancelled;
+use LibTmux\Exception\PaneDied;
+use LibTmux\Exception\ProgramClosed;
+use LibTmux\Exception\ProgramStartFailed;
+use LibTmux\Exception\ProgramStatusUnavailable;
+use LibTmux\Exception\StaleReference;
+use LibTmux\Exception\TimedOut;
+use LibTmux\Exception\TransportFailure;
+use LibTmux\Exception\UnsupportedFeature;
+use LibTmux\Server;
+use LibTmux\Tests\Support\CallbackRunner;
+use LibTmux\Tests\Support\TmuxFixture;
+use LibTmux\Transport\CommandEncoding;
+use LibTmux\Transport\CommandResult;
+use LibTmux\Transport\Deadline;
+use LibTmux\Transport\DispatchState;
+use LibTmux\Transport\Key;
+use LibTmux\Transport\OutputPolicy;
+use LibTmux\Transport\RevoltRunner;
+use LibTmux\Transport\SymfonyCommandRunner;
+use LibTmux\Transport\Program;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use Revolt\EventLoop;
+
+final class ProgramJobTest extends TestCase
+{
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testImmediateExitRetainsItsStatusAndCompleteLine(bool $live): void
+    {
+        $end = Deadline::afterSeconds(5);
+        $server = Server::createPrivate(TmuxFixture::executable(), $end, runner: $live ? new RevoltRunner() : new SymfonyCommandRunner());
+        try {
+            $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', 'echo "42\n"; exit(23);'), $end);
+            try {
+                $result = $job->wait($end);
+                self::assertSame(23, $result->exitCode);
+                self::assertNull($result->terminationSignal);
+                self::assertContains('42', $result->completeLines());
+                self::assertFalse($result->clipped);
+            } finally {
+                $job->close();
+            }
+            self::assertSame($result, $job->wait($end));
+        } finally {
+            $server->close();
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testExactArgvStatusAndSignal(bool $live): void
+    {
+        $dir = TmuxFixture::privateDirectory();
+        $file = $dir . '/never-executable';
+        file_put_contents($file, 'inert fixture');
+        chmod($file, 0o600);
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: $live ? new RevoltRunner() : new SymfonyCommandRunner());
+        try {
+            $end = Deadline::afterSeconds(10);
+            foreach ([[$dir . '/missing', 127], [$file, 126]] as [$executable, $expected]) {
+                $failure = $s->startProgram(Program::argv($executable, 'x'), $end);
+                self::assertSame($expected, $failure->wait($end)->exitCode);
+                $failure->close();
+                self::assertFileDoesNotExist($dir . '/ran');
+                $arguments = ['', '--', '-x', 'a=b', "a\xff b", "#{pane_id}", "\r\n"];
+                $subject = 'file_put_contents($argv[1], serialize(array_slice($argv, 3))); exit((int) $argv[2]);';
+                $real = $s->startProgram(Program::argv(PHP_BINARY, '-r', $subject, '--', $dir . '/ran', (string) $expected, ...$arguments), $end);
+                self::assertSame($expected, $real->wait($end)->exitCode);
+                self::assertSame(serialize($arguments), file_get_contents($dir . '/ran'));
+                $real->close();
+                unlink($dir . '/ran');
+            }
+            foreach ([[Program::argv('/bin/sh', '-c', 'exit 143'), 143, null], [Program::argv('/bin/sh', '-c', 'kill -TERM $$'), null, 15]] as [$program, $exit, $signal]) {
+                $job = $s->startProgram($program, $end);
+                $result = $job->wait($end);
+                self::assertSame($exit, $result->exitCode);
+                self::assertSame($signal, $result->terminationSignal);
+                $job->close();
+            }
+        } finally {
+            $s->close();
+            if (file_exists($dir . '/ran')) {
+                unlink($dir . '/ran');
+            }
+            unlink($file);
+            rmdir($dir);
+        }
+    }
+
+    public function testWaitRejectsMalformedNativeNumbersAndCanRetry(): void
+    {
+        $native = new SymfonyCommandRunner();
+        $status = new class {
+            /** @var array<int, string> */
+            public array $fields = [];
+        };
+        $runner = new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($native, $status): CommandResult {
+            $reply = $native->run($argv, $end, $env, $stdin, $cancelled, $output);
+            if ($status->fields === [] || !str_starts_with($reply->stdout, '1|23||')) {
+                return $reply;
+            }
+            $fields = array_replace(explode('|', $reply->stdout), $status->fields);
+            return new CommandResult($reply->argv, $reply->exitCode, implode('|', $fields), $reply->stderr, $reply->durationSeconds, $reply->terminationSignal, $reply->dispatch);
+        });
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        try {
+            $end = Deadline::afterSeconds(5);
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'exit 23'), $end);
+            foreach ([[1 => '+23'], [1 => ' 23'], [1 => '-1'], [1 => '256'], [3 => (string) PHP_INT_MAX . '0']] as $change) {
+                $status->fields = $change;
+                try {
+                    $job->wait($end);
+                    self::fail('The job accepted a malformed native number.');
+                } catch (ProgramStatusUnavailable $failure) {
+                    self::assertStringContainsString('tmux reported an invalid', $failure->getMessage());
+                }
+            }
+            $status->fields = [];
+            self::assertSame(23, $job->wait($end)->exitCode);
+            $job->close();
+        } finally {
+            $server->close();
+        }
+    }
+
+    public function testInputIsRefusedIfTheProgramExitsBeforeTheNativeSend(): void
+    {
+        $race = new class {
+            public ?\Closure $release = null;
+        };
+        $runner = self::intercept(static function (string $name, bool $after) use ($race): void {
+            if ($name === 'send-keys' && !$after && $race->release !== null) {
+                ($race->release)();
+                $race->release = null;
+            }
+        });
+        $dir = TmuxFixture::privateDirectory();
+        $go = $dir . '/go';
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(5);
+            $script = 'echo "READY\n"; while (!file_exists($argv[1])) { usleep(1000); } echo "DONE\n"; exit(23);';
+            $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $script, '--', $go), $end);
+            $job->pane->waitForText('READY', $end);
+            $race->release = static function () use ($go, $socket, $job, $end): void {
+                touch($go);
+                while (TmuxFixture::command($socket, 'display-message', '-p', '-t', (string) $job->pane->id, '#{pane_dead}') !== "1\n") {
+                    $end->check();
+                    usleep(1000);
+                }
+            };
+            try {
+                $job->pane->sendKeys(Key::CtrlD, $end);
+                self::fail('The exit was reported as a successful EOF delivery.');
+            } catch (PaneDied) {
+                self::assertSame(23, $job->wait($end)->exitCode);
+                self::assertStringContainsString('DONE', $job->pane->capture());
+            }
+            $this->expectException(PaneDied::class);
+            $job->pane->sendText('late input', $end);
+        } finally {
+            $server->close();
+            if (is_file($go)) {
+                unlink($go);
+            }
+            rmdir($dir);
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testReplacementBeforeNativeDispatchCannotReceiveInputOrBeRemoved(bool $bare): void
+    {
+        $race = new class {
+            public ?\Closure $atSend = null;
+        };
+        $runner = self::intercept(static function (string $name, bool $after) use ($race): void {
+            if (!$after && $name === 'send-keys' && $race->atSend !== null) {
+                ($race->atSend)();
+                $race->atSend = null;
+            }
+        });
+        $dir = TmuxFixture::privateDirectory();
+        $ran = $dir . '/runs';
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $args = [PHP_BINARY, '-r', 'file_put_contents($argv[1], "run\n", FILE_APPEND); echo "live\n"; fgets(STDIN); ', '--', $ran];
+            $job = $server->startProgram(Program::argv(...$args));
+            $end = Deadline::afterSeconds(4);
+            $job->pane->waitForText('live', $end);
+            $target = (string) $job->pane->id;
+            $original = TmuxFixture::command($socket, 'display-message', '-p', '-t', $target, '#{pane_tty}');
+            $race->atSend = static function () use ($socket, $target, $args, $bare): void {
+                $replacement = $bare ? [] : ['--', ...$args];
+                TmuxFixture::command($socket, 'respawn-pane', '-k', '-t', $target, ...$replacement);
+            };
+            try {
+                $job->pane->sendText('foreign-user-input');
+                self::fail('The replacement received the send.');
+            } catch (StaleReference) {
+            }
+            self::assertNotSame($original, TmuxFixture::command($socket, 'display-message', '-p', '-t', $target, '#{pane_tty}'));
+            try {
+                $job->wait($end);
+                self::fail('The replacement supplied a program result.');
+            } catch (StaleReference) {
+            }
+            try {
+                $job->close();
+                self::fail('The replacement session was removed.');
+            } catch (StaleReference) {
+            }
+            self::assertStringNotContainsString('foreign-user-input', TmuxFixture::command($socket, 'capture-pane', '-p', '-t', $target));
+            if ($bare) {
+                self::assertSame("run\n", file_get_contents($ran));
+            } else {
+                do {
+                    $end->check();
+                    usleep(1000);
+                } while (file_get_contents($ran) !== "run\nrun\n");
+            }
+        } finally {
+            $server->close();
+            if (is_file($ran)) {
+                unlink($ran);
+            }
+            rmdir($dir);
+        }
+    }
+
+    #[TestWith(['new-session', false])]
+    #[TestWith(['new-session', true])]
+    #[TestWith(['set-option', true])]
+    #[TestWith(['respawn-pane', true])]
+    #[TestWith(['released', true])]
+    #[TestWith(['new-session', true, true])]
+    public function testRecoveryNeverLaunchesTheSubjectAgain(string $lost, bool $afterDispatch, bool $closeBeforeRecovery = false): void
+    {
+        $dir = TmuxFixture::privateDirectory();
+        $record = $dir . '/ran';
+        $armed = true;
+        $ownedDir = '';
+        $runner = self::intercept(static function (string $name, bool $after, array $argv) use (&$ownedDir, $lost, $afterDispatch, &$armed): void {
+            if (!$armed || $after !== $afterDispatch) {
+                return;
+            }
+            if ($lost === 'released') {
+                if ($name !== 'display-message' || glob($ownedDir . '/job-*/go') === []) {
+                    return;
+                }
+            } elseif ($name !== $lost) {
+                return;
+            }
+            $armed = false;
+            throw new TransportFailure('Injected loss of the client response.', DispatchState::Started);
+        });
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        try {
+            $socket = $s->socketPath;
+            self::assertNotNull($socket);
+            $ownedDir = dirname($socket);
+            try {
+                $job = $s->startProgram(Program::argv(PHP_BINARY, '-r', 'file_put_contents($argv[1], "once\n", FILE_APPEND); exit(23);', '--', $record));
+                self::fail('The interrupted start returned a job.');
+            } catch (ProgramStartFailed $failure) {
+                self::assertSame(32, strlen($failure->operationToken));
+                if ($closeBeforeRecovery) {
+                    $end = Deadline::afterSeconds(3);
+                    $claim = $ownedDir . '/job-' . $failure->operationToken . '/staged/pid';
+                    while (preg_match('/\A[1-9][0-9]*\n\z/', @file_get_contents($claim) ?: '') !== 1) {
+                        $end->check();
+                        usleep(1000);
+                    }
+                    $s->close();
+                    self::assertNull($failure->recover($end));
+                    self::assertFileDoesNotExist($record);
+                    return;
+                }
+                $job = $failure->recover(Deadline::afterSeconds(3));
+                if ($lost === 'released') {
+                    self::assertNotNull($job);
+                    self::assertSame(DispatchState::Started, $failure->program);
+                    self::assertSame(23, $job->wait(Deadline::afterSeconds(3))->exitCode);
+                    $job->close();
+                    self::assertSame("once\n", file_get_contents($record));
+                } else {
+                    self::assertNull($job);
+                    self::assertSame(DispatchState::NotStarted, $failure->program);
+                    self::assertFileDoesNotExist($record);
+                }
+            }
+            self::assertSame(0, $s->snapshot()->sessions()->count());
+        } finally {
+            $s->close();
+            if (is_file($record)) {
+                unlink($record);
+            }
+            rmdir($dir);
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testConcurrentRecoverySharesPlaceholderCleanup(bool $interruptOwner): void
+    {
+        self::withStagedProgram(static function (Server $server, ProgramStartFailed $failure, string $pause, string $parked) use ($interruptOwner): void {
+            $watchers = EventLoop::getIdentifiers();
+            $end = Deadline::afterSeconds(3);
+            if ($interruptOwner) {
+                touch($pause);
+            }
+            $stopOwner = false;
+            $cancelOwner = static function () use (&$stopOwner): bool {
+                return $stopOwner;
+            };
+            $first = self::later(0, static fn() => $failure->recover($end, $cancelOwner));
+            if ($interruptOwner) {
+                while (!is_file($parked)) {
+                    $end->check();
+                    self::later(0.005, static fn() => null)();
+                }
+            }
+            $second = self::later(0, static fn() => $failure->recover($end));
+            try {
+                if ($interruptOwner) {
+                    $cancelAt = Deadline::afterSeconds(0.015);
+                    self::assertRecoveryStopped($failure, Cancelled::class, static fn() => $failure->recover(
+                        $end,
+                        static fn(): bool => $cancelAt->remainingSeconds() === 0.0,
+                    ));
+                    self::assertRecoveryStopped($failure, TimedOut::class, static fn() => $failure->recover(Deadline::afterSeconds(0.015)));
+                    $stopOwner = true;
+                    self::assertRecoveryStopped($failure, Cancelled::class, $first);
+                } else {
+                    self::assertNull($first());
+                }
+            } finally {
+                if (is_file($pause)) {
+                    unlink($pause);
+                }
+                self::assertNull($second());
+            }
+            self::assertNull($failure->recover($end));
+            self::assertSame($watchers, EventLoop::getIdentifiers());
+            self::assertSame(0, $server->snapshot()->sessions()->count());
+        });
+    }
+
+    public function testServerKeepsLaunchFilesUntilTheOwnedDaemonStops(): void
+    {
+        self::withStagedProgram(static function (Server $server, ProgramStartFailed $failure): void {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $pid = trim(TmuxFixture::command($socket, 'display-message', '-p', '#{pid}'));
+            self::assertMatchesRegularExpression('/\A[1-9][0-9]*\z/', $pid);
+            $directory = dirname($socket) . '/job-' . $failure->operationToken;
+            (new \Symfony\Component\Process\Process(['/bin/kill', '-STOP', $pid]))->mustRun();
+            $close = self::later(0, $server->close(...));
+            try {
+                // Detect shutdown's pending TERM while the stopped daemon still owns the launch.
+                $end = Deadline::afterSeconds(1);
+                do {
+                    $end->check();
+                    self::later(0.002, static fn() => null)();
+                    $status = @file_get_contents("/proc/$pid/status") ?: '';
+                    $termPending = preg_match('/^ShdPnd:\s+([0-9a-f]+)$/mi', $status, $pending) === 1
+                        && ((int) hexdec(substr($pending[1], -4)) & (1 << 14)) !== 0;
+                } while (!$termPending);
+                self::assertDirectoryExists($directory);
+            } finally {
+                $close();
+            }
+            self::assertDirectoryDoesNotExist("/proc/$pid");
+            self::assertDirectoryDoesNotExist(dirname($socket));
+            self::assertNull($failure->recover(Deadline::afterSeconds(1)));
+        });
+    }
+
+    /** @param callable(Server, ProgramStartFailed, string, string): void $test */
+    private static function withStagedProgram(callable $test): void
+    {
+        $directory = TmuxFixture::privateDirectory();
+        $created = $directory . '/created';
+        $pause = $directory . '/pause';
+        $parked = $directory . '/parked';
+        $ran = $directory . '/ran';
+        $wrapper = $directory . '/tmux';
+        $tmux = escapeshellarg(TmuxFixture::executable());
+        $marker = escapeshellarg($created);
+        $newSession = escapeshellarg(CommandEncoding::branch(['new-session']));
+        $listing = escapeshellarg(CommandEncoding::branch(['list-sessions']));
+        $pauseFile = escapeshellarg($pause);
+        $parkedFile = escapeshellarg($parked);
+        file_put_contents($wrapper, <<<SH
+            #!/bin/sh
+            for arg; do
+                case "\$arg" in
+                    $newSession*) $tmux "\$@" || exit \$?; : > $marker; exec /bin/sleep 3 ;;
+                    $listing*)
+                        if [ -f $pauseFile ]; then
+                            : > $parkedFile
+                            while [ -f $pauseFile ]; do /bin/sleep 0.01; done
+                        fi ;;
+                esac
+            done
+            exec $tmux "\$@"
+            SH);
+        chmod($wrapper, 0o700);
+        $server = Server::createPrivate($wrapper, runner: new RevoltRunner());
+        try {
+            try {
+                $server->startProgram(
+                    Program::argv('/usr/bin/touch', $ran),
+                    cancelled: static fn(): bool => is_file($created),
+                );
+                self::fail('The cancelled start returned a job.');
+            } catch (ProgramStartFailed $failure) {
+                self::assertSame(DispatchState::NotStarted, $failure->program);
+            }
+            $test($server, $failure, $pause, $parked);
+            self::assertFileDoesNotExist($ran);
+        } finally {
+            $server->close();
+            foreach ([$wrapper, $created, $pause, $parked, $ran] as $file) {
+                if (is_file($file)) {
+                    unlink($file);
+                }
+            }
+            rmdir($directory);
+        }
+    }
+
+    /** @param class-string<\Throwable> $cause */
+    private static function assertRecoveryStopped(ProgramStartFailed $original, string $cause, callable $recover): void
+    {
+        try {
+            $recover();
+            self::fail('The stopped recovery returned an outcome.');
+        } catch (ProgramStartFailed $failure) {
+            self::assertSame($original->operationToken, $failure->operationToken);
+            self::assertSame($original->program, $failure->program);
+            self::assertInstanceOf($cause, $failure->getPrevious());
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testDestructiveCleanupRequiresOriginalTopology(bool $linked): void
+    {
+        $s = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $socket = $s->socketPath;
+            self::assertNotNull($socket);
+            $other = $s->newSession('other', Program::argv('/bin/cat', '-u'));
+            $job = $s->startProgram(Program::argv('/bin/cat', '-u'));
+            $target = (string) $job->pane->id;
+            if ($linked) {
+                TmuxFixture::command($socket, 'link-window', '-s', $target, '-t', $other->id->value . ':9');
+            } else {
+                $job->pane->splitHorizontal(Program::argv('/bin/cat', '-u'));
+            }
+            $before = $s->snapshot()->panes()->count();
+            try {
+                $job->close();
+                self::fail('Closing a job removed a later addition.');
+            } catch (StaleReference) {
+            }
+            self::assertSame($before, $s->snapshot()->panes()->count());
+        } finally {
+            $s->close();
+        }
+    }
+
+    public function testCancellationAfterRegistrationWithdrawsCreationPermission(): void
+    {
+        $runner = self::intercept(static function (string $name, bool $after): void {
+            if ($name === 'new-session' && !$after) {
+                throw new \LibTmux\Exception\CancelledBeforeDispatch('The staged command was never sent.');
+            }
+        });
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        try {
+            try {
+                $s->startProgram(Program::argv('/bin/true'));
+                self::fail('A cancelled launch returned a job.');
+            } catch (\LibTmux\Exception\CancelledBeforeDispatch) {
+                $socket = $s->socketPath;
+                self::assertNotNull($socket);
+                self::assertStringNotContainsString('@libtmux_job_', TmuxFixture::command($socket, 'show-options', '-s'));
+                self::assertSame(0, $s->snapshot()->sessions()->count());
+            }
+        } finally {
+            $s->close();
+        }
+    }
+
+    public function testBorrowedProgramRefusesBeforeCreatingASession(): void
+    {
+        $owner = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $borrowed = Server::connect($owner->socketPath, executable: TmuxFixture::executable());
+            try {
+                $borrowed->startProgram(Program::argv('/bin/true'));
+                self::fail('A borrowed server accepted a retained program.');
+            } catch (UnsupportedFeature) {
+                self::assertSame(0, $owner->snapshot()->sessions()->count());
+            } finally {
+                $borrowed->close();
+            }
+        } finally {
+            $owner->close();
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testAClippedSoftWrapCannotSupplyACompleteLine(bool $live): void
+    {
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: $live ? new RevoltRunner() : new SymfonyCommandRunner());
+        try {
+            $socket = $s->socketPath;
+            self::assertNotNull($socket);
+            $script = 'fgets(STDIN); echo "AAAAAAAA42\n", str_repeat("r\n", 203);';
+            $job = $s->startProgram(Program::argv(PHP_BINARY, '-r', $script));
+            $pane = $job->pane->id->value;
+            TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '5', '-t', $pane);
+            TmuxFixture::command($socket, 'set-option', '-p', '-t', $pane, 'remain-on-exit-format', '');
+            $job->pane->sendKeys(Key::Enter);
+            $result = $job->wait(Deadline::afterSeconds(3));
+            $native = TmuxFixture::command($socket, 'capture-pane', '-p', '-J', '-S', '-200', '-t', $pane);
+            self::assertStringStartsWith("42\n", $native);
+            self::assertTrue($result->clipped);
+            self::assertFalse($result->firstLineComplete);
+            self::assertNotContains('42', $result->completeLines());
+            self::assertContains('r', $result->completeLines());
+            $job->close();
+        } finally {
+            $s->close();
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testAHistoryClearCannotCertifyTheOldestVisibleLine(bool $live): void
+    {
+        $dir = TmuxFixture::privateDirectory();
+        $go = $dir . '/go';
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: $live ? new RevoltRunner() : new SymfonyCommandRunner());
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $script = 'while (!file_exists($argv[1])) { usleep(1000); } echo $argv[2], "\n", str_repeat("r\n", 3), $argv[3];';
+            foreach ([2000, 0] as $limit) {
+                TmuxFixture::command($socket, 'set-option', '-g', 'history-limit', (string) $limit);
+                foreach (['AAAAAAAA42', "AAAAAAAA\n42"] as $start) {
+                    foreach (['', "\x1b[3J"] as $clear) {
+                        $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $script, '--', $go, $start, $clear));
+                        $pane = (string) $job->pane->id;
+                        TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '5', '-t', $pane);
+                        TmuxFixture::command($socket, 'set-option', '-p', '-t', $pane, 'remain-on-exit-format', '');
+                        self::assertSame("0|0\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{cursor_x}|#{cursor_y}'));
+                        self::assertSame(str_repeat("\n", 5), TmuxFixture::command($socket, 'capture-pane', '-p', '-e', '-J', '-t', $pane));
+                        touch($go);
+                        $result = $job->wait(Deadline::afterSeconds(3));
+                        $clipped = $limit === 0 || $clear !== '';
+                        self::assertSame($clipped, $result->clipped);
+                        self::assertSame(!$clipped, $result->firstLineComplete);
+                        self::assertSame(!$clipped && str_contains($start, "\n"), in_array('42', $result->completeLines(), true));
+                        self::assertContains('r', $result->completeLines());
+                        self::assertSame(TmuxFixture::command($socket, 'capture-pane', '-p', '-J', '-t', $pane), $result->visibleScreen);
+                        self::assertNotContains(' ', $result->history);
+                        $job->close();
+                        unlink($go);
+                    }
+                }
+            }
+        } finally {
+            $server->close();
+            if (is_file($go)) {
+                unlink($go);
+            }
+            rmdir($dir);
+        }
+    }
+
+    #[TestWith(['screen'])]
+    #[TestWith(['hook'])]
+    #[TestWith(['pane-hook'])]
+    #[TestWith(['window-hook'])]
+    #[TestWith(['disabled'])]
+    public function testStagingPreservesOwnerOutputAndOptions(string $mode): void
+    {
+        $dir = TmuxFixture::privateDirectory();
+        $go = $dir . '/go';
+        $state = new class {
+            public ?string $socket = null;
+            public bool $painted = false;
+        };
+        $runner = self::intercept(static function (string $name, bool $after) use ($state, $mode): void {
+            $socket = $state->socket;
+            if (!in_array($mode, ['screen', 'pane-hook'], true) || $name !== 'display-message' || $after || $socket === null || $state->painted || glob(dirname($socket) . '/job-*/claimed/pid') === []) {
+                return;
+            }
+            $state->painted = true;
+            if ($mode === 'pane-hook') {
+                TmuxFixture::command($socket, 'set-hook', '-p', 'pane-died', 'set-option -g @owner-died yes');
+                return;
+            }
+            $tty = trim(TmuxFixture::command($socket, 'display-message', '-p', '#{pane_tty}'));
+            (new \Symfony\Component\Process\Process([PHP_BINARY, '-r', 'file_put_contents($argv[1], "OWNER\e[H");', '--', $tty]))->mustRun();
+            $end = Deadline::afterSeconds(1);
+            while (!str_contains(TmuxFixture::command($socket, 'capture-pane', '-p'), 'OWNER')) {
+                $end->check();
+            }
+        });
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $state->socket = $socket;
+            if ($mode === 'hook') {
+                TmuxFixture::command($socket, 'set-hook', '-g', 'after-new-session', 'set-option -g @owner-ran yes');
+            } elseif ($mode === 'window-hook') {
+                TmuxFixture::command($socket, 'set-hook', '-gw', 'pane-died', 'set-option -g @owner-died yes');
+            } elseif ($mode === 'disabled') {
+                TmuxFixture::command($socket, 'set-option', '-g', 'scroll-on-clear', 'off');
+            }
+            $script = 'while (!file_exists($argv[1])) { usleep(1000); } echo "\nRESULT\n";';
+            $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $script, '--', $go));
+            $pane = (string) $job->pane->id;
+            self::assertSame("0\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{history_size}'));
+            if ($mode === 'screen') {
+                self::assertTrue($state->painted);
+                self::assertStringStartsWith("OWNER\n", $job->pane->capture());
+            } elseif ($mode === 'hook') {
+                self::assertSame("yes\n", TmuxFixture::command($socket, 'show-options', '-gv', '@owner-ran'));
+            } elseif ($mode === 'disabled') {
+                self::assertSame("off\n", TmuxFixture::command($socket, 'show-options', '-gv', 'scroll-on-clear'));
+            }
+            touch($go);
+            $result = $job->wait(Deadline::afterSeconds(3));
+            self::assertContains('RESULT', $result->completeLines());
+            if ($mode === 'pane-hook' || $mode === 'window-hook') {
+                self::assertSame("yes\n", TmuxFixture::command($socket, 'show-options', '-gv', '@owner-died'));
+            }
+            if (trim(TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{history_generation}')) === '') {
+                self::assertTrue($result->clipped);
+                self::assertFalse($result->firstLineComplete);
+            }
+            $job->close();
+        } finally {
+            $server->close();
+            if (is_file($go)) {
+                unlink($go);
+            }
+            rmdir($dir);
+        }
+    }
+
+    public function testTheHistoryMarkDoesNotConsumeOneOfTheTwoHundredProgramRows(): void
+    {
+        $dir = TmuxFixture::privateDirectory();
+        $go = $dir . '/go';
+        $server = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $script = 'while (!file_exists($argv[1])) { usleep(1000); } echo "first\n", str_repeat("r\n", 203);';
+            $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $script, '--', $go));
+            $pane = (string) $job->pane->id;
+            TmuxFixture::command($socket, 'resize-window', '-x', '1', '-y', '5', '-t', $pane);
+            TmuxFixture::command($socket, 'resize-window', '-x', '1', '-y', '15', '-t', $pane);
+            self::assertSame("0|0\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{cursor_x}|#{cursor_y}'));
+            self::assertSame(str_repeat("\n", 15), TmuxFixture::command($socket, 'capture-pane', '-p', '-e', '-J', '-t', $pane));
+            TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '5', '-t', $pane);
+            TmuxFixture::command($socket, 'set-option', '-p', '-t', $pane, 'remain-on-exit-format', '');
+            touch($go);
+            $result = $job->wait(Deadline::afterSeconds(3));
+            self::assertCount(200, $result->history);
+            self::assertSame('first', $result->history[0]);
+            if (trim(TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{history_generation}')) === '') {
+                self::assertFalse($result->clipped);
+                self::assertContains('first', $result->completeLines());
+            }
+            $job->close();
+        } finally {
+            $server->close();
+            if (is_file($go)) {
+                unlink($go);
+            }
+            rmdir($dir);
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testNativeHistoryEvictionCannotTurnAWrappedSuffixIntoALine(bool $live): void
+    {
+        $dir = TmuxFixture::privateDirectory();
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: $live ? new RevoltRunner() : new SymfonyCommandRunner());
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            TmuxFixture::command($socket, 'set-option', '-g', 'history-limit', '6');
+            $script = 'while (!file_exists($argv[1])) { usleep(1000); } echo $argv[2], "\n", str_repeat("r\n", (int) $argv[3]);';
+            foreach ([['AAAAAAAA42', 9], ["AAAAAAAA\n42", 9], ["AAAAAAAA\n42", 8]] as [$first, $rows]) {
+                $go = $dir . '/go';
+                $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $script, '--', $go, $first, (string) $rows));
+                $pane = (string) $job->pane->id;
+                TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '5', '-t', $pane);
+                TmuxFixture::command($socket, 'set-option', '-p', '-t', $pane, 'remain-on-exit-format', '');
+                touch($go);
+                $result = $job->wait(Deadline::afterSeconds(3));
+                self::assertSame("6|6\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{history_size}|#{history_limit}'));
+                $native = TmuxFixture::command($socket, 'capture-pane', '-p', '-J', '-S', '-', '-t', $pane);
+                $firstRows = $rows === 9 ? "42\n" : "AAAAAAAA\n42\n";
+                self::assertSame($firstRows . str_repeat("r\n", $rows) . "\n", $native);
+                $counter = trim(TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{history_collected}'));
+                $clipped = $rows === 9 || $counter === '';
+                self::assertSame(!$clipped, $result->firstLineComplete);
+                self::assertSame($clipped, $result->clipped);
+                self::assertSame($rows === 8, in_array('42', $result->completeLines(), true));
+                self::assertContains('r', $result->completeLines());
+                $job->close();
+                unlink($go);
+            }
+        } finally {
+            $server->close();
+            if (is_file($dir . '/go')) {
+                unlink($dir . '/go');
+            }
+            rmdir($dir);
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testWrappedMarkerCrossingIntoTheVisibleScreenKeepsItsBeginning(bool $live): void
+    {
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: $live ? new RevoltRunner() : new SymfonyCommandRunner());
+        try {
+            $socket = $s->socketPath;
+            self::assertNotNull($socket);
+            $script = 'fgets(STDIN); echo "marker\n", str_repeat("x", 120), "\n";';
+            $job = $s->startProgram(Program::argv(PHP_BINARY, '-r', $script));
+            $pane = $job->pane->id->value;
+            TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '5', '-t', $pane);
+            TmuxFixture::command($socket, 'set-option', '-p', '-t', $pane, 'remain-on-exit-format', '');
+            $job->pane->sendKeys(Key::Enter);
+            $result = $job->wait(Deadline::afterSeconds(3));
+            self::assertContains('marker', $result->history);
+            self::assertStringNotContainsString('marker', $result->visibleScreen);
+            self::assertContains(str_repeat('x', 120), $result->completeLines());
+            self::assertContains('marker', $result->completeLines());
+            self::assertFalse($result->clipped);
+            $job->close();
+        } finally {
+            $s->close();
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testHolderLossPreservesTheDispatchBoundary(bool $afterDispatch): void
+    {
+        $race = new class {
+            public ?\Closure $stop = null;
+        };
+        $runner = self::intercept(static function (string $name, bool $after) use ($race, $afterDispatch): void {
+            if ($name === 'send-keys' && $afterDispatch === $after && $race->stop !== null) {
+                ($race->stop)();
+                $race->stop = null;
+            }
+        });
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        try {
+            $socket = $s->socketPath;
+            self::assertNotNull($socket);
+            $job = $s->startProgram(Program::argv('/bin/cat', '-u'));
+            $pane = $job->pane->id->value;
+            $tty = trim(TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{pane_tty}'));
+            $holder = self::holderFor($tty);
+            $race->stop = static function () use ($holder): void {
+                (new \Symfony\Component\Process\Process(['/bin/kill', '-KILL', $holder]))->mustRun();
+                $end = Deadline::afterSeconds(1);
+                do {
+                    $end->check();
+                    $stat = @file_get_contents("/proc/$holder/stat");
+                    if ($stat === false || preg_match('/\) [ZX] /', $stat) === 1) {
+                        break;
+                    }
+                    usleep(1000);
+                } while (true);
+            };
+            try {
+                $job->pane->sendText('marker');
+                self::fail('An unpinned effect was reported successful.');
+            } catch (TransportFailure $failure) {
+                self::assertSame($afterDispatch ? DispatchState::Started : DispatchState::NotStarted, $failure->dispatch);
+            }
+            $screen = TmuxFixture::command($socket, 'capture-pane', '-p', '-t', $pane);
+            self::assertSame($afterDispatch, str_contains($screen, 'marker'));
+            try {
+                $job->close();
+                self::fail('A lost holder authorized job cleanup.');
+            } catch (TransportFailure) {
+                self::assertSame($tty, trim(TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{pane_tty}')));
+            }
+        } finally {
+            $s->close();
+        }
+    }
+
+    public function testConcurrentWaitersShareTheResultAndCancelIndependently(): void
+    {
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: new RevoltRunner());
+        try {
+            $job = $s->startProgram(Program::argv(PHP_BINARY, '-r', 'fgets(STDIN); echo "done\n"; exit(23);'));
+            $end = Deadline::afterSeconds(5);
+            $cancelled = false;
+            $join = self::later(0, static fn() => $job->wait($end));
+            EventLoop::delay(0.02, static function () use (&$cancelled): void {
+                $cancelled = true;
+            });
+            try {
+                $job->wait($end, static function () use (&$cancelled): bool {
+                    return $cancelled;
+                });
+                self::fail('A cancelled waiter was left waiting.');
+            } catch (Cancelled) {
+            }
+            $job->pane->sendKeys(Key::Enter, $end);
+            $result = $job->wait($end);
+            self::assertSame($result, $join());
+            self::assertSame(23, $result->exitCode);
+            self::assertContains('done', $result->completeLines());
+            $job->close();
+        } finally {
+            $s->close();
+        }
+    }
+
+    public function testBusyCloseKeepsTheTerminalPinnedUntilTheOutstandingSendSettles(): void
+    {
+        $arrived = EventLoop::getSuspension();
+        $gate = new class {
+            /** @var \Revolt\EventLoop\Suspension<null>|null */
+            public ?\Revolt\EventLoop\Suspension $resume = null;
+        };
+        $pause = static function (string $branch) use ($arrived, $gate): void {
+            if (str_starts_with($branch, CommandEncoding::branch(['send-keys']) . ' ')) {
+                $gate->resume = EventLoop::getSuspension();
+                $arrived->resume();
+                $gate->resume->suspend();
+            }
+        };
+        $runner = new class (new RevoltRunner(), $pause) implements \LibTmux\Transport\ScopedCommandRunner {
+            public readonly \LibTmux\Transport\ProcessScope $processes;
+            /** @param \Closure(string): void $pause */
+            public function __construct(private RevoltRunner $native, private \Closure $pause)
+            {
+                $this->processes = $native->processes;
+            }
+            public function forHandle(): self
+            {
+                return new self($this->native->forHandle(), $this->pause);
+            }
+            public function requireExecutable(string $executable): void
+            {
+                $this->native->requireExecutable($executable);
+            }
+            public function run(array $argv, Deadline $end, array $environment = [], string $stdin = '', ?callable $cancelled = null, OutputPolicy $output = new OutputPolicy()): CommandResult
+            {
+                ($this->pause)($argv[count($argv) - 2] ?? '');
+                return $this->native->run($argv, $end, $environment, $stdin, $cancelled, $output);
+            }
+        };
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $job = $server->startProgram(Program::argv('/bin/cat', '-u'));
+            $pane = $job->pane->id->value;
+            $tty = trim(TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{pane_tty}'));
+            $holder = self::holderFor($tty);
+            $send = self::later(0, static fn() => $job->pane->sendText('after-close', Deadline::afterSeconds(6)));
+            $arrived->suspend();
+            try {
+                $job->close();
+                self::fail('A parked dispatch outlived its pin.');
+            } catch (\LibTmux\Exception\TimedOut) {
+                self::assertFileExists("/proc/$holder/status");
+            } finally {
+                $gate->resume?->resume();
+            }
+            try {
+                $send();
+                self::fail('A parked sender issued input after close.');
+            } catch (ProgramClosed|Cancelled) {
+            }
+            self::assertStringNotContainsString('after-close', TmuxFixture::command($socket, 'capture-pane', '-p', '-t', $pane));
+            $job->close();
+            self::assertSame(0, $server->snapshot()->sessions()->count());
+            self::assertDirectoryDoesNotExist("/proc/$holder");
+        } finally {
+            $server->close();
+        }
+    }
+
+    private static function holderFor(string $tty): string
+    {
+        $pid = getmypid();
+        self::assertIsInt($pid);
+        $children = file_get_contents("/proc/$pid/task/$pid/children");
+        self::assertIsString($children);
+        $holders = [];
+        foreach (explode(' ', trim($children)) as $child) {
+            $argv = @file_get_contents("/proc/$child/cmdline");
+            if (is_string($argv) && str_ends_with($argv, "\0--\0" . $tty . "\0")) {
+                $holders[] = $child;
+            }
+        }
+        self::assertCount(1, $holders);
+        return $holders[0];
+    }
+
+    public function testSessionLeaderKeepsItsControllingTerminalAndTheProgramKeepsItsArgv(): void
+    {
+        $dir = TmuxFixture::privateDirectory();
+        $script = <<<'CHILD'
+            require $argv[1];
+            function procIdentity(): array {
+                $data = file_get_contents('/proc/self/stat');
+                $values = explode(' ', substr($data, strrpos($data, ') ') + 2));
+                return [(int) getmypid(), (int) $values[3], (int) $values[4]];
+            }
+            $dir = $argv[2];
+            putenv('PATH=' . $dir . PATH_SEPARATOR . getenv('PATH'));
+            $before = procIdentity();
+            $server = LibTmux\Server::createPrivate($argv[3]);
+            try {
+                foreach (['a=b', '-x'] as $name) {
+                    $file = "$dir/subject";
+                    $subject = 'file_put_contents($argv[1], serialize([file_get_contents("/proc/self/cmdline"), file_get_contents("/proc/self/stat"), stream_isatty(STDIN), stream_isatty(STDOUT), stream_isatty(STDERR)]));';
+                    $args = [$name, '-n', '-r', $subject, '--', $file, '', "x\xff y", 'a=b'];
+                    $job = $server->startProgram(LibTmux\Transport\Program::argv(...$args));
+                    $result = $job->wait(LibTmux\Transport\Deadline::afterSeconds(3));
+                    $job->close();
+                    [$cmd, $stat, $in, $out, $err] = unserialize(file_get_contents($file), ['allowed_classes' => false]);
+                    $fields = explode(' ', substr($stat, strrpos($stat, ') ') + 2));
+                    if ($result->exitCode !== 0 || $cmd !== implode("\0", $args)."\0" || !($in && $out && $err) || $fields[2] !== $fields[5] || (int) $fields[4] <= 0) {
+                        throw new RuntimeException('The program lost its argv, terminal or foreground process group.');
+                    }
+                }
+                $after = procIdentity();
+                if ($before[0] !== $before[1] || $before[2] !== 0 || $after !== $before) {
+                    throw new RuntimeException('The session leader acquired a controlling terminal.');
+                }
+                echo "leader-kept-tty\n";
+            } finally {
+                $server->close();
+            }
+            CHILD;
+        try {
+            foreach (['a=b', '-x'] as $name) {
+                symlink(PHP_BINARY, $dir . '/' . $name);
+            }
+            $leader = new \Symfony\Component\Process\Process(['/usr/bin/setsid', PHP_BINARY, '-r', $script, '--',
+                dirname(__DIR__, 2) . '/vendor/autoload.php', $dir, TmuxFixture::executable()], timeout: 10);
+            $leader->mustRun();
+            self::assertSame("leader-kept-tty\n", $leader->getOutput());
+        } finally {
+            foreach (['subject', 'a=b', '-x'] as $file) {
+                if (file_exists($dir . '/' . $file)) {
+                    unlink($dir . '/' . $file);
+                }
+            }
+            rmdir($dir);
+        }
+    }
+
+    public function testAnOversizedRenderedLineStaysOutOfTheBoundedResult(): void
+    {
+        $s = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $socket = $s->socketPath;
+            self::assertNotNull($socket);
+            $job = $s->startProgram(Program::argv(PHP_BINARY, '-r', 'fgets(STDIN); echo str_repeat("x", 1_100_000), "\nkept\n";'));
+            $pane = $job->pane->id->value;
+            TmuxFixture::command($socket, 'resize-window', '-x', '6000', '-y', '5', '-t', $pane);
+            TmuxFixture::command($socket, 'set-option', '-p', '-t', $pane, 'remain-on-exit-format', '');
+            $job->pane->sendKeys(Key::Enter);
+            $result = $job->wait(Deadline::afterSeconds(8));
+            self::assertContains('kept', $result->completeLines());
+            self::assertTrue($result->clipped);
+            self::assertStringNotContainsString('xxxx', implode("\n", $result->completeLines()));
+            self::assertLessThanOrEqual(1_048_576, strlen(implode("\n", $result->history)) + strlen($result->visibleScreen));
+            $job->close();
+        } finally {
+            $s->close();
+        }
+    }
+
+    public function testAReplacementDuringCaptureCannotSupplyTheOriginalResult(): void
+    {
+        $race = new class {
+            public ?\Closure $replace = null;
+        };
+        $runner = self::intercept(static function (string $command, bool $after) use ($race): void {
+            if ($command === 'capture-pane' && $after && $race->replace !== null) {
+                ($race->replace)();
+                $race->replace = null;
+            }
+        });
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        try {
+            $socket = $s->socketPath;
+            self::assertNotNull($socket);
+            $job = $s->startProgram(Program::argv(PHP_BINARY, '-r', 'echo "old\n"; exit(23);'));
+            $pane = $job->pane->id->value;
+            $race->replace = static fn() => TmuxFixture::command($socket, 'respawn-pane', '-k', '-t', $pane, '--', '/bin/cat', '-u');
+            try {
+                $job->wait(Deadline::afterSeconds(4));
+                self::fail('Status and capture came from different executions.');
+            } catch (StaleReference) {
+                self::assertSame("0\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{pane_dead}'));
+            }
+        } finally {
+            $s->close();
+        }
+    }
+
+    public function testAlternateScreenMatchesTheNativeViewOfTheCompletedPane(): void
+    {
+        $s = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $socket = $s->socketPath;
+            self::assertNotNull($socket);
+            $job = $s->startProgram(Program::argv(PHP_BINARY, '-r', 'echo "main\r\n\e[?1049h\e[2J\e[Halternate\r\n"; fgets(STDIN);'));
+            $end = Deadline::afterSeconds(4);
+            $job->pane->waitForText('alternate', $end);
+            self::assertSame("1\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $job->pane->id->value, '#{alternate_on}'));
+            $job->pane->sendKeys(Key::Enter);
+            $result = $job->wait($end);
+            $screen = TmuxFixture::command($socket, 'capture-pane', '-p', '-J', '-t', $job->pane->id->value);
+            self::assertSame(0, $result->exitCode);
+            self::assertSame($screen, $result->visibleScreen);
+            $job->close();
+        } finally {
+            $s->close();
+        }
+    }
+
+    public function testClosingBeforeCompletionWakesAllWaiters(): void
+    {
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: new RevoltRunner());
+        try {
+            $job = $s->startProgram(Program::argv('/bin/cat', '-u'));
+            $closed = self::later(0.025, $job->close(...));
+            try {
+                $job->wait(Deadline::afterSeconds(2));
+                self::fail('Closing an unsettled job supplied a fake result.');
+            } catch (ProgramClosed) {
+            }
+            $closed();
+            self::assertSame(0, $s->snapshot()->sessions()->count());
+        } finally {
+            $s->close();
+        }
+    }
+
+    /** @param callable(): mixed $work
+     * @return \Closure(): mixed
+     */
+    private static function later(float $delay, callable $work): \Closure
+    {
+        $task = new class {
+            public mixed $value = null;
+            public ?\Throwable $failure = null;
+            public bool $done = false;
+            /** @var \Revolt\EventLoop\Suspension<null>|null */
+            public ?\Revolt\EventLoop\Suspension $waiter = null;
+        };
+        EventLoop::delay($delay, static function () use ($work, $task): void {
+            try {
+                $task->value = $work();
+            } catch (\Throwable $failure) {
+                $task->failure = $failure;
+            } finally {
+                $task->done = true;
+                $task->waiter?->resume();
+            }
+        });
+        return static function () use ($task): mixed {
+            if (!$task->done) {
+                $task->waiter = EventLoop::getSuspension();
+                $task->waiter->suspend();
+            }
+            if ($task->failure !== null) {
+                throw $task->failure;
+            }
+            return $task->value;
+        };
+    }
+
+    /** @param callable(string, bool, non-empty-list<string>): void $hook */
+    private static function intercept(callable $hook): CallbackRunner
+    {
+        $runner = new SymfonyCommandRunner();
+        return new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($hook, $runner): CommandResult {
+            $encoded = $argv[count($argv) - 2] ?? '';
+            $name = '';
+            foreach (['new-session', 'respawn-pane', 'set-option', 'display-message', 'send-keys', 'capture-pane', 'kill-session'] as $command) {
+                if (str_starts_with($encoded, CommandEncoding::branch([$command]) . ' ')) {
+                    $name = $command;
+                    break;
+                }
+            }
+            $hook($name, false, $argv);
+            $result = $runner->run($argv, $end, $env, $stdin, $cancelled, $output);
+            $hook($name, true, $argv);
+            return $result;
+        });
+    }
+}

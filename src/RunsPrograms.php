@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LibTmux;
+
+use LibTmux\Exception\UnsupportedFeature;
+use LibTmux\Transport\Deadline;
+use LibTmux\Transport\Program;
+use LibTmux\Transport\ProgramExecution;
+
+/** @internal */
+trait RunsPrograms
+{
+    /** @var array<string, ProgramExecution> */
+    private array $programs = [];
+
+    /**
+     * Start a program on its own terminal in this private server and retain the launch attempt's final screen and status.
+     * Exit 126 or 127 can also indicate that the launcher could not execute the requested program.
+     *
+     * The PHP CLI and daemon must share a Linux devpts mount. Processes under the same UID can change the private
+     * launch files. A PHP process crash releases its terminal pin and ends its ability to recover the job.
+     *
+     * @param (callable(): bool)|null $cancelled
+     * @throws UnsupportedFeature Use a private server from a Linux PHP CLI process.
+     * @throws \LibTmux\Exception\ProgramStartFailed Recover the original operation before attempting another launch.
+     * @see ProgramJob::wait()
+     * @example ../examples/retained-program.php
+     * @phpstan-impure
+     */
+    public function startProgram(Program $program, ?Deadline $deadline = null, ?callable $cancelled = null): ProgramJob
+    {
+        $deadline ??= Deadline::afterSeconds(5);
+        $this->processes->check($deadline, $cancelled);
+        if ($this->owner === null || PHP_SAPI !== 'cli' || !is_executable(PHP_BINARY) || !function_exists('proc_open') || !is_dir('/dev/pts')) {
+            throw new UnsupportedFeature('Retained programs require an owned Linux tmux server and a local PHP CLI.');
+        }
+        $identity = $this->observeTargetDaemon($deadline, $cancelled);
+        $token = bin2hex(random_bytes(16));
+        $execution = new ProgramExecution(
+            $token,
+            dirname($this->owner->endpoint->socketPath ?? throw new \LogicException('Missing private socket.')),
+            $identity,
+            $this->runner,
+            $this->processes,
+            $this->guardedCommand(...),
+            $this->pane(...),
+            fn(): bool => $this->cleanupFinished && $this->cleanupFailure === null,
+            function () use ($token): void {
+                unset($this->programs[$token]);
+            },
+        );
+        $this->programs[$token] = $execution;
+
+        return $execution->start($program, $deadline, $cancelled);
+    }
+}
