@@ -1,10 +1,10 @@
 <!-- libtmux-logo -->
-<div align="center">
+<p align="center">
   <picture>
     <source srcset="assets/logo.svg" type="image/svg+xml">
     <img src="assets/logo-512.png" width="128" height="128" alt="libtmux for PHP">
   </picture>
-</div>
+</p>
 <!-- /libtmux-logo -->
 
 <h1 align="center">libtmux for PHP</h1>
