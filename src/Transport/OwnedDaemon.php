@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LibTmux\Transport;
 
+use LibTmux\Exception\CommandFailed;
 use LibTmux\Exception\UnsupportedVersion;
 use LibTmux\Support\TmuxVersion;
 use RuntimeException;
@@ -21,12 +22,15 @@ final class OwnedDaemon
     private bool $hasConfig = false;
     private bool $closed = false;
     private readonly Process $process;
+    private string $startupStdout = '';
+    private string $startupStderr = '';
     public readonly Endpoint $endpoint;
 
     private function __construct(
         string $executable,
         private readonly string $directory,
         public readonly string $generation,
+        private readonly CommandRunner $runner,
     ) {
         $socket = $directory . '/s';
         $this->endpoint = Endpoint::select($executable, socketPath: $socket);
@@ -39,12 +43,13 @@ final class OwnedDaemon
     }
 
     /** @param (callable(): bool)|null $cancelled */
-    public static function start(string $executable, Deadline $deadline, ?callable $cancelled): self
+    public static function start(string $executable, Deadline $deadline, ?callable $cancelled, CommandRunner $runner): self
     {
         Endpoint::validateArgument($executable, 'tmux executable');
-        [$status, $output, $error] = self::probe([$executable, '-V'], $deadline, $cancelled);
-        if ($status !== 0 || preg_match('/\Atmux ([^\r\n]+)\r?\n?\z/', $output, $version) !== 1) {
-            throw new UnsupportedVersion("Cannot read the tmux release from '$executable': " . trim($error ?: $output));
+        $versionResult = $runner->run([$executable, '-V'], $deadline, cancelled: $cancelled, output: new OutputPolicy(4096, 4096));
+        if ($versionResult->exitCode !== 0 || $versionResult->terminationSignal !== null
+            || preg_match('/\A[^\s]+ ([^\s]+)\n\z/', $versionResult->stdout, $version) !== 1) {
+            throw new UnsupportedVersion('Cannot read the selected tmux executable release.');
         }
         TmuxVersion::requireCore($version[1]);
         $directory = rtrim(sys_get_temp_dir(), '/') . '/libtmux-php-' . bin2hex(random_bytes(8));
@@ -55,7 +60,7 @@ final class OwnedDaemon
 
         $owner = null;
         try {
-            $owner = new self($executable, $directory, $generation);
+            $owner = new self($executable, $directory, $generation, $runner);
             $config = $directory . '/tmux.conf';
             $owner->hasConfig = true;
             if (!chmod($directory, 0o700)
@@ -64,7 +69,15 @@ final class OwnedDaemon
                 throw new RuntimeException("Cannot configure the private tmux directory '$directory'.");
             }
             $deadline->check($cancelled);
-            $owner->process->start();
+            $stdout = &$owner->startupStdout;
+            $stderr = &$owner->startupStderr;
+            $owner->process->start(static function (string $pipe, string $bytes) use (&$stdout, &$stderr): void {
+                if ($pipe === Process::OUT) {
+                    $stdout = substr($stdout . substr($bytes, -4096), -4096);
+                } else {
+                    $stderr = substr($stderr . substr($bytes, -4096), -4096);
+                }
+            });
             $owner->awaitStartup($deadline, $cancelled);
             self::removeFile($config);
             $owner->hasConfig = false;
@@ -76,7 +89,7 @@ final class OwnedDaemon
                     if (!$owner->verified && $owner->process->isRunning()) {
                         // Cancellation may arrive just as tmux binds. Identify that socket before stopping the child.
                         try {
-                            $owner->awaitStartup(Deadline::afterSeconds(0.1), null);
+                            $owner->awaitStartup(Deadline::afterSeconds(0.25), null, true);
                         } catch (Throwable) {
                             // A socket with unproven ownership stays in place.
                         }
@@ -94,7 +107,7 @@ final class OwnedDaemon
     }
 
     /** @param (callable(): bool)|null $cancelled */
-    private function awaitStartup(Deadline $deadline, ?callable $cancelled): void
+    private function awaitStartup(Deadline $deadline, ?callable $cancelled, bool $cleanup = false): void
     {
         $socket = $this->directory . '/s';
         $anchor = $this->directory . '/owned-socket';
@@ -104,7 +117,8 @@ final class OwnedDaemon
         while (true) {
             $deadline->check($cancelled);
             if (!$this->process->isRunning()) {
-                throw new RuntimeException('Private tmux exited during startup with status ' . $this->process->getExitCode() . '.');
+                $status = $this->process->getExitCode() ?? -1;
+                throw new CommandFailed("Private tmux exited during startup with status $status.", $status, $this->startupStdout, $this->startupStderr);
             }
             clearstatcache(true, $socket);
             if ($this->socketIdentity === null && file_exists($socket)) {
@@ -120,57 +134,48 @@ final class OwnedDaemon
             }
             if ($this->socketIdentity !== null) {
                 // run-shell -C reports formatted text in a parse error without invoking tmux after-hooks.
-                $argv = [$this->endpoint->executable, '-u', '-N', '-S', $anchor, 'run-shell', '-C', $format];
-                [$status, $output, $error] = self::probe($argv, $deadline, $cancelled);
+                $executable = $cleanup ? $this->nativeServerExecutable($socket) : $this->endpoint->executable;
+                $argv = [$executable, '-u', '-N', '-S', $anchor, 'run-shell', '-C', $format];
+                $result = $this->runner->run($argv, $deadline, $this->endpoint->environment, cancelled: $cancelled, output: new OutputPolicy(4096, 4096));
+                $error = $result->stderr;
                 $pattern = '~\Aunknown command: ' . $prefix . '([^/\r\n]+)/([1-9][0-9]*)/[0-9]+/1\n\z~';
-                if ($status === 1 && $output === '' && preg_match($pattern, $error, $observed) === 1
+                if ($result->exitCode === 1 && $result->terminationSignal === null && $result->stdout === '' && preg_match($pattern, $error, $observed) === 1
                     && $observed[2] === (string) $this->process->getPid()) {
                     $this->verified = true;
                     TmuxVersion::requireCore($observed[1]);
+                    clearstatcache(true, $socket);
+                    $published = @lstat($socket);
+                    if ($published === false || [$published['dev'], $published['ino']] !== $this->socketIdentity) {
+                        throw new RuntimeException('The published private tmux socket changed during startup.');
+                    }
 
                     return;
                 }
                 if (!str_contains($error, 'no server running') && !str_contains($error, 'error connecting')) {
-                    throw new RuntimeException('Cannot identify the private tmux daemon: ' . trim($error));
+                    throw new RuntimeException('Cannot identify the private tmux daemon.');
                 }
             }
             usleep(1_000);
         }
     }
 
-    /**
-     * @param non-empty-list<string> $argv
-     * @param (callable(): bool)|null $cancelled
-     * @return array{int, string, string}
-     */
-    private static function probe(array $argv, Deadline $deadline, ?callable $cancelled): array
+    private function nativeServerExecutable(string $socket): string
     {
-        $deadline->check($cancelled);
-        $process = new Process($argv, timeout: null);
-        $process->disableOutput();
-        $streams = [Process::OUT => '', Process::ERR => ''];
-        $overflow = false;
-        try {
-            $process->start(static function (string $type, string $bytes) use (&$streams, &$overflow): void {
-                $remaining = 4096 - strlen($streams[$type]);
-                $overflow = $overflow || strlen($bytes) > $remaining;
-                $streams[$type] .= substr($bytes, 0, $remaining);
-            });
-            do {
-                $running = $process->isRunning();
-                $deadline->check($cancelled);
-                if ($overflow) {
-                    throw new RuntimeException('The tmux startup probe exceeded its output limit.');
-                }
-                if ($running) {
-                    usleep(1_000);
-                }
-            } while ($running);
-
-            return [$process->getExitCode() ?? -1, $streams[Process::OUT], $streams[Process::ERR]];
-        } finally {
-            $process->stop(0.25);
+        // A configured launcher may delay its ordinary clients. Reuse the exact Linux foreground image
+        // only after identifying a native tmux server running our complete private startup arguments.
+        $proc = '/proc/' . $this->process->getPid();
+        $exe = $proc . '/exe';
+        $path = @readlink($exe);
+        $cmdline = @file_get_contents($proc . '/cmdline');
+        if ($path !== false && basename($path) === 'tmux' && @file_get_contents($proc . '/comm') === "tmux: server\n"
+            && @file_get_contents($exe, length: 4) === "\x7fELF" && $cmdline !== false) {
+            $argv = explode("\0", rtrim($cmdline, "\0"));
+            if (array_slice($argv, 1) === ['-u', '-D', '-f', $this->directory . '/tmux.conf', '-S', $socket]) {
+                return $exe;
+            }
         }
+
+        return $this->endpoint->executable;
     }
 
     public function close(): void

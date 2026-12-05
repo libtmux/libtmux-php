@@ -6,6 +6,7 @@ namespace LibTmux\Transport;
 
 use InvalidArgumentException;
 use LibTmux\Exception\Cancelled;
+use LibTmux\Exception\CancelledBeforeDispatch;
 use LibTmux\Exception\TimedOut;
 
 final readonly class Deadline
@@ -27,13 +28,16 @@ final readonly class Deadline
     }
 
     /** @param (callable(): bool)|null $cancelled */
-    public function check(?callable $cancelled = null): void
+    public function check(?callable $cancelled = null, DispatchState $dispatch = DispatchState::NotStarted): void
     {
         if ($cancelled !== null && $cancelled()) {
-            throw new Cancelled('The operation was cancelled.');
+            if ($dispatch === DispatchState::NotStarted) {
+                throw new CancelledBeforeDispatch('The operation was cancelled before dispatch.');
+            }
+            throw new Cancelled('The operation was cancelled after dispatch.', $dispatch);
         }
         if ($this->remainingSeconds() <= 0) {
-            throw new TimedOut('The operation exceeded its deadline.');
+            throw new TimedOut('The operation exceeded its deadline.', $dispatch);
         }
     }
 }

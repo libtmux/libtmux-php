@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace LibTmux;
 
+use LibTmux\Transport\CommandRunner;
 use LibTmux\Transport\Deadline;
 use LibTmux\Transport\Endpoint;
 use LibTmux\Transport\OwnedDaemon;
+use LibTmux\Transport\SymfonyCommandRunner;
 
 final class Server
 {
@@ -37,8 +39,9 @@ final class Server
         string $executable = 'tmux',
         ?Deadline $deadline = null,
         ?callable $cancelled = null,
+        CommandRunner $runner = new SymfonyCommandRunner(),
     ): self {
-        $daemon = OwnedDaemon::start($executable, $deadline ?? Deadline::afterSeconds(5), $cancelled);
+        $daemon = OwnedDaemon::start($executable, $deadline ?? Deadline::afterSeconds(5), $cancelled, $runner);
 
         return new self($daemon->endpoint, $daemon);
     }

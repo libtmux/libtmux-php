@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace LibTmux\Tests\Integration;
 
 use LibTmux\Exception\Cancelled;
+use LibTmux\Exception\CommandFailed;
 use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\UnsupportedVersion;
 use LibTmux\Server;
+use LibTmux\Tests\Support\CallbackRunner;
 use LibTmux\Tests\Support\TmuxFixture;
+use LibTmux\Transport\CommandResult;
 use LibTmux\Transport\Deadline;
+use LibTmux\Transport\OutputPolicy;
+use LibTmux\Transport\SymfonyCommandRunner;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -70,7 +75,51 @@ final class OwnershipTest extends TestCase
         }
     }
 
-    public function testCancellationAfterTheRealDaemonBindsRemovesItsSocket(): void
+    public function testRejectsAReplacementBoundAfterTheOriginalReadinessProbe(): void
+    {
+        $socket = null;
+        $replacement = null;
+        $runner = new CallbackRunner(static function (array $argv, Deadline $deadline, array $environment, string $stdin, ?callable $cancelled, OutputPolicy $output) use (&$socket, &$replacement): CommandResult {
+            $result = (new SymfonyCommandRunner())->run($argv, $deadline, $environment, $stdin, $cancelled, $output);
+            if ($replacement === null && in_array('run-shell', $argv, true) && $result->exitCode === 1 && str_starts_with($result->stderr, 'unknown command:')) {
+                $socket = dirname($argv[4]) . '/s';
+                self::assertTrue(unlink($socket));
+                $replacement = new Process([TmuxFixture::executable(), '-D', '-S', $socket, '-f', '/dev/null'], env: TmuxFixture::environment(), timeout: null);
+                $replacement->start();
+                self::waitForSocket($socket, $replacement);
+                TmuxFixture::command($socket, 'set-option', '-g', '@sentinel', 'untouched');
+            }
+
+            return $result;
+        });
+        try {
+            try {
+                Server::createPrivate(executable: TmuxFixture::executable(), runner: $runner);
+                self::fail('A rebound socket was returned as a newly created daemon.');
+            } catch (RuntimeException $error) {
+                self::assertStringContainsString('changed during startup', $error->getMessage());
+                self::assertIsString($socket);
+                self::assertSame("untouched\n", TmuxFixture::command($socket, 'show-options', '-gqv', '@sentinel'));
+            }
+        } finally {
+            $replacement?->stop(0.25);
+            if (is_string($socket)) {
+                if (file_exists($socket)) {
+                    unlink($socket);
+                }
+                rmdir(dirname($socket));
+            }
+        }
+    }
+
+    /** @return list<array{string, bool}> */
+    public static function clientDelays(): array
+    {
+        return [['0', true], ['0.4', true], ['2', false]];
+    }
+
+    #[DataProvider('clientDelays')]
+    public function testInterruptionAfterTheRealDaemonBindsRemovesItsSocket(string $clientDelay, bool $cancel): void
     {
         $directory = TmuxFixture::privateDirectory();
         $program = $directory . '/tmux';
@@ -83,18 +132,19 @@ final class OwnershipTest extends TestCase
                 . "    for last do :; done\n"
                 . "    printf '%s' \"\$last\" > " . escapeshellarg($pathRecord) . "\n"
                 . "    printf '%s' \"\$\$\" > " . escapeshellarg($pidRecord) . "\n"
-                . "fi\nexec " . escapeshellarg(TmuxFixture::executable()) . ' "$@"' . "\n";
+                . "elif [ \"\$1\" != -V ]; then sleep $clientDelay; fi\nexec " . escapeshellarg(TmuxFixture::executable()) . ' "$@"' . "\n";
             file_put_contents($program, $script);
             chmod($program, 0o700);
             try {
-                Server::createPrivate(executable: $program, cancelled: static function () use ($pathRecord): bool {
+                Server::createPrivate(executable: $program, deadline: Deadline::afterSeconds($cancel ? 5 : 0.4), cancelled: static function () use ($pathRecord, $cancel): bool {
                     $socket = @file_get_contents($pathRecord);
                     clearstatcache();
 
-                    return $socket !== false && $socket !== '' && file_exists($socket);
+                    return $cancel && $socket !== false && $socket !== '' && file_exists($socket);
                 });
                 self::fail('Cancellation after socket creation returned a server.');
-            } catch (Cancelled) {
+            } catch (Cancelled|TimedOut $interruption) {
+                self::assertInstanceOf($cancel ? Cancelled::class : TimedOut::class, $interruption);
                 $socket = file_get_contents($pathRecord);
                 $pid = file_get_contents($pidRecord);
                 self::assertIsString($socket);
@@ -110,6 +160,22 @@ final class OwnershipTest extends TestCase
             }
             rmdir($directory);
         }
+    }
+
+    public function testFailedForegroundStartupRetainsBoundedPrivateDiagnostics(): void
+    {
+        self::withStartupProgram('3.3a', false, static function (string $program): void {
+            try {
+                Server::createPrivate(executable: $program);
+                self::fail('Failed daemon startup returned a server.');
+            } catch (CommandFailed $failure) {
+                self::assertSame(42, $failure->exitCode);
+                self::assertSame(str_repeat('e', 4092) . 'tail', $failure->diagnostics()['stderr']);
+                self::assertSame('private stdout', $failure->diagnostics()['stdout']);
+                self::assertStringNotContainsString('private stdout', $failure->getMessage());
+                self::assertStringNotContainsString('tail', $failure->getMessage());
+            }
+        });
     }
 
     public function testFailedStartupPreservesASocketItNeverIdentified(): void
@@ -316,6 +382,8 @@ final class OwnershipTest extends TestCase
                 if (LINGER) {
                     sleep(30);
                 }
+                fwrite(STDOUT, 'private stdout');
+                fwrite(STDERR, str_repeat('e', 8192) . 'tail');
                 exit(42);
                 PHP;
             file_put_contents($program, '#!' . PHP_BINARY . "\n<?php\n" . strtr($source, [

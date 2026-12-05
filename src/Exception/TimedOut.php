@@ -4,6 +4,4 @@ declare(strict_types=1);
 
 namespace LibTmux\Exception;
 
-use RuntimeException;
-
-final class TimedOut extends RuntimeException {}
+final class TimedOut extends TransportFailure {}
