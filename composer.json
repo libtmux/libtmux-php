@@ -3,7 +3,7 @@
     "name": "libtmux/libtmux-php",
     "description": "Typed snapshots, pane selections and commands for tmux.",
     "type": "library",
-    "license": "proprietary",
+    "license": "MIT",
     "keywords": ["tmux", "terminal", "libtmux"],
     "require": {
         "php": "^8.4",

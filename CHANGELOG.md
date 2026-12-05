@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The PHP library is available under the [MIT License](LICENSE).
+
 Call `Server::linkObservedWindow()` with a `WindowRef`, a `SessionRef`,
 and a window index. It refuses stale references and occupied indices.
 [Link an observed window](docs/api.md#libtmux-server-linkobservedwindow)

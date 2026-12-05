@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/libtmux/libtmux-php/actions/workflows/core.yml"><img src="https://github.com/libtmux/libtmux-php/actions/workflows/core.yml/badge.svg?branch=master" alt="PHP package checks"></a>
-  <a href="composer.json"><img src="https://img.shields.io/badge/license-proprietary-lightgrey" alt="Proprietary license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
 </p>
 
 Select a pane from a tmux snapshot and send it commands over its verified
@@ -204,7 +204,8 @@ On PHP 8.5, run `composer install` and `composer check` in the checkout.
   `capture()` when you need the displayed state.
 - For the `watchOutput()` migration and retained-job behavior, read the
   [changelog](CHANGELOG.md).
-- [Artwork sources][artwork]
+- The PHP port uses the [MIT License](LICENSE). The libtmux artwork and shared
+  documentation renderer retain their upstream terms. [Artwork sources][artwork]
 
 [contributing]: https://github.com/libtmux/libtmux-php/blob/ffc6cf451256cd7b3ee4d0e9e4ac7255603ccf77/.github/CONTRIBUTING.md
 [artwork]: https://github.com/libtmux/libtmux-php/blob/bee2353b1241acb605dd7d286537de6adbdcef26/assets/source.json
