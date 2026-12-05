@@ -1,0 +1,15 @@
+{
+    "$schema": "https://getcomposer.org/schema.json",
+    "name": "libtmux/libtmux-php",
+    "description": "PHP client library for tmux (package scaffold).",
+    "type": "library",
+    "license": "proprietary",
+    "keywords": ["tmux", "terminal", "libtmux"],
+    "require": {
+        "php": "^8.4"
+    },
+    "support": {
+        "issues": "https://github.com/libtmux/libtmux-php/issues",
+        "source": "https://github.com/libtmux/libtmux-php"
+    }
+}
