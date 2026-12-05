@@ -1,0 +1,336 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LibTmux\Tests\Integration;
+
+use LibTmux\Exception\Cancelled;
+use LibTmux\Exception\TimedOut;
+use LibTmux\Exception\UnsupportedVersion;
+use LibTmux\Server;
+use LibTmux\Tests\Support\TmuxFixture;
+use LibTmux\Transport\Deadline;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use Symfony\Component\Process\Process;
+
+final class OwnershipTest extends TestCase
+{
+    public function testBorrowerLeavesTheOwnedServerRunning(): void
+    {
+        $owner = Server::createPrivate(executable: TmuxFixture::executable());
+        try {
+            $path = $owner->socketPath;
+            self::assertNotNull($path);
+            self::assertSame(0o700, fileperms(dirname($path)) & 0o777);
+            $pid = trim(TmuxFixture::command($path, 'display-message', '-p', '#{pid}'));
+            self::assertMatchesRegularExpression('/^[1-9][0-9]*$/', $pid);
+            $borrower = Server::connect(socketPath: $path, executable: TmuxFixture::executable());
+            $borrower->close();
+            $borrower->close();
+            self::assertSame($pid . "\n", TmuxFixture::command($path, 'display-message', '-p', '#{pid}'));
+        } finally {
+            $owner->close();
+        }
+        $owner->close();
+        self::assertDirectoryDoesNotExist('/proc/' . $pid);
+        self::assertDirectoryDoesNotExist(dirname($path));
+    }
+
+    public function testClosingAnOwnerPreservesAReplacementSocketAndItsServer(): void
+    {
+        $owner = Server::createPrivate(executable: TmuxFixture::executable());
+        $path = $owner->socketPath;
+        self::assertNotNull($path);
+        $replacement = new Process(
+            [TmuxFixture::executable(), '-D', '-f', '/dev/null', '-S', $path],
+            env: TmuxFixture::environment(),
+            timeout: null,
+        );
+        try {
+            $original = trim(TmuxFixture::command($path, 'display-message', '-p', '#{pid}'));
+            self::assertTrue(unlink($path));
+            $replacement->start();
+            self::waitForSocket($path, $replacement);
+            TmuxFixture::command($path, 'set-option', '-g', '@sentinel', 'untouched');
+            $owner->close();
+            self::assertDirectoryDoesNotExist('/proc/' . $original);
+            self::assertTrue($replacement->isRunning());
+            self::assertSame("untouched\n", TmuxFixture::command($path, 'show-options', '-gqv', '@sentinel'));
+        } finally {
+            $owner->close();
+            $replacement->stop(0.25);
+            if (file_exists($path)) {
+                unlink($path);
+            }
+            if (is_dir(dirname($path))) {
+                rmdir(dirname($path));
+            }
+        }
+    }
+
+    public function testCancellationAfterTheRealDaemonBindsRemovesItsSocket(): void
+    {
+        $directory = TmuxFixture::privateDirectory();
+        $program = $directory . '/tmux';
+        $pathRecord = $directory . '/socket';
+        $pidRecord = $directory . '/pid';
+        try {
+            // exec preserves the PID of the foreground process observed by the library.
+            $script = "#!/bin/sh\n"
+                . "if [ \"\$2\" = -D ]; then\n"
+                . "    for last do :; done\n"
+                . "    printf '%s' \"\$last\" > " . escapeshellarg($pathRecord) . "\n"
+                . "    printf '%s' \"\$\$\" > " . escapeshellarg($pidRecord) . "\n"
+                . "fi\nexec " . escapeshellarg(TmuxFixture::executable()) . ' "$@"' . "\n";
+            file_put_contents($program, $script);
+            chmod($program, 0o700);
+            try {
+                Server::createPrivate(executable: $program, cancelled: static function () use ($pathRecord): bool {
+                    $socket = @file_get_contents($pathRecord);
+                    clearstatcache();
+
+                    return $socket !== false && $socket !== '' && file_exists($socket);
+                });
+                self::fail('Cancellation after socket creation returned a server.');
+            } catch (Cancelled) {
+                $socket = file_get_contents($pathRecord);
+                $pid = file_get_contents($pidRecord);
+                self::assertIsString($socket);
+                self::assertIsString($pid);
+                self::assertDirectoryDoesNotExist(dirname($socket));
+                self::assertDirectoryDoesNotExist('/proc/' . $pid);
+            }
+        } finally {
+            foreach ([$program, $pathRecord, $pidRecord] as $file) {
+                if (file_exists($file)) {
+                    unlink($file);
+                }
+            }
+            rmdir($directory);
+        }
+    }
+
+    public function testFailedStartupPreservesASocketItNeverIdentified(): void
+    {
+        self::withStartupProgram('3.3a', true, static function (string $program, string $directory): void {
+            $replacement = null;
+            $socket = null;
+            try {
+                $cancel = static function () use ($directory, &$socket, &$replacement): bool {
+                    if (!is_file($directory . '/pid')) {
+                        return false;
+                    }
+                    $socket = file_get_contents($directory . '/socket');
+                    self::assertIsString($socket);
+                    $replacement = new Process(
+                        [TmuxFixture::executable(), '-D', '-f', '/dev/null', '-S', $socket],
+                        env: TmuxFixture::environment(),
+                        timeout: null,
+                    );
+                    $replacement->start();
+                    self::waitForSocket($socket, $replacement);
+                    TmuxFixture::command($socket, 'set-option', '-g', '@sentinel', 'untouched');
+
+                    return true;
+                };
+                try {
+                    Server::createPrivate(executable: $program, cancelled: $cancel);
+                    self::fail('Cancelled startup returned a server.');
+                } catch (Cancelled) {
+                    self::assertIsString($socket);
+                    self::assertSame("untouched\n", TmuxFixture::command($socket, 'show-options', '-gqv', '@sentinel'));
+                }
+            } finally {
+                $replacement?->stop(0.25);
+                if (is_string($socket)) {
+                    if (file_exists($socket)) {
+                        unlink($socket);
+                    }
+                    rmdir(dirname($socket));
+                }
+            }
+        });
+    }
+
+    private static function waitForSocket(string $socket, Process $daemon): void
+    {
+        $deadline = Deadline::afterSeconds(5);
+        do {
+            $deadline->check();
+            clearstatcache(true, $socket);
+            if (file_exists($socket)) {
+                return;
+            }
+            usleep(1_000);
+        } while ($daemon->isRunning());
+
+        self::fail('The foreground tmux fixture exited before binding its socket.');
+    }
+
+    /** @return list<array{string}> */
+    public static function startupFailures(): array
+    {
+        return [['exit'], ['cancel'], ['timeout']];
+    }
+
+    #[DataProvider('startupFailures')]
+    public function testReapsTheChildAndRemovesItsDirectoryAfterInterruptedStartup(string $cause): void
+    {
+        self::withStartupProgram('3.3a', $cause !== 'exit', function (string $program, string $directory) use ($cause): void {
+            $this->expectException(match ($cause) {
+                'cancel' => Cancelled::class,
+                'timeout' => TimedOut::class,
+                default => RuntimeException::class,
+            });
+            if ($cause === 'exit') {
+                $this->expectExceptionMessage('status 42');
+            }
+            try {
+                Server::createPrivate(
+                    executable: $program,
+                    deadline: Deadline::afterSeconds($cause === 'timeout' ? 1 : 5),
+                    cancelled: static fn(): bool => $cause === 'cancel' && is_file($directory . '/pid'),
+                );
+            } finally {
+                $pid = file_get_contents($directory . '/pid');
+                $socket = file_get_contents($directory . '/socket');
+                self::assertIsString($pid);
+                self::assertIsString($socket);
+                self::assertDirectoryDoesNotExist('/proc/' . $pid);
+                self::assertDirectoryDoesNotExist(dirname($socket));
+            }
+        });
+    }
+
+    /** @return list<array{string}> */
+    public static function unsupportedReleases(): array
+    {
+        return [['3.3'], ['2.9a'], ['next-3.9']];
+    }
+
+    #[DataProvider('unsupportedReleases')]
+    public function testRefusesTheExecutableBeforeStartingAnyDaemon(string $release): void
+    {
+        self::withStartupProgram($release, false, function (string $program, string $directory): void {
+            $this->expectException(UnsupportedVersion::class);
+            try {
+                Server::createPrivate(executable: $program);
+            } finally {
+                self::assertFileDoesNotExist($directory . '/pid');
+            }
+        });
+    }
+
+    public function testFixtureScrubsAmbientSelectorsForPhpAndItsChildren(): void
+    {
+        $selectors = ['TMUX', 'TMUX_PANE', 'LIBTMUX_SOCKET', 'LIBTMUX_SOCKET_PATH', 'LIBTMUX_SOCKET_NAME'];
+        try {
+            foreach ($selectors as $selector) {
+                putenv($selector . '=ambient');
+                $_ENV[$selector] = $_SERVER[$selector] = 'ambient';
+            }
+            $child = new Process(
+                [PHP_BINARY, '-r', 'foreach (array_slice($argv, 1) as $key) { if (getenv($key) !== false) { exit(1); } }', ...$selectors],
+                env: TmuxFixture::environment(),
+            );
+            self::assertSame(0, $child->run());
+            TmuxFixture::clearAmbientSelectors();
+            foreach ($selectors as $selector) {
+                self::assertFalse(getenv($selector));
+                self::assertArrayNotHasKey($selector, $_ENV);
+                self::assertArrayNotHasKey($selector, $_SERVER);
+            }
+        } finally {
+            TmuxFixture::clearAmbientSelectors();
+        }
+    }
+
+    public function testFixtureSelectsANonblankExecutableVerbatim(): void
+    {
+        $previous = getenv('LIBTMUX_TEST_TMUX');
+        try {
+            putenv("LIBTMUX_TEST_TMUX= \t ");
+            self::assertSame('tmux', TmuxFixture::executable());
+            putenv('LIBTMUX_TEST_TMUX= tmux with spaces ');
+            self::assertSame(' tmux with spaces ', TmuxFixture::executable());
+        } finally {
+            putenv($previous === false ? 'LIBTMUX_TEST_TMUX' : 'LIBTMUX_TEST_TMUX=' . $previous);
+        }
+    }
+
+    public function testNamedFixtureChecksItsSandboxAndReapsItsDaemon(): void
+    {
+        $directory = null;
+        $pid = null;
+        TmuxFixture::withNamedServer(static function (string $socket, array $environment) use (&$directory, &$pid): void {
+            $directory = $environment['TMUX_TMPDIR'];
+            self::assertIsString($directory);
+            self::assertSame($directory, $environment['LIBTMUX_TEST_SANDBOX']);
+            self::assertSame($directory, dirname($socket, 2));
+            self::assertSame('fixture', basename($socket));
+            $pid = trim(TmuxFixture::command($socket, 'display-message', '-p', '#{pid}'));
+            self::assertMatchesRegularExpression('/^[1-9][0-9]*$/', $pid);
+        });
+        self::assertIsString($directory);
+        self::assertDirectoryDoesNotExist($directory);
+        self::assertDirectoryDoesNotExist('/proc/' . $pid);
+    }
+
+    public function testNamedFixtureRefusesMismatchedAndBlankMarkers(): void
+    {
+        $directory = TmuxFixture::privateDirectory();
+        try {
+            foreach (['', ' ', $directory . '/other'] as $marker) {
+                try {
+                    TmuxFixture::requireNamedSandbox(['TMUX_TMPDIR' => $directory, 'LIBTMUX_TEST_SANDBOX' => $marker]);
+                } catch (RuntimeException $error) {
+                    self::assertStringContainsString('LIBTMUX_TEST_SANDBOX', $error->getMessage());
+                    continue;
+                }
+                self::fail('The named fixture accepted an invalid sandbox.');
+            }
+        } finally {
+            rmdir($directory);
+        }
+    }
+
+    /** @param callable(string, string): void $use */
+    private static function withStartupProgram(string $release, bool $linger, callable $use): void
+    {
+        $directory = TmuxFixture::privateDirectory();
+        $program = $directory . '/tmux';
+        try {
+            $source = <<<'PHP'
+                if ($argv[1] === '-V') {
+                    echo 'tmux ', RELEASE, "\n";
+                    exit(0);
+                }
+                if (!in_array('-D', $argv, true)) {
+                    exit(41);
+                }
+                $index = array_search('-S', $argv, true);
+                file_put_contents(__DIR__.'/socket', $argv[$index + 1]);
+                file_put_contents(__DIR__.'/pid', (string) getmypid());
+                if (LINGER) {
+                    sleep(30);
+                }
+                exit(42);
+                PHP;
+            file_put_contents($program, '#!' . PHP_BINARY . "\n<?php\n" . strtr($source, [
+                'RELEASE' => var_export($release, true),
+                'LINGER' => $linger ? 'true' : 'false',
+            ]));
+            chmod($program, 0o700);
+            $use($program, $directory);
+        } finally {
+            foreach ([$program, $directory . '/socket', $directory . '/pid'] as $file) {
+                if (file_exists($file)) {
+                    unlink($file);
+                }
+            }
+            rmdir($directory);
+        }
+    }
+}

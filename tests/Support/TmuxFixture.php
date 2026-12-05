@@ -1,0 +1,114 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LibTmux\Tests\Support;
+
+use LibTmux\Transport\Deadline;
+use RuntimeException;
+use Symfony\Component\Process\Process;
+
+final class TmuxFixture
+{
+    private const array SELECTORS = [
+        'TMUX',
+        'TMUX_PANE',
+        'LIBTMUX_SOCKET',
+        'LIBTMUX_SOCKET_PATH',
+        'LIBTMUX_SOCKET_NAME',
+    ];
+
+    public static function executable(): string
+    {
+        $value = getenv('LIBTMUX_TEST_TMUX');
+
+        return $value !== false && trim($value) !== '' ? $value : 'tmux';
+    }
+
+    public static function clearAmbientSelectors(): void
+    {
+        foreach (self::SELECTORS as $key) {
+            putenv($key);
+            unset($_ENV[$key], $_SERVER[$key]);
+        }
+    }
+
+    /** @return array<string, string|false> */
+    public static function environment(): array
+    {
+        return array_replace(getenv(), array_fill_keys(self::SELECTORS, false));
+    }
+
+    public static function privateDirectory(): string
+    {
+        $directory = rtrim(sys_get_temp_dir(), '/') . '/libtmux-test-' . bin2hex(random_bytes(8));
+        if (!mkdir($directory, 0o700) || !chmod($directory, 0o700)) {
+            throw new RuntimeException("Cannot create fixture directory '$directory'.");
+        }
+
+        return $directory;
+    }
+
+    public static function command(string $socket, string ...$arguments): string
+    {
+        $process = new Process(
+            [self::executable(), '-u', '-N', '-S', $socket, ...array_values($arguments)],
+            env: self::environment(),
+            timeout: 3,
+        );
+        $process->mustRun();
+
+        return $process->getOutput();
+    }
+
+    /** @param array<string, string|false> $environment */
+    public static function requireNamedSandbox(array $environment): void
+    {
+        $directory = $environment['TMUX_TMPDIR'] ?? false;
+        if ($directory === false || trim($directory) === ''
+            || ($environment['LIBTMUX_TEST_SANDBOX'] ?? false) !== $directory
+            || !is_dir($directory) || (fileperms($directory) & 0o777) !== 0o700) {
+            throw new RuntimeException('Named tmux fixtures require TMUX_TMPDIR and LIBTMUX_TEST_SANDBOX to select the same private directory.');
+        }
+    }
+
+    /** @param callable(string, array<string, string|false>): void $use */
+    public static function withNamedServer(callable $use): void
+    {
+        $directory = self::privateDirectory();
+        $environment = self::environment();
+        $environment['TMUX_TMPDIR'] = $environment['LIBTMUX_TEST_SANDBOX'] = $directory;
+        $argv = [self::executable(), '-u', '-L', 'fixture'];
+        $daemon = new Process([...$argv, '-D', '-f', '/dev/null'], env: $environment, timeout: null);
+        $daemon->disableOutput();
+        try {
+            self::requireNamedSandbox($environment);
+            $daemon->start();
+            $deadline = Deadline::afterSeconds(5);
+            do {
+                $deadline->check();
+                if (!$daemon->isRunning()) {
+                    throw new RuntimeException('The named tmux fixture exited during startup.');
+                }
+                $probe = new Process([...$argv, '-N', 'display-message', '-p', '#{socket_path}'], env: $environment, timeout: 2);
+                if ($probe->run() === 0) {
+                    $use(rtrim($probe->getOutput(), "\n"), $environment);
+
+                    return;
+                }
+                usleep(1_000);
+            } while (true);
+        } finally {
+            self::requireNamedSandbox($environment);
+            $daemon->stop(0.25);
+            foreach (glob($directory . '/tmux-*', GLOB_ONLYDIR) ?: [] as $socketDirectory) {
+                $socket = $socketDirectory . '/fixture';
+                if (file_exists($socket)) {
+                    unlink($socket);
+                }
+                rmdir($socketDirectory);
+            }
+            rmdir($directory);
+        }
+    }
+}

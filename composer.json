@@ -40,6 +40,13 @@
         },
         "sort-packages": true
     },
+    "scripts": {
+        "lint": "@php scripts/lint.php",
+        "analyse": "phpstan analyse --no-progress --memory-limit=1G",
+        "test:integration": "phpunit --testsuite integration",
+        "format": "php-cs-fixer fix",
+        "format:check": "php-cs-fixer check --diff"
+    },
     "support": {
         "issues": "https://github.com/libtmux/libtmux-php/issues",
         "source": "https://github.com/libtmux/libtmux-php"
