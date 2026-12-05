@@ -14,7 +14,10 @@ use UnexpectedValueException;
 
 abstract readonly class Observation
 {
-    /** @param array<string, string|int|bool|null> $values */
+    /**
+     * @internal
+     * @param array<string, string|int|bool|null> $values
+     */
     public function __construct(protected Snapshot $snapshot, private array $values) {}
 
     /**

@@ -64,6 +64,8 @@ $reference = <<<'MARKDOWN'
 
     Save `PaneFields::active()->eq(true)` to exchange pane activity in either profile. Pass the same profile to [`FilterCodec::encode()`](api.md#libtmux-query-filtercodec-encode) and [`FilterCodec::decode()`](api.md#libtmux-query-filtercodec-decode). The [filter exchange example](../examples/filter-exchange.php) reloads both documents and selects the active pane on a private server.
 
+    Validate a saved filter with its [Rust V1 schema](filter-rust-v1.schema.json) or [TypeScript V1 schema](filter-ts-v1.schema.json).
+
     MARKDOWN;
 $short = static fn(string $class): string => substr($class, (int) strrpos($class, '\\') + 1);
 foreach (Catalogue::FIELDS as $model => $native) {

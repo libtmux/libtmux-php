@@ -41,7 +41,14 @@
         "test": "phpunit --testsuite unit",
         "test:integration": "phpunit --testsuite integration --exclude-group unsupported-daemon",
         "format": "php-cs-fixer fix",
-        "format:check": "php-cs-fixer check --diff"
+        "format:check": "php-cs-fixer check --diff",
+        "docs:api": "@php scripts/site/export.php --check",
+        "generated:check": [
+            "@php scripts/generate-fields.php --check",
+            "@php scripts/generate-schema.php --check",
+            "@php scripts/generate-capabilities.php --check",
+            "@docs:api"
+        ]
     },
     "support": {
         "issues": "https://github.com/libtmux/libtmux-php/issues",

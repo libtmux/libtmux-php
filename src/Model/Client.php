@@ -14,7 +14,10 @@ final readonly class Client extends Observation
     public int $created;
     public ?SessionId $sessionId;
 
-    /** @param array<string, string|int|bool|null> $values */
+    /**
+     * @internal
+     * @param array<string, string|int|bool|null> $values
+     */
     public function __construct(Snapshot $snapshot, array $values)
     {
         parent::__construct($snapshot, $values);

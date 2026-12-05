@@ -16,7 +16,10 @@ final readonly class Window extends Observation
     public string $name;
     public Layout $layout;
 
-    /** @param array<string, string|int|bool|null> $values */
+    /**
+     * @internal
+     * @param array<string, string|int|bool|null> $values
+     */
     public function __construct(Snapshot $snapshot, array $values)
     {
         parent::__construct($snapshot, $values);
