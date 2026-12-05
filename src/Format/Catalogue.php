@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LibTmux\Format;
 
+use LibTmux\Support\TmuxVersion;
 use InvalidArgumentException;
 use LibTmux\Model\Client;
 use LibTmux\Model\Pane;
@@ -46,6 +47,8 @@ final class Catalogue
             'window_height' => ['height', 'uint'],
             'window_panes' => ['paneCount', 'uint'],
             'window_layout' => ['rawLayout', 'text'],
+            'window_visible_layout' => ['rawVisibleLayout', 'text'],
+            'window_zoomed_flag' => ['zoomed', 'bool'],
         ],
         WindowLink::class => [
             'window_id' => ['windowId', 'window-id'],
@@ -108,7 +111,7 @@ final class Catalogue
         $fields = [];
         foreach ($models as $model) {
             foreach (self::fields($model) as $token => $definition) {
-                if (isset($definition[2]) && version_compare($version, $definition[2], '<')) {
+                if (isset($definition[2]) && !TmuxVersion::atLeast($version, $definition[2])) {
                     continue;
                 }
                 if (!in_array($token, $omit, true)) {

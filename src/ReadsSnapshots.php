@@ -30,7 +30,7 @@ trait ReadsSnapshots
         array $omit = [],
     ): Snapshot {
         foreach ($omit as $field) {
-            if ($field !== 'pane_dead_status') {
+            if (!in_array($field, ['pane_dead_status', 'window_zoomed_flag', 'window_visible_layout'], true)) {
                 throw new InvalidArgumentException("Cannot omit required or unknown field $field.");
             }
         }
@@ -41,8 +41,8 @@ trait ReadsSnapshots
             $identity = $this->observeDaemon($deadline, $cancelled);
             $projections = [
                 'list-sessions' => new Projection([Session::class], $identity->release),
-                'list-windows' => new Projection([WindowLink::class, Window::class], $identity->release),
-                'list-panes' => new Projection([WindowLink::class, Pane::class], $identity->release, $omit),
+                'list-windows' => new Projection([WindowLink::class, Window::class], $identity->release, $omit),
+                'list-panes' => new Projection([WindowLink::class, Pane::class], $identity->release, $omit, windowLayoutWitness: true),
                 'list-clients' => new Projection([Client::class], $identity->release),
             ];
             $records = [];

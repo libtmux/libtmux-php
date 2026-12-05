@@ -79,8 +79,29 @@ final class LayoutParser
             throw new UnexpectedValueException('Invalid layout branch at byte ' . $this->offset . '.');
         }
         ++$this->offset;
+        $horizontal = $next === '{';
+        $extent = $horizontal ? $geometry->width : $geometry->height;
+        $start = $horizontal ? $geometry->left : $geometry->top;
+        $used = 0;
+        foreach ($children as $index => $child) {
+            $g = $child->geometry;
+            $used += $index === 0 ? 0 : 1;
+            if ($horizontal ? $g->height !== $geometry->height || $g->top !== $geometry->top
+                : $g->width !== $geometry->width || $g->left !== $geometry->left) {
+                throw new UnexpectedValueException('Layout child does not span the cross axis.');
+            }
+            $position = $horizontal ? $g->left : $g->top;
+            $size = $horizontal ? $g->width : $g->height;
+            if ($position - $start !== $used || $size > $extent - $used) {
+                throw new UnexpectedValueException('Layout child position or extent disagrees with its parent.');
+            }
+            $used += $size;
+        }
+        if ($used !== $extent) {
+            throw new UnexpectedValueException('Layout children do not fill their parent.');
+        }
 
-        return new LayoutCell($next === '{' ? 'horizontal' : 'vertical', $geometry, null, $children);
+        return new LayoutCell($horizontal ? 'horizontal' : 'vertical', $geometry, null, $children);
     }
 
     private function modernCell(mixed $cell): LayoutCell

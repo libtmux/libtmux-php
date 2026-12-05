@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LibTmux\Model;
 
+use LibTmux\Support\TmuxVersion;
 use LibTmux\Query\Selection;
 use LibTmux\Snapshot;
 
@@ -19,7 +20,17 @@ final readonly class Window extends Observation
         parent::__construct($snapshot, $values);
         $this->id = new WindowId($this->text('window_id'));
         $this->name = $this->text('window_name');
-        $this->layout = Layout::parse($this->text('window_layout'), version_compare($snapshot->release, '3.8', '>='));
+        $this->layout = Layout::parse($this->text('window_layout'), TmuxVersion::atLeast($snapshot->release, '3.8'));
+    }
+
+    public function zoomed(): bool
+    {
+        return $this->boolean('window_zoomed_flag');
+    }
+
+    public function visibleLayout(): Layout
+    {
+        return Layout::parse($this->text('window_visible_layout'), TmuxVersion::atLeast($this->snapshot->release, '3.8'));
     }
 
     /** @return Selection<Pane> */

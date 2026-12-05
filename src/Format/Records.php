@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LibTmux\Format;
 
+use LibTmux\Support\TmuxVersion;
 use InvalidArgumentException;
 use UnexpectedValueException;
 
@@ -19,6 +20,7 @@ final class Records
     private int $offset = 0;
     private int $rowBytes = 0;
     private string $field = '';
+    private readonly bool $quotedPrint;
 
     /** @var list<string> */
     private array $row = [];
@@ -32,7 +34,9 @@ final class Records
         private readonly int $rowLimit = 1048576,
         private readonly int $byteLimit = 8388608,
         private readonly int $rowCountLimit = 32768,
+        ?string $release = null,
     ) {
+        $this->quotedPrint = $release !== null && TmuxVersion::atLeast($release, '3.4') && !TmuxVersion::atLeast($release, '3.6');
         if (min($columns, $fieldLimit, $rowLimit, $byteLimit, $rowCountLimit) <= 0) {
             throw new InvalidArgumentException('FORMAT column count and limits must be positive.');
         }
@@ -56,6 +60,9 @@ final class Records
                     $this->state = self::INSIDE;
                     break;
                 case self::ESCAPE:
+                    if ($this->quotedPrint) {
+                        $this->append('\\');
+                    }
                     $this->append($byte);
                     $this->state = self::INSIDE;
                     break;
@@ -63,7 +70,11 @@ final class Records
                     if ($byte === '\\') {
                         $this->state = self::ESCAPE;
                     } elseif ($byte === '"') {
-                        $this->row[] = $this->field;
+                        $field = $this->quotedPrint ? $this->decodePrintedField() : $this->field;
+                        if (strlen($field) > $this->fieldLimit) {
+                            $this->fail('field limit exceeded');
+                        }
+                        $this->row[] = $field;
                         $this->field = '';
                         $this->state = self::SEPARATOR;
                     } else {
@@ -98,10 +109,30 @@ final class Records
 
     private function append(string $byte): void
     {
-        if (strlen($this->field) === $this->fieldLimit) {
+        if (strlen($this->field) >= $this->fieldLimit * ($this->quotedPrint ? 4 : 1)) {
             $this->fail('field limit exceeded');
         }
         $this->field .= $byte;
+    }
+
+    private function decodePrintedField(): string
+    {
+        // tmux 3.4 and 3.5 run ordinary command output through vis(3) after #{q:...}.
+        $field = preg_replace('~\\\\(?=\$[A-Za-z_{])~', '', $this->field);
+        if ($field === null) {
+            $this->fail('invalid printed field');
+        }
+        $controls = ['a' => "\x07", 'b' => "\x08", 't' => "\t", 'n' => "\n", 'v' => "\v", 'f' => "\f", 'r' => "\r", 'E' => "\x1b"];
+        $decoded = preg_replace_callback(
+            '~\\\\(?:([0-3][0-7]{2})|(.))~s',
+            static fn(array $escape): string => $escape[1] !== '' ? chr(intval($escape[1], 8)) : ($controls[$escape[2]] ?? $escape[2]),
+            $field,
+        );
+        if ($decoded === null) {
+            $this->fail('invalid printed escape');
+        }
+
+        return $decoded;
     }
 
     private function fail(string $reason): never

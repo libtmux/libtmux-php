@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace LibTmux;
 
+use InvalidArgumentException;
 use LibTmux\Exception\IncompleteSnapshot;
 use LibTmux\Format\Catalogue;
 use LibTmux\Model\Client;
+use LibTmux\Model\LayoutCell;
 use LibTmux\Model\Pane;
 use LibTmux\Model\PaneRow;
 use LibTmux\Model\Session;
@@ -34,6 +36,8 @@ final readonly class Snapshot
     private array $clients;
     /** @var list<string> */
     public array $diagnostics;
+    /** @var array<string, list<string>> */
+    private array $scopeDiagnostics;
 
     /**
      * @internal
@@ -58,12 +62,20 @@ final readonly class Snapshot
         array $diagnostics = [],
     ) {
         $sessions = $windows = $links = $panes = $rows = $clients = [];
-        $sessionCounts = $windowCounts = $physicalRows = $occurrences = [];
+        $sessionCounts = $windowCounts = $physicalRows = $occurrences = $layoutWitnesses = [];
+        $scopes = [Session::class, WindowLink::class, Window::class, Pane::class, PaneRow::class, Client::class];
+        $scopeDiagnostics = array_fill_keys($scopes, $diagnostics);
+        $report = static function (string $issue, string ...$affected) use (&$diagnostics, &$scopeDiagnostics): void {
+            $diagnostics[] = $issue;
+            foreach ($affected as $scope) {
+                $scopeDiagnostics[$scope][] = $issue;
+            }
+        };
         foreach ($sessionRows as $row) {
             $session = new Session($this, $row);
             $id = $session->id->value;
             if (isset($sessions[$id])) {
-                $diagnostics[] = "Duplicate session $id.";
+                $report("Duplicate session $id.", Session::class, WindowLink::class, PaneRow::class);
                 continue;
             }
             $sessions[$id] = $session;
@@ -74,20 +86,20 @@ final readonly class Snapshot
             $wid = $link->windowId->value;
             $key = $sid . ':' . $link->index;
             if (isset($links[$key])) {
-                $diagnostics[] = "Duplicate window link $key.";
+                $report("Duplicate window link $key.", WindowLink::class, Window::class, Pane::class, PaneRow::class);
                 continue;
             }
             $links[$key] = $link;
             $sessionCounts[$sid] = ($sessionCounts[$sid] ?? 0) + 1;
             if (!isset($sessions[$sid])) {
-                $diagnostics[] = "Window link $key lacks its session.";
+                $report("Window link $key lacks its session.", Session::class, WindowLink::class, PaneRow::class);
             }
             $data = array_intersect_key($row, Catalogue::fields(Window::class));
             if (!isset($windows[$wid])) {
                 $windows[$wid] = new Window($this, $data);
                 $physicalRows[$wid] = $data;
             } elseif ($physicalRows[$wid] !== $data) {
-                $diagnostics[] = "Conflicting observations for window $wid.";
+                $report("Conflicting observations for window $wid.", Window::class, Pane::class, PaneRow::class);
             }
         }
         foreach ($paneRows as $row) {
@@ -100,32 +112,53 @@ final readonly class Snapshot
                 $panes[$id] = new Pane($this, $data);
                 $physicalRows[$id] = $data;
             } elseif ($physicalRows[$id] !== $data) {
-                $diagnostics[] = "Conflicting observations for pane $id.";
+                $report("Conflicting observations for pane $id.", Pane::class, PaneRow::class);
             }
             $key = $row['session_id'] . ':' . $row['window_index'];
             $pane = $panes[$id];
             $wid = $pane->windowId->value;
             $windowCounts[$wid][$id] = true;
             if (!isset($links[$key]) || $links[$key]->windowId->value !== $wid) {
-                $diagnostics[] = "Pane $id lacks its observed window link $key.";
+                $report("Pane $id lacks its observed window link $key.", WindowLink::class, Window::class, Pane::class, PaneRow::class);
                 continue;
             }
+            if (($row['window_active'] ?? null) !== $links[$key]->active) {
+                $report("Window link $key changed activity during capture.", WindowLink::class, PaneRow::class);
+            }
+            if (isset($row['window_layout']) && $row['window_layout'] !== '') {
+                $layoutWitnesses[$key] = true;
+                if ($row['window_layout'] !== $windows[$wid]->layout->raw) {
+                    $report("Window $wid layout changed during capture.", Window::class, Pane::class, PaneRow::class);
+                }
+            }
             if (isset($occurrences[$key][$id])) {
-                $diagnostics[] = "Duplicate pane $id on window link $key.";
+                $report("Duplicate pane $id on window link $key.", Pane::class, PaneRow::class);
             }
             $occurrences[$key][$id] = true;
             $rows[] = new PaneRow($links[$key], $pane);
         }
         foreach ($sessions as $sid => $session) {
             if (($sessionCounts[$sid] ?? 0) !== $session->value('session_windows')) {
-                $diagnostics[] = "Incomplete window links for session $sid.";
+                $report("Incomplete window links for session $sid.", WindowLink::class, Window::class, Pane::class, PaneRow::class);
             }
         }
+        foreach ($windows as $wid => $window) {
+            $members = [];
+            self::collectLayoutPanes($window->layout->root, $members);
+            $listed = $windowCounts[$wid] ?? [];
+            if (count($members) !== count($listed) || array_diff_key($members, $listed) !== []) {
+                $report("Window $wid layout and pane listing identify different members.", Window::class, Pane::class, PaneRow::class);
+            }
+        }
+        $expectLayoutWitness = in_array('window_layout', $projection['list-panes'] ?? [], true);
         foreach ($links as $key => $link) {
             $wid = $link->windowId->value;
+            if ($expectLayoutWitness && !isset($layoutWitnesses[$key])) {
+                $report("Missing layout for pane rows on window link $key.", Window::class, Pane::class, PaneRow::class);
+            }
             if (count($occurrences[$key] ?? []) !== $windows[$wid]->value('window_panes')
                 || count($windowCounts[$wid] ?? []) !== $windows[$wid]->value('window_panes')) {
-                $diagnostics[] = "Incomplete pane membership for window link $key.";
+                $report("Incomplete pane membership for window link $key.", Pane::class, PaneRow::class);
             }
         }
         $clientKeys = [];
@@ -133,12 +166,12 @@ final readonly class Snapshot
             $client = new Client($this, $row);
             $key = serialize([$client->pid, $client->created, $client->name, $client->tty]);
             if (isset($clientKeys[$key])) {
-                $diagnostics[] = "Duplicate observation for client PID $client->pid.";
+                $report("Duplicate observation for client PID $client->pid.", Client::class);
                 continue;
             }
             $clientKeys[$key] = true;
             if ($client->sessionId !== null && !isset($sessions[$client->sessionId->value])) {
-                $diagnostics[] = "Client PID $client->pid lacks its observed session.";
+                $report("Client PID $client->pid lacks its observed session.", Client::class, Session::class);
             }
             $clients[] = $client;
         }
@@ -149,24 +182,48 @@ final readonly class Snapshot
         $this->rows = $rows;
         $this->clients = $clients;
         $this->diagnostics = array_values(array_unique($diagnostics));
+        $this->scopeDiagnostics = $scopeDiagnostics;
     }
 
-    public function complete(): bool
+    /** @param array<string, true> $members */
+    private static function collectLayoutPanes(LayoutCell $cell, array &$members): void
     {
-        return $this->diagnostics === [];
-    }
-
-    public function requireComplete(): void
-    {
-        if (!$this->complete()) {
-            throw new IncompleteSnapshot(implode(' ', array_slice($this->diagnostics, 0, 5)));
+        if ($cell->paneId !== null) {
+            $members[$cell->paneId->value] = true;
         }
+        foreach ($cell->children as $child) {
+            self::collectLayoutPanes($child, $members);
+        }
+    }
+
+    /** @param class-string|null $scope Observation model, or PaneRow for contextual membership. */
+    public function complete(?string $scope = null): bool
+    {
+        return $this->issues($scope) === [];
+    }
+
+    /** @param class-string|null $scope */
+    public function requireComplete(?string $scope = null): void
+    {
+        $issues = $this->issues($scope);
+        if ($issues !== []) {
+            throw new IncompleteSnapshot(implode(' ', array_slice($issues, 0, 5)));
+        }
+    }
+
+    /**
+     * @param class-string|null $scope
+     * @return list<string>
+     */
+    private function issues(?string $scope): array
+    {
+        return $scope === null ? $this->diagnostics : ($this->scopeDiagnostics[$scope] ?? throw new InvalidArgumentException("Unknown snapshot scope $scope."));
     }
 
     /** @return Selection<Session> */
     public function sessions(): Selection
     {
-        $this->requireComplete();
+        $this->requireComplete(Session::class);
 
         return $this->observedSessions();
     }
@@ -180,7 +237,7 @@ final readonly class Snapshot
     /** @return Selection<Window> */
     public function windows(): Selection
     {
-        $this->requireComplete();
+        $this->requireComplete(Window::class);
 
         return $this->observedWindows();
     }
@@ -194,7 +251,7 @@ final readonly class Snapshot
     /** @return Selection<WindowLink> */
     public function windowLinks(): Selection
     {
-        $this->requireComplete();
+        $this->requireComplete(WindowLink::class);
 
         return $this->observedWindowLinks();
     }
@@ -208,7 +265,7 @@ final readonly class Snapshot
     /** @return Selection<Pane> */
     public function panes(): Selection
     {
-        $this->requireComplete();
+        $this->requireComplete(Pane::class);
 
         return $this->observedPanes();
     }
@@ -222,7 +279,7 @@ final readonly class Snapshot
     /** @return Selection<PaneRow> */
     public function paneRows(): Selection
     {
-        $this->requireComplete();
+        $this->requireComplete(PaneRow::class);
 
         return $this->observedPaneRows();
     }
@@ -236,7 +293,7 @@ final readonly class Snapshot
     /** @return Selection<Client> */
     public function clients(): Selection
     {
-        $this->requireComplete();
+        $this->requireComplete(Client::class);
 
         return $this->observedClients();
     }
@@ -249,14 +306,14 @@ final readonly class Snapshot
 
     public function windowById(WindowId $id): Window
     {
-        $this->requireComplete();
+        $this->requireComplete(Window::class);
 
         return $this->windows[$id->value] ?? throw new IncompleteSnapshot("Missing window $id.");
     }
 
     public function sessionById(SessionId $id): Session
     {
-        $this->requireComplete();
+        $this->requireComplete(Session::class);
 
         return $this->sessions[$id->value] ?? throw new IncompleteSnapshot("Missing session $id.");
     }

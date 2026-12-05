@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace LibTmux\Tests\Unit;
 
 use LibTmux\Exception\IncompleteSnapshot;
+use LibTmux\Model\Client;
+use LibTmux\Model\Pane;
 use LibTmux\Model\PaneRow;
 use LibTmux\Snapshot;
 use LibTmux\Tests\Support\GraphFixture;
@@ -41,5 +43,34 @@ final class SnapshotTest extends TestCase
         self::assertCount(2, $graph->diagnostics);
         $this->expectException(IncompleteSnapshot::class);
         $graph->observedWindows()->one()->panes()->oneOrNull();
+    }
+
+    public function testLayoutAndPaneListMustIdentifyTheSameMembers(): void
+    {
+        [$sessions, $links, $panes, $clients] = GraphFixture::rows();
+        foreach ($panes as &$pane) {
+            if ($pane['pane_id'] === '%0') {
+                $pane['pane_id'] = '%2';
+            }
+        }
+        unset($pane);
+        $graph = new Snapshot('test', 'g', '3.3a', 1.0, 2.0, [], $sessions, $links, $panes, $clients);
+        self::assertFalse($graph->complete());
+        self::assertStringContainsString('layout', implode(' ', $graph->diagnostics));
+        $this->expectException(IncompleteSnapshot::class);
+        $graph->windows()->one()->panes()->one();
+    }
+
+    public function testClientChurnLeavesProvenPaneMembershipAvailable(): void
+    {
+        [$sessions, $links, $panes] = GraphFixture::rows();
+        $client = ['client_name' => 'tty', 'client_pid' => 42, 'client_created' => 1, 'client_tty' => '/dev/pts/4', 'session_id' => '$0'];
+        $graph = new Snapshot('test', 'g', '3.3a', 1, 2, [], $sessions, $links, $panes, [$client, $client]);
+        self::assertFalse($graph->complete());
+        self::assertFalse($graph->complete(Client::class));
+        self::assertTrue($graph->complete(Pane::class));
+        self::assertCount(2, $graph->windows()->one()->panes());
+        $this->expectException(IncompleteSnapshot::class);
+        $graph->clients()->one();
     }
 }

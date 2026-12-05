@@ -33,6 +33,8 @@ Use the generated field methods with `Selection::matching()`. Each method is loc
 | `height()` | `window_height` | uint | 3.3a | eq, in, gt, gte, lt, lte |
 | `paneCount()` | `window_panes` | uint | 3.3a | eq, in, gt, gte, lt, lte |
 | `rawLayout()` | `window_layout` | text | 3.3a | eq, in, contains, starts_with, ends_with, pcre |
+| `rawVisibleLayout()` | `window_visible_layout` | text | 3.3a | eq, in, contains, starts_with, ends_with, pcre |
+| `zoomed()` | `window_zoomed_flag` | bool | 3.3a | eq, in |
 | `panes()` | local relation | Pane | 3.3a | any, all, none |
 
 ## WindowLink

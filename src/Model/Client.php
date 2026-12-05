@@ -28,7 +28,7 @@ final readonly class Client extends Observation
 
     public function session(): ?Session
     {
-        $this->snapshot->requireComplete();
+        $this->snapshot->requireComplete(self::class);
 
         return $this->sessionId === null ? null : $this->snapshot->sessionById($this->sessionId);
     }

@@ -47,6 +47,18 @@ final class WindowFields
         return new TextField(Window::class, 'window_layout');
     }
 
+    /** @return TextField<Window> */
+    public static function rawVisibleLayout(): TextField
+    {
+        return new TextField(Window::class, 'window_visible_layout');
+    }
+
+    /** @return BoolField<Window> */
+    public static function zoomed(): BoolField
+    {
+        return new BoolField(Window::class, 'window_zoomed_flag');
+    }
+
     /** @return ManyField<Window, Pane> */
     public static function panes(): ManyField
     {

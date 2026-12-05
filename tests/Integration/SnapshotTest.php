@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace LibTmux\Tests\Integration;
 
+use LibTmux\Support\TmuxVersion;
 use LibTmux\Model\FloatingPlacement;
 use LibTmux\Model\PaneRow;
+use LibTmux\Exception\UnloadedField;
+use LibTmux\Query\WindowFields;
+use LibTmux\Tests\Support\GraphFixture;
 use LibTmux\Query\PaneFields;
 use LibTmux\Query\Pushdown;
 use LibTmux\Server;
@@ -52,6 +56,56 @@ final class SnapshotTest extends TestCase
         }
     }
 
+    public function testZoomedLinkedWindowRetainsHiddenPanesAndFrozenViews(): void
+    {
+        $server = Server::createPrivate(TmuxFixture::executable());
+        $path = $server->socketPath;
+        self::assertNotNull($path);
+        try {
+            TmuxFixture::command($path, 'new-session', '-d', '-s', 'first', 'cat', '-u');
+            TmuxFixture::command($path, 'split-window', '-h', '-d', '-t', '%0', 'cat', '-u');
+            TmuxFixture::command($path, 'link-window', '-s', '@0', '-t', '$0:4');
+            $saved = rtrim(TmuxFixture::command($path, 'display-message', '-p', '-t', '%0', '#{window_layout}'), "\n");
+            $before = $server->snapshot();
+            TmuxFixture::command($path, 'resize-pane', '-Z', '-t', '%0');
+            $visible = rtrim(TmuxFixture::command($path, 'display-message', '-p', '-t', '%0', '#{window_visible_layout}'), "\n");
+            self::assertNotSame($saved, $visible);
+            $zoom = $server->snapshot();
+            TmuxFixture::command($path, 'resize-pane', '-Z', '-t', '%0');
+            $restored = $server->snapshot();
+        } finally {
+            $server->close();
+        }
+
+        foreach ([$before, $restored] as $normal) {
+            $window = $normal->windows()->one();
+            self::assertFalse($window->zoomed());
+            self::assertSame($saved, $window->layout->raw);
+            self::assertSame($saved, $window->visibleLayout()->raw);
+        }
+        $window = $zoom->windows()->matching(WindowFields::zoomed()->eq(true))->one();
+        self::assertTrue($window->zoomed());
+        self::assertSame($saved, $window->layout->raw);
+        self::assertSame($visible, $window->visibleLayout()->raw);
+        self::assertSame('%0', $window->visibleLayout()->root->paneId?->value);
+        self::assertSame(['%0', '%1'], $window->panes()->map(static fn($pane): string => $pane->id->value));
+        self::assertCount(4, $zoom->paneRows());
+    }
+
+    public function testOlderWindowProjectionsLeaveTheVisibleLayoutAndZoomUnloaded(): void
+    {
+        $window = GraphFixture::snapshot()->windows()->one();
+        self::assertCount(2, $window->panes());
+        foreach ([$window->zoomed(...), $window->visibleLayout(...)] as $read) {
+            try {
+                $read();
+                self::fail('A legacy projection supplied an unobserved window field.');
+            } catch (UnloadedField $failure) {
+                self::assertStringContainsString('omitted', $failure->getMessage());
+            }
+        }
+    }
+
     public function testModernPlacementsWhenAvailable(): void
     {
         $server = Server::createPrivate(TmuxFixture::executable());
@@ -60,7 +114,7 @@ final class SnapshotTest extends TestCase
             self::assertNotNull($path);
             TmuxFixture::command($path, 'new-session', '-d', '-s', 'geometry', 'cat', '-u');
             $snapshot = $server->snapshot();
-            if (version_compare($snapshot->release, '3.8', '<')) {
+            if (!TmuxVersion::atLeast($snapshot->release, '3.8')) {
                 self::assertNotInstanceOf(FloatingPlacement::class, $snapshot->panes()->one()->placement);
 
                 return;

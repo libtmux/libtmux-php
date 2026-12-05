@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LibTmux\Model;
 
+use LibTmux\Support\TmuxVersion;
 use InvalidArgumentException;
 use LibTmux\Exception\UnloadedField;
 use LibTmux\Exception\UnsupportedField;
@@ -19,7 +20,7 @@ abstract readonly class Observation
     public function value(string $field): string|int|bool|null
     {
         $definition = Catalogue::fields(static::class)[$field] ?? throw new InvalidArgumentException("Unknown field $field.");
-        if (isset($definition[2]) && version_compare($this->snapshot->release, $definition[2], '<')) {
+        if (isset($definition[2]) && !TmuxVersion::atLeast($this->snapshot->release, $definition[2])) {
             throw new UnsupportedField("$field requires tmux $definition[2].");
         }
         if (!array_key_exists($field, $this->values)) {

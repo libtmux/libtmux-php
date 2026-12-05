@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LibTmux\Format;
 
 use InvalidArgumentException;
+use LibTmux\Model\Window;
 use UnexpectedValueException;
 
 /** @internal */
@@ -20,21 +21,28 @@ final readonly class Projection
      * @param list<string> $models
      * @param list<string> $omit
      */
-    public function __construct(array $models, string $release, array $omit = [])
+    public function __construct(array $models, private string $release, array $omit = [], private bool $windowLayoutWitness = false)
     {
-        $this->tokens = Catalogue::projection($models, $release, $omit);
+        $tokens = Catalogue::projection($models, $release, $omit);
         $kinds = [];
         foreach ($models as $model) {
             foreach (Catalogue::fields($model) as $token => [, $kind]) {
                 $kinds[$token] = $kind;
             }
         }
+        if ($windowLayoutWitness) {
+            $tokens[] = 'window_layout';
+            $kinds['window_layout'] = Catalogue::fields(Window::class)['window_layout'][1];
+        }
+        $this->tokens = $tokens;
         $this->kinds = $kinds;
     }
 
     public function template(): string
     {
-        return Catalogue::template($this->tokens);
+        $format = Catalogue::template($this->tokens);
+        // One active pane per window carries the full layout alongside that listing's placements.
+        return $this->windowLayoutWitness ? str_replace('#{q:window_layout}', '#{?pane_active,#{q:window_layout},}', $format) : $format;
     }
 
     /**
@@ -42,7 +50,7 @@ final readonly class Projection
      */
     public function decode(string $bytes): array
     {
-        $framer = new Records(count($this->tokens));
+        $framer = new Records(count($this->tokens), release: $this->release);
         $framer->feed($bytes);
         $rows = [];
         foreach ($framer->finish() as $index => $values) {

@@ -65,6 +65,7 @@ final class FormatTest extends TestCase
     public function testProjectionsAndKnownAbsence(): void
     {
         self::assertContains('pane_z', Catalogue::projection([Pane::class], '3.8'));
+        self::assertContains('pane_z', Catalogue::projection([Pane::class], '3.8a'));
         self::assertNotContains('pane_z', Catalogue::projection([Pane::class], '3.3a'));
         self::assertNull(Catalogue::convert('nullable-uint', ''));
         self::assertSame('', Catalogue::convert('text', ''));

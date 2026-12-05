@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LibTmux\Model;
 
+use LibTmux\Support\TmuxVersion;
 use LibTmux\Snapshot;
 
 final readonly class Pane extends Observation
@@ -33,7 +34,7 @@ final readonly class Pane extends Observation
         $this->title = $this->text('pane_title');
         $this->currentCommand = $this->text('pane_current_command');
         $geometry = new Geometry($this->width, $this->height, $this->integer('pane_left'), $this->integer('pane_top'));
-        $this->placement = version_compare($snapshot->release, '3.8', '>=') && $this->boolean('pane_floating_flag')
+        $this->placement = TmuxVersion::atLeast($snapshot->release, '3.8') && $this->boolean('pane_floating_flag')
             ? new FloatingPlacement($geometry, $this->boolean('pane_modal_flag'), $this->integer('pane_z'))
             : new TiledPlacement($geometry);
     }
