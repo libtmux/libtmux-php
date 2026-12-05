@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## libtmux-php 0.0.1-alpha.1 (2026-12-05)
+
 The PHP library is available under the [MIT License](LICENSE).
 
 Call `Server::linkObservedWindow()` with a `WindowRef`, a `SessionRef`,
@@ -12,7 +14,7 @@ A live pane query retries when its native verification loses the last
 session. A stable empty snapshot returns an empty selection.
 [Fetch panes](docs/api.md#libtmux-query-panequery-fetch)
 
-The private Composer package requires 64-bit Linux, PHP 8.4 or later in the 8.x
+The Composer package requires 64-bit Linux, PHP 8.4 or later in the 8.x
 line, and tmux 3.3a or later. Symfony Process is now a contributor dependency.
 [Install from Composer](README.md)
 

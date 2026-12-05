@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/libtmux/libtmux-php/actions/workflows/core.yml"><img src="https://github.com/libtmux/libtmux-php/actions/workflows/core.yml/badge.svg?branch=master" alt="PHP package checks"></a>
+  <a href="https://packagist.org/packages/libtmux/libtmux-php"><img src="https://img.shields.io/packagist/v/libtmux/libtmux-php?include_prereleases" alt="Packagist version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -19,16 +20,10 @@ socket. Requires 64-bit Linux, PHP 8.4–8.x and tmux 3.3a or later.
 
 ## [Start a private server](docs/api.md#libtmux-server-createprivate)
 
-In a Composer application with access to the private repository, register the
-source and install the untagged master branch.
+Install the 0.0.1 alpha from Packagist in your Composer application.
 
 ```console
-$ composer config repositories.libtmux vcs \
-    https://github.com/libtmux/libtmux-php.git
-```
-
-```console
-$ composer require libtmux/libtmux-php:dev-master
+$ composer require 'libtmux/libtmux-php:^0.0.1@alpha'
 ```
 
 Run this PHP file from the application root. The new session returns the first
