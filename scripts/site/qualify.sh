@@ -54,15 +54,28 @@ git remote set-url origin https://github.com/libtmux/docs.git
 export LIBTMUX_DOCS_PORT=php LIBTMUX_DOCS_PRIVATE_PHP=1 LIBTMUX_DOCS_CHECKOUT_PHP="$work/port"
 export LIBTMUX_DOCS_SOURCE_SHA="$source_sha" LIBTMUX_DOCS_SOURCE_REF="$source_sha"
 export LIBTMUX_DOCS_VERSION=latest LIBTMUX_DOCS_VERSION_KIND=trunk LIBTMUX_DOCS_IS_DEFAULT=true LIBTMUX_DOCS_LOCALE=en
-export LIBTMUX_DOCS_SITE=http://localhost:8000 LIBTMUX_DOCS_OUT_DIR="$output/assembled" LIBTMUX_DOCS_CACHE="$work/shell-cache"
-# build-site.sh invokes pnpm by name. Corepack selects the version in the shared package manifest.
-mkdir -p "$work/bin"
-if command -v corepack >/dev/null; then
+export LIBTMUX_DOCS_SITE=http://localhost:8000 LIBTMUX_DOCS_OUT_DIR="$output/assembled"
+export LIBTMUX_DOCS_CACHE="${LIBTMUX_DOCS_CACHE:-$work/shell-cache}"
+export ASTRO_TELEMETRY_DISABLED=1
+export PNPM_CONFIG_TRUST_LOCKFILE="${PNPM_CONFIG_TRUST_LOCKFILE:-true}"
+export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=6144}"
+phase_t0=$(date +%s)
+phase() {
+    local now
+    now=$(date +%s)
+    printf '[qualify] %s (+%ds)\n' "$1" "$((now - phase_t0))"
+    phase_t0=$now
+}
+# build-site.sh invokes pnpm by name. Use an already-provisioned pnpm first,
+# falling back to Corepack only when pnpm is absent from PATH.
+if ! command -v pnpm >/dev/null && command -v corepack >/dev/null; then
+    mkdir -p "$work/bin"
     printf '#!/bin/sh\nexec corepack pnpm "$@"\n' > "$work/bin/pnpm"
     chmod +x "$work/bin/pnpm"
     export PATH="$work/bin:$PATH"
 fi
 pnpm install --offline --frozen-lockfile || pnpm install --frozen-lockfile
+phase 'pnpm-install'
 unset LIBTMUX_DOCS_INPUT_SNAPSHOT
 node scripts/publication-provenance.mjs snapshot "$output/build-inputs.json" "$PWD"
 export LIBTMUX_DOCS_INPUT_SNAPSHOT="$output/build-inputs.json"
@@ -76,6 +89,7 @@ assert(step && step[1].includes('./scripts/build-site.sh'), 'shared builder asse
 writeFileSync(process.argv[2], step[1].replace(/^ {10}/gm, ''))
 NODE
 PORT_CHECKOUT="$work/port" bash "$work/build-port.sh"
+phase 'build-port'
 cp "$work/port/build/site/api.json" "$output/native-api.json"
 cp site/src/data/api/php.json "$output/php-model.json"
 cp site/src/data/api/php.nav.json "$output/php-nav.json"
@@ -84,19 +98,33 @@ cp site/src/data/example-sources.json "$output/example-sources.json"
 cp site/src/data/port-guides/php.json "$output/guide-sources.json"
 node --input-type=module -e "import { readFileSync, writeFileSync } from 'node:fs'; writeFileSync(process.argv[1], JSON.stringify(JSON.parse(readFileSync('site/src/data/home-examples.json')).php, null, 2))" "$output/home-example.json"
 node "$work/port/scripts/site/verify.mjs" "$PWD" "$output" "$pin" "$source_sha"
+phase 'verify'
 python3 "$work/port/scripts/site/audit.py" "$output" "$work/port" "$PWD"
-node scripts/check-nav.mjs
-node scripts/check-canonicals.mjs "$output/assembled/en"
+phase 'audit'
+node scripts/check-nav.mjs &
+pid_nav=$!
+node scripts/check-canonicals.mjs "$output/assembled/en" &
+pid_can=$!
+wait "$pid_nav" "$pid_can"
+phase 'nav-and-canonicals'
 printf '%s\n' 'PHP native adapter, publisher and prefixes' 'PHP HTML links, sources, fields, signatures and examples' 'Shared navigation and canonicals' > "$output/shared-checks.txt"
-for check in check-nav check-source-links check-canonicals check-xrefs check-type-links verify-destinations verify-api-destinations; do
-    env -u LIBTMUX_DOCS_PRIVATE_PHP -u LIBTMUX_DOCS_PORT -u LIBTMUX_DOCS_SOURCE_SHA node "scripts/$check.negative.mjs"
+negatives=(check-nav check-source-links check-canonicals check-xrefs check-type-links verify-destinations verify-api-destinations)
+printf '%s\0' "${negatives[@]}" | xargs -0 -n 1 -P "$(nproc 2>/dev/null || echo 4)" bash -c 'env -u LIBTMUX_DOCS_PRIVATE_PHP -u LIBTMUX_DOCS_PORT -u LIBTMUX_DOCS_SOURCE_SHA node "scripts/$1.negative.mjs"' _
+for check in "${negatives[@]}"; do
     printf '%s\n' "$check.negative.mjs" >> "$output/shared-checks.txt"
 done
-env -u LIBTMUX_DOCS_PRIVATE_PHP -u LIBTMUX_DOCS_PORT -u LIBTMUX_DOCS_SOURCE_SHA LIBTMUX_DOCS_TEST_SITE="$output/assembled" node site/node_modules/vitest/vitest.mjs run --root site --maxWorkers=1 test/link-checker.outer.test.ts test/publication-provenance.test.ts test/deploy-workflow.test.ts
+phase 'negative-checks'
+env -u LIBTMUX_DOCS_PRIVATE_PHP -u LIBTMUX_DOCS_PORT -u LIBTMUX_DOCS_SOURCE_SHA LIBTMUX_DOCS_TEST_SITE="$output/assembled" node site/node_modules/vitest/vitest.mjs run --root site test/link-checker.outer.test.ts test/publication-provenance.test.ts test/deploy-workflow.test.ts
 printf '%s\n' 'link-checker.outer.test.ts' 'publication-provenance.test.ts' 'deploy-workflow.test.ts' >> "$output/shared-checks.txt"
-node scripts/check-xrefs.mjs "$output/assembled/en" --update --floor "$output/xrefs.json"
-node scripts/check-type-links.mjs "$output/assembled/en" --update --force --ceiling "$output/type-links.json"
-node scripts/check-type-links.mjs "$output/assembled/en" --list > "$output/type-links-report.txt"
+phase 'vitest'
+node scripts/check-xrefs.mjs "$output/assembled/en" --update --floor "$output/xrefs.json" &
+pid_xref=$!
+node scripts/check-type-links.mjs "$output/assembled/en" --update --force --ceiling "$output/type-links.json" &
+pid_tupd=$!
+node scripts/check-type-links.mjs "$output/assembled/en" --list > "$output/type-links-report.txt" &
+pid_tlst=$!
+wait "$pid_xref" "$pid_tupd" "$pid_tlst"
+phase 'xrefs-and-type-links'
 node --input-type=module - "$output" <<'NODE'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

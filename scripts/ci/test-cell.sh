@@ -42,18 +42,26 @@ else
     done
 fi
 if [[ $mode == quality ]]; then
-    measure check composer check
+    measure lint composer lint
+    measure analyse composer analyse
+    measure format composer format:check
+    measure unit composer test
+    measure integration bash scripts/ci/run-integration.sh
+    measure analyse-consumer composer analyse:consumer
+    measure examples composer examples
+    measure generated composer generated:check
+    measure check-docs php scripts/check-docs.php
     measure benchmark php scripts/benchmark.php
-    measure consumer bash scripts/test-consumer.sh
-    measure consumer-with-symfony env LIBTMUX_CONSUMER_PROCESS='^7.4 || ^8.0' bash scripts/test-consumer.sh
+    tools_cache=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/libtmux-consumer-tools
+    measure consumer env LIBTMUX_CONSUMER_TOOLS_DIR="$tools_cache" bash scripts/test-consumer.sh
+    measure consumer-with-symfony env LIBTMUX_CONSUMER_TOOLS_DIR="$tools_cache" LIBTMUX_CONSUMER_PROCESS='^7.4 || ^8.0' bash scripts/test-consumer.sh
     exit
 fi
 measure lint composer lint
-measure analyse composer analyse
 measure unit composer test
 if [[ $release == 'tmux 3.3' ]]; then
-    measure rejection vendor/bin/phpunit tests/Integration/AdmissionRejectionTest.php
+    measure rejection vendor/bin/phpunit --no-coverage --do-not-cache-result tests/Integration/AdmissionRejectionTest.php
     exit
 fi
-measure integration composer test:integration
+measure integration bash scripts/ci/run-integration.sh
 measure examples composer examples

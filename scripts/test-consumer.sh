@@ -28,10 +28,13 @@ archive "$fixture/stage" composer
 
 update_args=(--no-dev --prefer-dist --no-interaction --no-progress --no-plugins --no-scripts)
 # Run the verifier with contributor dependencies, including on the real PHP floor.
-mkdir "$fixture/tools"
-constraint=$(php -r 'echo json_decode(file_get_contents($argv[1]), true)["require-dev"]["symfony/process"];' "$source_dir/composer.json")
-composer --working-dir="$fixture/tools" require --no-interaction --no-progress --no-plugins --no-scripts "symfony/process:$constraint"
-export LIBTMUX_CONTRIBUTOR_AUTOLOAD="$fixture/tools/vendor/autoload.php"
+tools_dir=${LIBTMUX_CONSUMER_TOOLS_DIR:-$fixture/tools}
+if [[ ! -f "$tools_dir/vendor/autoload.php" ]]; then
+    mkdir -p "$tools_dir"
+    constraint=$(php -r 'echo json_decode(file_get_contents($argv[1]), true)["require-dev"]["symfony/process"];' "$source_dir/composer.json")
+    composer --working-dir="$tools_dir" require --no-interaction --no-progress --no-plugins --no-scripts "symfony/process:$constraint"
+fi
+export LIBTMUX_CONTRIBUTOR_AUTOLOAD="$tools_dir/vendor/autoload.php"
 
 for artifact in "$artifacts/git.zip" "$artifacts/composer.tar"; do
     app="$fixture/app-${artifact##*.}"

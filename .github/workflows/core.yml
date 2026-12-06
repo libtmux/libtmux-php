@@ -2,34 +2,262 @@ name: PHP package checks
 
 on:
   push:
+    branches: [master]
   pull_request:
+  merge_group:
+  schedule:
+    - cron: '17 7 * * 1'
   workflow_dispatch:
+    inputs:
+      full_matrix:
+        description: 'Run the full 12-cell compatibility matrix'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
 jobs:
-  qualify:
-    name: PHP ${{ matrix.php }} · tmux ${{ matrix.tmux }} · ${{ matrix.mode }}
+  plan:
+    name: Plan CI lanes
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      run_php: ${{ steps.decide.outputs.run_php }}
+      run_docs: ${{ steps.decide.outputs.run_docs }}
+      run_interop: ${{ steps.decide.outputs.run_interop }}
+      full_matrix: ${{ steps.decide.outputs.full_matrix }}
+      matrix: ${{ steps.decide.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: changes
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            php:
+              - 'src/**'
+              - 'tests/**'
+              - 'examples/**'
+              - 'composer.json'
+              - 'composer.lock'
+              - 'phpunit.xml.dist'
+              - 'phpstan.neon.dist'
+              - '.php-cs-fixer.dist.php'
+              - 'capabilities.json'
+              - 'scripts/*.php'
+              - 'scripts/*.sh'
+              - 'scripts/ci/**'
+              - 'scripts/site/*.php'
+              - '.github/workflows/core.yml'
+              - '.gitattributes'
+            docs:
+              - 'src/**'
+              - 'examples/**'
+              - 'docs/**'
+              - 'README.md'
+              - 'CHANGELOG.md'
+              - 'capabilities.json'
+              - 'composer.json'
+              - 'scripts/site/**'
+              - 'scripts/check-docs.php'
+              - 'scripts/examples.php'
+              - '.github/workflows/core.yml'
+            interop:
+              - 'src/**'
+              - 'docs/filter-*.json'
+              - 'scripts/interop/**'
+              - '.github/workflows/core.yml'
+
+      - name: Decide jobs and matrix
+        id: decide
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_FULL_MATRIX: ${{ inputs.full_matrix }}
+          PR_FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-matrix') }}
+          CHG_PHP: ${{ steps.changes.outputs.php }}
+          CHG_DOCS: ${{ steps.changes.outputs.docs }}
+          CHG_INTEROP: ${{ steps.changes.outputs.interop }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            run_php="${CHG_PHP:-false}"
+            run_docs="${CHG_DOCS:-false}"
+            run_interop="${CHG_INTEROP:-false}"
+            full_matrix="${PR_FULL_LABEL:-false}"
+          elif [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            run_php=true
+            run_docs=true
+            run_interop=true
+            full_matrix="${INPUT_FULL_MATRIX:-true}"
+          else
+            run_php=true
+            run_docs=true
+            run_interop=true
+            full_matrix=true
+          fi
+
+          if [[ "$full_matrix" == true ]]; then
+            matrix='[{"php":"8.4","tmux":"3.3a","mode":"locked"},{"php":"8.4","tmux":"3.8","mode":"locked"},{"php":"8.5","tmux":"3.3a","mode":"locked"},{"php":"8.6","tmux":"3.3a","mode":"locked"},{"php":"8.6","tmux":"3.8","mode":"locked"},{"php":"8.5","tmux":"3.3","mode":"refusal"},{"php":"8.5","tmux":"3.4","mode":"boundary"},{"php":"8.5","tmux":"3.6b","mode":"boundary"},{"php":"8.5","tmux":"3.7","mode":"boundary"},{"php":"8.5","tmux":"3.7a","mode":"boundary"},{"php":"8.4.0","tmux":"3.3a","mode":"floor"}]'
+          else
+            matrix='[{"php":"8.5","tmux":"3.3a","mode":"locked"}]'
+          fi
+
+          {
+            echo "run_php=$run_php"
+            echo "run_docs=$run_docs"
+            echo "run_interop=$run_interop"
+            echo "full_matrix=$full_matrix"
+            echo "matrix=$matrix"
+          } >> "$GITHUB_OUTPUT"
+
+  php-quality:
+    name: PHP 8.5 · tmux 3.8 · quality
+    needs: plan
+    if: needs.plan.outputs.run_php == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - {php: '8.4', tmux: '3.3a', mode: locked}
-          - {php: '8.4', tmux: '3.8', mode: locked}
-          - {php: '8.5', tmux: '3.3a', mode: locked}
-          - {php: '8.5', tmux: '3.8', mode: quality}
-          - {php: '8.6', tmux: '3.3a', mode: locked}
-          - {php: '8.6', tmux: '3.8', mode: locked}
-          - {php: '8.5', tmux: '3.3', mode: refusal}
-          - {php: '8.5', tmux: '3.4', mode: boundary}
-          - {php: '8.5', tmux: '3.6b', mode: boundary}
-          - {php: '8.5', tmux: '3.7', mode: boundary}
-          - {php: '8.5', tmux: '3.7a', mode: boundary}
-          - {php: '8.4.0', tmux: '3.3a', mode: floor}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Sample runner resources
+        run: |
+          mkdir -p "$HOME/.cache/composer"
+          paths=("$PWD" "$RUNNER_TEMP" /tmp "$HOME/.cache/composer")
+          python3 scripts/ci/resources.py "$RUNNER_TEMP/libtmux-resources.json" "${paths[@]}" > /dev/null 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/libtmux-resource.pid"
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          tools: composer:2.11.3
+          extensions: mbstring, dom, xml, xmlwriter
+          coverage: none
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-8.5-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-8.5-
+
+      - name: Setup tmux 3.8
+        id: tmux
+        uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
+        with:
+          version: '3.8'
+          add-to-path: 'true'
+
+      - name: Check quality gate
+        env:
+          LIBTMUX_TEST_TMUX: ${{ steps.tmux.outputs.binary }}
+          TMUX_SOURCE_ID: ${{ steps.tmux.outputs.source }}
+        run: |
+          echo "$TMUX_SOURCE_ID"
+          bash scripts/ci/test-cell.sh quality
+
+      - name: Record resource use and command timings
+        if: always()
+        run: |
+          kill -TERM "$(cat "$RUNNER_TEMP/libtmux-resource.pid")" 2>/dev/null || true
+          test -f "$RUNNER_TEMP/libtmux-resources.json" && python3 -m json.tool "$RUNNER_TEMP/libtmux-resources.json" || true
+          find "$RUNNER_TEMP" -maxdepth 2 -name '*.time' -exec cat {} \;
+
+  interop-filters:
+    name: Interop filters (Rust & TypeScript)
+    needs: plan
+    if: needs.plan.outputs.run_interop == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          tools: composer:2.11.3
+          extensions: mbstring, dom, xml, xmlwriter
+          coverage: none
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-8.5-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-8.5-
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Setup tmux 3.8
+        id: tmux
+        uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
+        with:
+          version: '3.8'
+          add-to-path: 'true'
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.3.14'
+
+      - name: Cache compiled Rust interop adapter
+        id: interop-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/libtmux-interop
+          key: interop-${{ runner.os }}-${{ runner.arch }}-4640e707a93a2a7da39bed767bad499ef284d9b0-1.99.1-${{ hashFiles('scripts/interop/peer.rs', 'scripts/interop/Cargo.lock') }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.interop-cache.outputs.cache-hit != 'true'
+        with:
+          repository: libtmux/libtmux-rs
+          ref: 4640e707a93a2a7da39bed767bad499ef284d9b0
+          path: .cache/qualify/rust
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: libtmux/libtmux-ts
+          ref: 032324c66bd0fb6534b9cdd450838a6ba4890188
+          path: .cache/qualify/ts
+          persist-credentials: false
+
+      - name: Install Rust toolchain on adapter cache miss
+        if: steps.interop-cache.outputs.cache-hit != 'true'
+        run: rustup toolchain install 1.99.1 --profile minimal
+
+      - name: Qualify Rust and TypeScript filters
+        env:
+          LIBTMUX_TEST_TMUX: ${{ steps.tmux.outputs.binary }}
+        run: |
+          args=(--php-root . --ts-repo .cache/qualify/ts --output "$RUNNER_TEMP/wire" --adapter-cache "$HOME/.cache/libtmux-interop/libtmux-php-filter-interop")
+          if [[ -d .cache/qualify/rust ]]; then
+            args+=(--rust-repo .cache/qualify/rust)
+          fi
+          /usr/bin/time -v -o "$RUNNER_TEMP/peers.time" python3 scripts/interop/verify.py "${args[@]}"
+          cat "$RUNNER_TEMP/peers.time"
+
+  docs-qualify:
+    name: Docs qualification
+    needs: plan
+    if: needs.plan.outputs.run_docs == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,13 +266,95 @@ jobs:
 
       - name: Sample runner resources
         run: |
-          mkdir -p "$HOME/.cache/composer" "$HOME/.npm" "$HOME/.cargo" "$HOME/.local/share/pnpm"
-          paths=("$PWD" "$RUNNER_TEMP" /tmp "$HOME/.cache/composer" "$HOME/.npm" "$HOME/.cargo" "$HOME/.local/share/pnpm")
+          mkdir -p "$HOME/.local/share/pnpm/store" "$HOME/.cache/libtmux-docs-shell"
+          paths=("$PWD" "$RUNNER_TEMP" /tmp "$HOME/.local/share/pnpm/store" "$HOME/.cache/libtmux-docs-shell")
           python3 scripts/ci/resources.py "$RUNNER_TEMP/libtmux-resources.json" "${paths[@]}" > /dev/null 2>&1 &
           echo "$!" > "$RUNNER_TEMP/libtmux-resource.pid"
-          free -h
-          df -B1 --output=target,avail,iavail "${paths[@]}"
-          vmstat -w -y 5 1
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          tools: composer:2.11.3
+          extensions: mbstring, dom, xml, xmlwriter
+          coverage: none
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: '12.15.0'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26.5.1'
+          package-manager-cache: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: libtmux/docs
+          ref: 191af5e536204d15812287dd0889a730c9583f21
+          path: .cache/qualify/docs
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-docs-${{ runner.os }}-${{ hashFiles('.cache/qualify/docs/pnpm-lock.yaml', 'docs/site/shared-docs.bundle') }}
+          restore-keys: |
+            pnpm-docs-${{ runner.os }}-
+
+      - name: Cache Astro shell builds
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/libtmux-docs-shell
+          key: docs-shell-${{ runner.os }}-${{ hashFiles('docs/site/shared-docs.bundle', 'docs/site/workflows.json') }}-${{ github.sha }}
+          restore-keys: |
+            docs-shell-${{ runner.os }}-${{ hashFiles('docs/site/shared-docs.bundle', 'docs/site/workflows.json') }}-
+
+      - name: Build and verify private versioned documentation
+        env:
+          NODE_OPTIONS: '--max-old-space-size=6144'
+          ASTRO_TELEMETRY_DISABLED: '1'
+          PNPM_CONFIG_TRUST_LOCKFILE: 'true'
+          LIBTMUX_DOCS_CACHE: ${{ env.HOME }}/.cache/libtmux-docs-shell
+          LIBTMUX_DOCS_SKIP_LIVE_PROBES: ${{ (github.event_name == 'pull_request' && needs.plan.outputs.full_matrix != 'true') && '1' || '0' }}
+        run: |
+          if ! command -v rg >/dev/null || ! command -v jq >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ripgrep jq
+          fi
+          export LIBTMUX_DOCS_CACHE="$HOME/.cache/libtmux-docs-shell"
+          /usr/bin/time -v -o "$RUNNER_TEMP/site.time" bash scripts/site/qualify.sh .cache/qualify/docs "$RUNNER_TEMP/php-site" 2>&1 | tee "$RUNNER_TEMP/php-site.log"
+
+      - name: Record resource use and command timings
+        if: always()
+        run: |
+          kill -TERM "$(cat "$RUNNER_TEMP/libtmux-resource.pid")" 2>/dev/null || true
+          test -f "$RUNNER_TEMP/libtmux-resources.json" && python3 -m json.tool "$RUNNER_TEMP/libtmux-resources.json" || true
+          find "$RUNNER_TEMP" -maxdepth 2 -name '*.time' -exec cat {} \;
+
+  matrix:
+    name: PHP ${{ matrix.php }} · tmux ${{ matrix.tmux }} · ${{ matrix.mode }}
+    needs: plan
+    if: needs.plan.outputs.run_php == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Sample runner resources
+        run: |
+          mkdir -p "$HOME/.cache/composer"
+          paths=("$PWD" "$RUNNER_TEMP" /tmp "$HOME/.cache/composer")
+          python3 scripts/ci/resources.py "$RUNNER_TEMP/libtmux-resources.json" "${paths[@]}" > /dev/null 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/libtmux-resource.pid"
 
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -53,35 +363,57 @@ jobs:
           extensions: mbstring, dom, xml, xmlwriter
           coverage: none
 
-      - name: Build PHP 8.4.0 from its upstream tag
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.mode != 'floor'
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-${{ matrix.php }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-${{ matrix.php }}-
+
+      - name: Cache PHP 8.4.0 floor installation
+        id: php-floor-cache
         if: matrix.mode == 'floor'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/php-floor
+          key: php-floor-${{ runner.os }}-${{ runner.arch }}-b437f2b3-${{ hashFiles('scripts/ci/build-php-floor.sh') }}
+
+      - name: Build PHP 8.4.0 from its upstream tag
+        if: matrix.mode == 'floor' && steps.php-floor-cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y bison re2c autoconf pkg-config libssl-dev zlib1g-dev
+          sudo apt-get install -y --no-install-recommends bison re2c autoconf pkg-config libssl-dev zlib1g-dev
           /usr/bin/time -v -o "$RUNNER_TEMP/php-floor.time" bash scripts/ci/build-php-floor.sh "$RUNNER_TEMP/php-floor" > "$RUNNER_TEMP/php-floor.log" 2>&1 || { tail -60 "$RUNNER_TEMP/php-floor.log"; exit 1; }
+
+      - name: Activate PHP 8.4.0 floor binary
+        if: matrix.mode == 'floor'
+        run: |
           echo "$RUNNER_TEMP/php-floor/bin" >> "$GITHUB_PATH"
           echo 'PHP_INI_SCAN_DIR=' >> "$GITHUB_ENV"
 
-      - name: Build tmux ${{ matrix.tmux }}
+      - name: Setup tmux ${{ matrix.tmux }}
         id: tmux
-        uses: libtmux/.github/actions/build-tmux@30f81842b1e639ea4e25f93f1f2543504178e228
+        uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
         with:
-          ref: ${{ matrix.tmux }}
+          version: ${{ matrix.tmux }}
           add-to-path: 'true'
 
-      - name: Build the second client for admission checks
+      - name: Setup the second client for admission checks
         id: other
         if: matrix.mode == 'refusal'
-        uses: libtmux/.github/actions/build-tmux@30f81842b1e639ea4e25f93f1f2543504178e228
+        uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
         with:
-          ref: '3.8'
+          version: '3.8'
+          add-to-path: 'false'
 
-      - name: Build the supported floor for mixed clients
+      - name: Setup the supported floor for mixed clients
         id: floor-daemon
         if: matrix.mode == 'refusal'
-        uses: libtmux/.github/actions/build-tmux@30f81842b1e639ea4e25f93f1f2543504178e228
+        uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
         with:
-          ref: '3.3a'
+          version: '3.3a'
+          add-to-path: 'false'
 
       - name: Check the selected cell
         env:
@@ -94,61 +426,43 @@ jobs:
           echo "$TMUX_SOURCE_ID"
           bash scripts/ci/test-cell.sh "$CELL_MODE"
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        if: matrix.mode == 'quality'
-        with:
-          node-version: '26.5.1'
-          package-manager-cache: false
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        if: matrix.mode == 'quality'
-        with:
-          repository: libtmux/libtmux-rs
-          ref: 4640e707a93a2a7da39bed767bad499ef284d9b0
-          path: .cache/qualify/rust
-          persist-credentials: false
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        if: matrix.mode == 'quality'
-        with:
-          repository: libtmux/libtmux-ts
-          ref: 032324c66bd0fb6534b9cdd450838a6ba4890188
-          path: .cache/qualify/ts
-          persist-credentials: false
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        if: matrix.mode == 'quality'
-        with:
-          repository: libtmux/docs
-          ref: 191af5e536204d15812287dd0889a730c9583f21
-          path: .cache/qualify/docs
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Qualify Rust and TypeScript filters
-        if: matrix.mode == 'quality'
-        env:
-          LIBTMUX_TEST_TMUX: ${{ steps.tmux.outputs.binary }}
-        run: |
-          npm install --prefix "$RUNNER_TEMP/site-tools" --no-audit --no-fund pnpm@12.15.0 bun@1.3.14
-          echo "$RUNNER_TEMP/site-tools/node_modules/.bin" >> "$GITHUB_PATH"
-          export PATH="$RUNNER_TEMP/site-tools/node_modules/.bin:$PATH"
-          rustup toolchain install 1.99.1 --profile minimal
-          /usr/bin/time -v -o "$RUNNER_TEMP/peers.time" python3 scripts/interop/verify.py --php-root . --rust-repo .cache/qualify/rust --ts-repo .cache/qualify/ts --output "$RUNNER_TEMP/wire"
-
-      - name: Build and verify private versioned documentation
-        if: matrix.mode == 'quality'
-        env:
-          no_cache: '1'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ripgrep jq
-          /usr/bin/time -v -o "$RUNNER_TEMP/site.time" bash scripts/site/qualify.sh .cache/qualify/docs "$RUNNER_TEMP/php-site" > "$RUNNER_TEMP/php-site.log" 2>&1 || { tail -80 "$RUNNER_TEMP/php-site.log"; exit 1; }
-          tail -30 "$RUNNER_TEMP/php-site.log"
-
       - name: Record resource use and command timings
         if: always()
         run: |
-          kill -TERM "$(cat "$RUNNER_TEMP/libtmux-resource.pid")" || true
-          python3 -m json.tool "$RUNNER_TEMP/libtmux-resources.json"
+          kill -TERM "$(cat "$RUNNER_TEMP/libtmux-resource.pid")" 2>/dev/null || true
+          test -f "$RUNNER_TEMP/libtmux-resources.json" && python3 -m json.tool "$RUNNER_TEMP/libtmux-resources.json" || true
           find "$RUNNER_TEMP" -maxdepth 2 -name '*.time' -exec cat {} \;
+
+  required:
+    name: Required CI gate
+    needs: [plan, php-quality, interop-filters, docs-qualify, matrix]
+    if: always()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Verify all triggered lanes succeeded
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          QUALITY_RESULT: ${{ needs.php-quality.result }}
+          INTEROP_RESULT: ${{ needs.interop-filters.result }}
+          DOCS_RESULT: ${{ needs.docs-qualify.result }}
+          MATRIX_RESULT: ${{ needs.matrix.result }}
+          RUN_PHP: ${{ needs.plan.outputs.run_php }}
+          RUN_DOCS: ${{ needs.plan.outputs.run_docs }}
+          RUN_INTEROP: ${{ needs.plan.outputs.run_interop }}
+        run: |
+          set -euo pipefail
+          check_lane() {
+            local name=$1 required=$2 result=$3
+            echo "$name: required=$required result=$result"
+            if [[ "$required" == true ]]; then
+              [[ "$result" == success ]] || { echo "$name did not succeed ($result)" >&2; exit 1; }
+            else
+              [[ "$result" == success || "$result" == skipped ]] || { echo "$name failed ($result)" >&2; exit 1; }
+            fi
+          }
+          [[ "$PLAN_RESULT" == success ]] || { echo "plan failed ($PLAN_RESULT)" >&2; exit 1; }
+          check_lane php-quality "$RUN_PHP" "$QUALITY_RESULT"
+          check_lane matrix "$RUN_PHP" "$MATRIX_RESULT"
+          check_lane interop-filters "$RUN_INTEROP" "$INTEROP_RESULT"
+          check_lane docs-qualify "$RUN_DOCS" "$DOCS_RESULT"

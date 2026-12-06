@@ -3,6 +3,7 @@
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -131,6 +132,15 @@ def main(output, source, docs):
     local_used = set()
     routes = {s["slug"] for s in model["symbols"]}
     local_ids = {}
+    pages_by_file = {}
+
+    def parsed_page(target):
+        page = pages_by_file.get(target)
+        if page is None:
+            page = Page(target.read_text())
+            pages_by_file[target] = page
+            local_ids[target] = page.ids
+        return page
 
     def targets(page, path):
         return {urljoin(ORIGIN + path, link) for kind, link in page.hrefs if kind == "href"}
@@ -184,8 +194,7 @@ def main(output, source, docs):
 
     for f in documents.rglob("*.html"):
         path = "/" + str(f.relative_to(site)).removesuffix("index.html")
-        page = Page(f.read_text())
-        local_ids[f] = page.ids
+        page = parsed_page(f)
         counts["htmlPages"] += 1
         if page.private_metadata:
             failures["private SEO destination"].add(path)
@@ -194,19 +203,19 @@ def main(output, source, docs):
     for manifest in (site / "en/brand/php/library").glob("*.webmanifest"):
         for icon in json.loads(manifest.read_text())["icons"]:
             check_link("/" + str(manifest.relative_to(site)), "manifestIcon", icon["src"])
-    root = Page((site / "en/index.html").read_text())
+    root = parsed_page(site / "en/index.html")
     for kind, link in root.hrefs:
         if "/php/" in link or "versions.json" in link or kind == "src":
             check_link("/en/", kind, link)
     assert any("/php/latest/" in dest for dest in targets(root, "/en/")), "PHP missing from the locale root"
-    landing = Page((documents / "index.html").read_text())
+    landing = parsed_page(documents / "index.html")
     assert landing.panels == {"core"}, landing.panels
     assert not (documents / "workspace").exists() and not (documents / "mcp").exists()
-    core = Page((documents / "core/index.html").read_text())
+    core = parsed_page(documents / "core/index.html")
     assert ORIGIN + SELECTED + "core/" in targets(landing, SELECTED)
     field_url = SELECTED + "topics/observation-fields/"
     assert ORIGIN + field_url in targets(core, SELECTED + "core/")
-    fields = Page(as_file(field_url).read_text())
+    fields = parsed_page(as_file(field_url))
     field_links = targets(fields, field_url)
     for field in native["fields"]:
         symbol = symbols[field["id"]]
@@ -214,7 +223,7 @@ def main(output, source, docs):
         assert field["anchor"] in fields.ids, field["anchor"]
         if ORIGIN + dest not in field_links:
             failures["field guide omits declaration link"].add(field["id"])
-        assert ORIGIN + field_url + "#" + field["anchor"] in targets(Page(as_file(dest).read_text()), dest), field["id"]
+        assert ORIGIN + field_url + "#" + field["anchor"] in targets(parsed_page(as_file(dest)), dest), field["id"]
     twins = {str(twin.relative_to(documents)): twin.read_text()
              for twin in documents.rglob("*.md") if twin.is_file()}
     for name in private_markdown_pages(twins, docs, shared_sha):
@@ -274,7 +283,7 @@ def main(output, source, docs):
         if not as_file(source_path).is_file() or "L" + str(symbol["source"]["line"]) not in anchors(as_file(source_path)):
             failures["missing declaration source line"].add(symbol["id"])
         if file.is_file() and phpdoc_destinations(symbol):
-            page = Page(file.read_text())
+            page = parsed_page(file)
             for missing in missing_doc_links(symbol, page, path):
                 failures["missing rendered PHPDoc destination"].add(symbol["id"] + " -> " + missing)
             for name in wrong_named_links(page, path):
@@ -284,7 +293,7 @@ def main(output, source, docs):
                     failures["rendered PHPDoc example differs"].add(symbol["id"])
     method = symbols[r"LibTmux\Server::snapshot"]
     method_url = SELECTED + "reference/" + method["slug"] + "/"
-    method_page = Page(as_file(method_url).read_text())
+    method_page = parsed_page(as_file(method_url))
     assert method["id"] + ".parameter.deadline" in method_page.ids, "snapshot deadline parameter"
     assert "#" + method["id"] + ".parameter.deadline" in set(map(unquote, method_page.parameter_links)), "signature deadline link"
     assert ORIGIN + SELECTED + "reference/" + symbols[r"LibTmux\Snapshot"]["slug"] + "/" in targets(method_page, method_url)
@@ -293,7 +302,7 @@ def main(output, source, docs):
     assert method["source"]["file"] == "src/ReadsSnapshots.php"
     send = symbols[r"LibTmux\PaneTarget::sendText"]
     send_url = SELECTED + "reference/" + send["slug"] + "/"
-    send_links = targets(Page(as_file(send_url).read_text()), send_url)
+    send_links = targets(parsed_page(as_file(send_url)), send_url)
     for type_name in ("string", "callable", "void"):
         assert f"https://www.php.net/manual/en/language.types.{type_name}.php" in send_links, type_name
     one = symbols[r"LibTmux\Query\Selection::one"]
@@ -326,7 +335,7 @@ def main(output, source, docs):
     failures["missing local fragment"].remove(mutant)
     if not failures["missing local fragment"]:
         del failures["missing local fragment"]
-    examples = Page((documents / "examples/programs/index.html").read_text())
+    examples = parsed_page(documents / "examples/programs/index.html")
     rendered = {normalize(code) for code in examples.code}
     assert "$ composer require revolt/event-loop:^1" in rendered, "live example dependency"
     recipes = json.loads((source / "examples/recipes.json").read_text())
@@ -359,14 +368,18 @@ def main(output, source, docs):
                 if attempt == 1:
                     return path, str(exc)
 
-    print(f"Checking {len(remote)} distinct published cross-port paths.", flush=True)
-    with ThreadPoolExecutor(max_workers=4) as requests:
-        for path, result in requests.map(check_published, sorted(remote.items())):
-            if isinstance(result, str):
-                failures["unverified public destination"].add(result + " " + path)
-            else:
-                published[path] = result
+    if os.environ.get("LIBTMUX_DOCS_SKIP_LIVE_PROBES") == "1":
+        print(f"Skipped {len(remote)} live cross-port probes (LIBTMUX_DOCS_SKIP_LIVE_PROBES=1).", flush=True)
+    else:
+        print(f"Checking {len(remote)} distinct published cross-port paths.", flush=True)
+        with ThreadPoolExecutor(max_workers=16) as requests:
+            for path, result in requests.map(check_published, sorted(remote.items())):
+                if isinstance(result, str):
+                    failures["unverified public destination"].add(result + " " + path)
+                else:
+                    published[path] = result
     summary = {"counts": dict(counts), "distinctLocalDestinations": len(local_used), "publishedCrossPort": published,
+               "publishedCrossPortSkipped": sorted(remote) if os.environ.get("LIBTMUX_DOCS_SKIP_LIVE_PROBES") == "1" else [],
                "thirdPartyNotProbed": sorted(third_party), "declarations": len(symbols), "fields": len(native["fields"]),
                "recipes": len(recipes), "errors": {k: sorted(v) for k, v in failures.items()}}
     (output / "links.json").write_text(json.dumps(summary, indent=2) + "\n")
