@@ -446,6 +446,7 @@ final class Server
             $this->close();
         } catch (Throwable) {
             // Explicit close() reports cleanup failures.
+            // Warm CI cache probe.
         }
     }
 }
