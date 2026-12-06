@@ -145,7 +145,7 @@ pid_can=$!
 wait "$pid_nav" "$pid_can"
 phase 'nav-and-canonicals'
 printf '%s\n' 'PHP native adapter, publisher and prefixes' 'PHP HTML links, sources, fields, signatures and examples' 'Shared navigation and canonicals' > "$output/shared-checks.txt"
-fast_neg=scripts/.verify-api-destinations.negative.fast.mjs
+fast_neg=scripts/.verify-api-destinations.negative.mjs
 trap 'rm -f -- "$PWD/$fast_neg"; rm -rf -- "$work"' EXIT
 node --input-type=module - scripts/verify-api-destinations.negative.mjs "$fast_neg" <<'NODE'
 import assert from 'node:assert/strict'
