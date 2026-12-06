@@ -98,15 +98,10 @@ const localesRe = /^list_locales\(\) \{\n[\s\S]*?^\}/m
 assert(localesRe.test(buildSite), 'build-site.sh list_locales()')
 buildSite = buildSite.replace(localesRe, 'list_locales() {\n  printf "en"\n}')
 
-const rootShellTarget = [
-  'for shell_locale in $(list_locales); do',
-  '  log "building the shell for $shell_locale (base=$LIBTMUX_DOCS_LOCALES_ROOT/$shell_locale/)"',
-  '  LIBTMUX_DOCS_LOCALE="$shell_locale" \\',
-  '    LIBTMUX_DOCS_ROOT="${LIBTMUX_DOCS_LOCALES_ROOT:-}/$shell_locale/" \\',
-  '    build_shell "$LIBTMUX_DOCS_LOCALES_ROOT/$shell_locale/" "$root_version" "trunk" "true" "latest" "$assembly_out/$shell_locale"',
-  'done',
-].join('\n')
-assert(buildSite.includes(rootShellTarget), 'build-site.sh root shell loop')
+const rootShellRe = /^for shell_locale in \$\(list_locales\); do\n[\s\S]*?\ndone$/m
+const rootShellMatch = rootShellRe.exec(buildSite)
+assert(rootShellMatch, 'build-site.sh root shell loop')
+const rootShellTarget = rootShellMatch[0]
 const cachedRootShell = [
   'if [ -n "${LIBTMUX_DOCS_ROOT_CACHE:-}" ] && [ -f "$LIBTMUX_DOCS_ROOT_CACHE/en/index.html" ]; then',
   '  log "restoring cached en root shell"',
@@ -121,7 +116,7 @@ const cachedRootShell = [
   '  fi',
   'fi',
 ].join('\n')
-buildSite = buildSite.replace(rootShellTarget, cachedRootShell)
+buildSite = buildSite.replace(rootShellRe, cachedRootShell)
 writeFileSync(fastScript, buildSite)
 
 const workflow = execFileSync('git', ['show', 'HEAD:.github/workflows/port-docs.yml'], { encoding: 'utf8' })

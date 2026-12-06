@@ -295,19 +295,22 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Resolve pnpm store path
+        run: echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+
       - name: Cache pnpm store
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-docs-${{ runner.os }}-${{ hashFiles('.cache/qualify/docs/pnpm-lock.yaml', 'docs/site/shared-docs.bundle') }}
+          path: ${{ env.PNPM_STORE_PATH }}
+          key: pnpm-docs-v2-${{ runner.os }}-${{ hashFiles('.cache/qualify/docs/pnpm-lock.yaml', 'docs/site/shared-docs.bundle') }}
           restore-keys: |
-            pnpm-docs-${{ runner.os }}-
+            pnpm-docs-v2-${{ runner.os }}-
 
       - name: Cache shared English root shell
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/libtmux-docs-root
-          key: docs-en-root-${{ runner.os }}-${{ hashFiles('docs/site/shared-docs.bundle', 'docs/site/workflows.json', 'examples/**') }}
+          key: docs-en-root-v2-${{ runner.os }}-${{ hashFiles('docs/site/shared-docs.bundle', 'docs/site/workflows.json', 'examples/**') }}
 
       - name: Build and verify private versioned documentation
         env:
@@ -316,6 +319,7 @@ jobs:
           PNPM_CONFIG_TRUST_LOCKFILE: 'true'
           LIBTMUX_DOCS_SKIP_LIVE_PROBES: ${{ (github.event_name == 'pull_request' && needs.plan.outputs.full_matrix != 'true') && '1' || '0' }}
         run: |
+          set -euo pipefail
           if ! command -v rg >/dev/null || ! command -v jq >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends ripgrep jq
