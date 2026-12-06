@@ -37,3 +37,5 @@ $ python3 -m http.server 8000 --directory ../php-site-output/assembled
 ```
 
 Open `http://localhost:8000/en/php/latest/`. The same origin supplies the artifact's canonical URLs, fonts, Markdown twins, version manifest, declaration source pages and social images. `verification.json` records the library, exporter and shared Git identities. `links.json` lists local link counts, HTTP evidence for cross-port destinations and third-party links outside the package audit.
+
+<!-- CI docs-only probe -->
