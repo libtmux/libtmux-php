@@ -5,7 +5,11 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 
 jobs=$(nproc 2>/dev/null || echo 2)
-mapfile -t test_files < <(find tests/Integration -maxdepth 1 -type f -name '*Test.php' ! -name 'AdmissionRejectionTest.php' | sort)
+mapfile -t test_files < <(
+    find tests/Integration -maxdepth 1 -type f -name '*Test.php' ! -name 'AdmissionRejectionTest.php' -printf '%s\t%p\n' \
+        | sort -rn -k1,1 \
+        | cut -f2-
+)
 if [[ ${#test_files[@]} -eq 0 ]]; then
     echo 'No integration test files found.' >&2
     exit 1

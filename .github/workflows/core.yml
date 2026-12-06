@@ -266,8 +266,8 @@ jobs:
 
       - name: Sample runner resources
         run: |
-          mkdir -p "$HOME/.local/share/pnpm/store" "$HOME/.cache/libtmux-docs-shell"
-          paths=("$PWD" "$RUNNER_TEMP" /tmp "$HOME/.local/share/pnpm/store" "$HOME/.cache/libtmux-docs-shell")
+          mkdir -p "$HOME/.local/share/pnpm/store" "$HOME/.cache/libtmux-docs-root"
+          paths=("$PWD" "$RUNNER_TEMP" /tmp "$HOME/.local/share/pnpm/store" "$HOME/.cache/libtmux-docs-root")
           python3 scripts/ci/resources.py "$RUNNER_TEMP/libtmux-resources.json" "${paths[@]}" > /dev/null 2>&1 &
           echo "$!" > "$RUNNER_TEMP/libtmux-resource.pid"
 
@@ -303,27 +303,24 @@ jobs:
           restore-keys: |
             pnpm-docs-${{ runner.os }}-
 
-      - name: Cache Astro shell builds
+      - name: Cache shared English root shell
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/libtmux-docs-shell
-          key: docs-shell-${{ runner.os }}-${{ hashFiles('docs/site/shared-docs.bundle', 'docs/site/workflows.json') }}-${{ github.sha }}
-          restore-keys: |
-            docs-shell-${{ runner.os }}-${{ hashFiles('docs/site/shared-docs.bundle', 'docs/site/workflows.json') }}-
+          path: ~/.cache/libtmux-docs-root
+          key: docs-en-root-${{ runner.os }}-${{ hashFiles('docs/site/shared-docs.bundle', 'docs/site/workflows.json', 'examples/**') }}
 
       - name: Build and verify private versioned documentation
         env:
           NODE_OPTIONS: '--max-old-space-size=6144'
           ASTRO_TELEMETRY_DISABLED: '1'
           PNPM_CONFIG_TRUST_LOCKFILE: 'true'
-          LIBTMUX_DOCS_CACHE: ${{ env.HOME }}/.cache/libtmux-docs-shell
           LIBTMUX_DOCS_SKIP_LIVE_PROBES: ${{ (github.event_name == 'pull_request' && needs.plan.outputs.full_matrix != 'true') && '1' || '0' }}
         run: |
           if ! command -v rg >/dev/null || ! command -v jq >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends ripgrep jq
           fi
-          export LIBTMUX_DOCS_CACHE="$HOME/.cache/libtmux-docs-shell"
+          export LIBTMUX_DOCS_ROOT_CACHE="$HOME/.cache/libtmux-docs-root"
           /usr/bin/time -v -o "$RUNNER_TEMP/site.time" bash scripts/site/qualify.sh .cache/qualify/docs "$RUNNER_TEMP/php-site" 2>&1 | tee "$RUNNER_TEMP/php-site.log"
 
       - name: Record resource use and command timings

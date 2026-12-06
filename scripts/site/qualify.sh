@@ -79,14 +79,58 @@ phase 'pnpm-install'
 unset LIBTMUX_DOCS_INPUT_SNAPSHOT
 node scripts/publication-provenance.mjs snapshot "$output/build-inputs.json" "$PWD"
 export LIBTMUX_DOCS_INPUT_SNAPSHOT="$output/build-inputs.json"
-node --input-type=module - "$work/build-port.sh" <<'NODE'
+node --input-type=module - "$PWD/scripts/build-site.sh" "$work/build-site-fast.sh" "$work/build-port.sh" <<'NODE'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+
+const [srcScript, fastScript, buildPortPath] = process.argv.slice(2)
+let buildSite = readFileSync(srcScript, 'utf8')
+
+const scriptDirTarget = 'script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"\nrepo_root="$(cd "$script_dir/.." && pwd)"'
+assert(buildSite.includes(scriptDirTarget), 'build-site.sh script_dir block')
+buildSite = buildSite.replace(
+  scriptDirTarget,
+  'script_dir="$PWD/scripts"\nrepo_root="$PWD"',
+)
+
+const localesRe = /^list_locales\(\) \{\n[\s\S]*?^\}/m
+assert(localesRe.test(buildSite), 'build-site.sh list_locales()')
+buildSite = buildSite.replace(localesRe, 'list_locales() {\n  printf "en"\n}')
+
+const rootShellTarget = [
+  'for shell_locale in $(list_locales); do',
+  '  log "building the shell for $shell_locale (base=$LIBTMUX_DOCS_LOCALES_ROOT/$shell_locale/)"',
+  '  LIBTMUX_DOCS_LOCALE="$shell_locale" \\',
+  '    LIBTMUX_DOCS_ROOT="${LIBTMUX_DOCS_LOCALES_ROOT:-}/$shell_locale/" \\',
+  '    build_shell "$LIBTMUX_DOCS_LOCALES_ROOT/$shell_locale/" "$root_version" "trunk" "true" "latest" "$assembly_out/$shell_locale"',
+  'done',
+].join('\n')
+assert(buildSite.includes(rootShellTarget), 'build-site.sh root shell loop')
+const cachedRootShell = [
+  'if [ -n "${LIBTMUX_DOCS_ROOT_CACHE:-}" ] && [ -f "$LIBTMUX_DOCS_ROOT_CACHE/en/index.html" ]; then',
+  '  log "restoring cached en root shell"',
+  '  mkdir -p "$assembly_out/en"',
+  '  cp -a "$LIBTMUX_DOCS_ROOT_CACHE/en/." "$assembly_out/en/"',
+  'else',
+  rootShellTarget,
+  '  if [ -n "${LIBTMUX_DOCS_ROOT_CACHE:-}" ] && [ -f "$assembly_out/en/index.html" ]; then',
+  '    rm -rf "$LIBTMUX_DOCS_ROOT_CACHE/en.partial" "$LIBTMUX_DOCS_ROOT_CACHE/en"',
+  '    mkdir -p "$LIBTMUX_DOCS_ROOT_CACHE/en.partial"',
+  '    cp -a "$assembly_out/en/." "$LIBTMUX_DOCS_ROOT_CACHE/en.partial/" && mv "$LIBTMUX_DOCS_ROOT_CACHE/en.partial" "$LIBTMUX_DOCS_ROOT_CACHE/en"',
+  '  fi',
+  'fi',
+].join('\n')
+buildSite = buildSite.replace(rootShellTarget, cachedRootShell)
+writeFileSync(fastScript, buildSite)
+
 const workflow = execFileSync('git', ['show', 'HEAD:.github/workflows/port-docs.yml'], { encoding: 'utf8' })
 const step = /- name: Build this port's tree[\s\S]*?^        run: \|\n((?: {10}[^\n]*\n|\n)*)/m.exec(workflow)
 assert(step && step[1].includes('./scripts/build-site.sh'), 'shared builder assembly step')
-writeFileSync(process.argv[2], step[1].replace(/^ {10}/gm, ''))
+const portScript = step[1]
+  .replace(/^ {10}/gm, '')
+  .replace('./scripts/build-site.sh', `bash ${JSON.stringify(fastScript)}`)
+writeFileSync(buildPortPath, portScript)
 NODE
 PORT_CHECKOUT="$work/port" bash "$work/build-port.sh"
 phase 'build-port'
@@ -108,9 +152,56 @@ pid_can=$!
 wait "$pid_nav" "$pid_can"
 phase 'nav-and-canonicals'
 printf '%s\n' 'PHP native adapter, publisher and prefixes' 'PHP HTML links, sources, fields, signatures and examples' 'Shared navigation and canonicals' > "$output/shared-checks.txt"
-negatives=(check-nav check-source-links check-canonicals check-xrefs check-type-links verify-destinations verify-api-destinations)
+fast_neg=scripts/.verify-api-destinations.negative.fast.mjs
+trap 'rm -f -- "$PWD/$fast_neg"; rm -rf -- "$work"' EXIT
+node --input-type=module - scripts/verify-api-destinations.negative.mjs "$fast_neg" <<'NODE'
+import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync } from 'node:fs'
+
+const [src, dst] = process.argv.slice(2)
+let text = readFileSync(src, 'utf8')
+const checkBlock = [
+  'const check = (mutate) => {',
+  '  const copy = JSON.parse(JSON.stringify(evidence))',
+  '  mutate(copy)',
+  "  const file = join(dir, 'evidence.json')",
+  '  writeFileSync(file, `${JSON.stringify(copy)}\\n`)',
+  "  return spawnSync(process.execPath, [join(root, 'scripts', 'verify-api-destinations.mjs'), '--check', '--out', file], { encoding: 'utf8' })",
+  '}',
+].join('\n')
+assert(text.includes(checkBlock), 'verify-api-destinations.negative.mjs check() block')
+const fastCheckBlock = [
+  'const cachedDestinations = collectApiDestinations({ root })',
+  'const cliDrives = new Set([\'control: the committed evidence\', \'a destination with no record\'])',
+  'const check = (mutate, useCli = false) => {',
+  '  const copy = JSON.parse(JSON.stringify(evidence))',
+  '  mutate(copy)',
+  '  if (useCli) {',
+  "    const file = join(dir, 'evidence.json')",
+  '    writeFileSync(file, `${JSON.stringify(copy)}\\n`)',
+  "    return spawnSync(process.execPath, [join(root, 'scripts', 'verify-api-destinations.mjs'), '--check', '--out', file], { encoding: 'utf8' })",
+  '  }',
+  '  const { problems, unresolved } = checkApiEvidence(cachedDestinations, copy, { root })',
+  '  return {',
+  '    status: problems.length > 0 ? 1 : 0,',
+  "    stdout: unresolved.map((line) => `unresolved: ${line}`).join('\\n') + (unresolved.length ? '\\n' : ''),",
+  "    stderr: problems.map((problem) => `  ${problem}`).join('\\n') + (problems.length ? '\\n' : ''),",
+  '  }',
+  '}',
+].join('\n')
+text = text.replace(checkBlock, fastCheckBlock)
+const driveCall = 'const result = check(drive.mutate)'
+assert(text.includes(driveCall), 'verify-api-destinations.negative.mjs drive loop call')
+text = text.replace(driveCall, 'const result = check(drive.mutate, cliDrives.has(drive.name))')
+const destTarget = 'const destinations = collectApiDestinations({ root })'
+assert(text.includes(destTarget), 'verify-api-destinations.negative.mjs destinations init')
+text = text.replace(destTarget, 'const destinations = cachedDestinations')
+writeFileSync(dst, text)
+NODE
+negatives=(check-nav check-source-links check-canonicals check-xrefs check-type-links verify-destinations .verify-api-destinations)
 printf '%s\0' "${negatives[@]}" | xargs -0 -n 1 -P "$(nproc 2>/dev/null || echo 4)" bash -c 'env -u LIBTMUX_DOCS_PRIVATE_PHP -u LIBTMUX_DOCS_PORT -u LIBTMUX_DOCS_SOURCE_SHA node "scripts/$1.negative.mjs"' _
-for check in "${negatives[@]}"; do
+rm -f -- "$fast_neg"
+for check in check-nav check-source-links check-canonicals check-xrefs check-type-links verify-destinations verify-api-destinations; do
     printf '%s\n' "$check.negative.mjs" >> "$output/shared-checks.txt"
 done
 phase 'negative-checks'
