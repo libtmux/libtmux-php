@@ -94,27 +94,25 @@ buildSite = buildSite.replace(
   'script_dir="$PWD/scripts"\nrepo_root="$PWD"',
 )
 
-const localesRe = /^list_locales\(\) \{\n[\s\S]*?^\}/m
-assert(localesRe.test(buildSite), 'build-site.sh list_locales()')
-buildSite = buildSite.replace(localesRe, 'list_locales() {\n  printf "en"\n}')
-
-const rootShellRe = /^for shell_locale in \$\(list_locales\); do\n[\s\S]*?\ndone$/m
+const rootShellRe = /^for shell_locale in \$\(list_locales\); do\n([\s\S]*?)\ndone$/m
 const rootShellMatch = rootShellRe.exec(buildSite)
 assert(rootShellMatch, 'build-site.sh root shell loop')
-const rootShellTarget = rootShellMatch[0]
+const rootShellBody = rootShellMatch[1]
 const cachedRootShell = [
-  'if [ -n "${LIBTMUX_DOCS_ROOT_CACHE:-}" ] && [ -f "$LIBTMUX_DOCS_ROOT_CACHE/en/index.html" ]; then',
-  '  log "restoring cached en root shell"',
-  '  mkdir -p "$assembly_out/en"',
-  '  cp -a "$LIBTMUX_DOCS_ROOT_CACHE/en/." "$assembly_out/en/"',
-  'else',
-  rootShellTarget,
-  '  if [ -n "${LIBTMUX_DOCS_ROOT_CACHE:-}" ] && [ -f "$assembly_out/en/index.html" ]; then',
-  '    rm -rf "$LIBTMUX_DOCS_ROOT_CACHE/en.partial" "$LIBTMUX_DOCS_ROOT_CACHE/en"',
-  '    mkdir -p "$LIBTMUX_DOCS_ROOT_CACHE/en.partial"',
-  '    cp -a "$assembly_out/en/." "$LIBTMUX_DOCS_ROOT_CACHE/en.partial/" && mv "$LIBTMUX_DOCS_ROOT_CACHE/en.partial" "$LIBTMUX_DOCS_ROOT_CACHE/en"',
+  'for shell_locale in $(list_locales); do',
+  '  if [ -n "${LIBTMUX_DOCS_ROOT_CACHE:-}" ] && [ -f "$LIBTMUX_DOCS_ROOT_CACHE/$shell_locale/index.html" ]; then',
+  '    log "restoring cached $shell_locale root shell"',
+  '    mkdir -p "$assembly_out/$shell_locale"',
+  '    cp -a "$LIBTMUX_DOCS_ROOT_CACHE/$shell_locale/." "$assembly_out/$shell_locale/"',
+  '  else',
+  rootShellBody,
+  '    if [ -n "${LIBTMUX_DOCS_ROOT_CACHE:-}" ] && [ -f "$assembly_out/$shell_locale/index.html" ]; then',
+  '      rm -rf "$LIBTMUX_DOCS_ROOT_CACHE/$shell_locale.partial" "$LIBTMUX_DOCS_ROOT_CACHE/$shell_locale"',
+  '      mkdir -p "$LIBTMUX_DOCS_ROOT_CACHE/$shell_locale.partial"',
+  '      cp -a "$assembly_out/$shell_locale/." "$LIBTMUX_DOCS_ROOT_CACHE/$shell_locale.partial/" && mv "$LIBTMUX_DOCS_ROOT_CACHE/$shell_locale.partial" "$LIBTMUX_DOCS_ROOT_CACHE/$shell_locale"',
+  '    fi',
   '  fi',
-  'fi',
+  'done',
 ].join('\n')
 buildSite = buildSite.replace(rootShellRe, cachedRootShell)
 writeFileSync(fastScript, buildSite)

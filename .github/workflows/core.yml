@@ -306,11 +306,11 @@ jobs:
           restore-keys: |
             pnpm-docs-v2-${{ runner.os }}-
 
-      - name: Cache shared English root shell
+      - name: Cache shared root locale shells
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/libtmux-docs-root
-          key: docs-en-root-v2-${{ runner.os }}-${{ hashFiles('docs/site/shared-docs.bundle', 'docs/site/workflows.json', 'examples/**') }}
+          key: docs-roots-v3-${{ runner.os }}-${{ hashFiles('docs/site/shared-docs.bundle', 'docs/site/workflows.json', 'examples/**') }}
 
       - name: Build and verify private versioned documentation
         env:
