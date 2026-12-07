@@ -15,6 +15,7 @@ curl --fail --silent --show-error --location --retry 2 \
 ./configure --prefix="$prefix" --disable-all --enable-cli \
     --disable-cgi --disable-phpdbg --enable-ctype --enable-filter \
     --enable-phar --enable-tokenizer --with-iconv --with-openssl --with-zlib
-make -j2
+jobs=$(nproc 2>/dev/null || echo 2)
+make -j"$jobs"
 make install
 "$prefix/bin/php" -r 'exit(PHP_VERSION === "8.4.0" ? 0 : 1);'

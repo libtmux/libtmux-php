@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { constants, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -101,13 +101,30 @@ try {
     }
   } finally { writeFileSync(nativePath, original) }
 
+  const cloneTree = (src, dst) => {
+    mkdirSync(dst, { recursive: true })
+    for (const entry of readdirSync(src, { withFileTypes: true })) {
+      const from = join(src, entry.name)
+      const to = join(dst, entry.name)
+      if (entry.isDirectory()) {
+        cloneTree(from, to)
+      } else {
+        try {
+          linkSync(from, to)
+        } catch {
+          copyFileSync(from, to)
+        }
+      }
+    }
+  }
   const corrupt = join(scratch, 'modified-artifact')
-  cpSync(prefix, corrupt, { recursive: true, mode: constants.COPYFILE_FICLONE })
+  cloneTree(prefix, corrupt)
+  unlinkSync(join(corrupt, 'index.html'))
   writeFileSync(join(corrupt, 'index.html'), 'modified output')
   assert.throws(() => verifyBuild(corrupt, identity), /content inventory differs/)
   rmSync(corrupt, { recursive: true })
   const wrongPublisher = join(scratch, 'wrong-publisher')
-  cpSync(prefix, wrongPublisher, { recursive: true, mode: constants.COPYFILE_FICLONE })
+  cloneTree(prefix, wrongPublisher)
   assert.throws(() => verifyBuild(wrongPublisher, { ...identity, publisherSha: 'f'.repeat(40) }), /publisher|workflow|docs SHA/i)
   const workflow = git(docs, 'show', publisherSha + ':.github/workflows/reusable-deploy.yml').toString()
   const step = /- name: Validate path-prefix[\s\S]*?        run: \|\n((?: {10}[^\n]*\n|\n)*)/.exec(workflow)[1].replace(/^ {10}/gm, '')
