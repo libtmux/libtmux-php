@@ -77,7 +77,7 @@ versions. Symfony Process and Laravel Prompts use this layout for their CLI
 libraries. [Composer libraries][composer] · [Symfony Process][process] ·
 [Laravel Prompts][prompts]
 
-CI installs Composer 2.11.3 on Ubuntu 24.04 and runs PHP 8.4, 8.5 and 8.6
+CI installs Composer 2.11.4 on Ubuntu 24.04 and runs PHP 8.4, 8.5 and 8.6
 against tmux 3.3a and 3.8. PHP 8.5 also exercises 3.3 refusal and the
 3.4, 3.6b, 3.7 and 3.7a capability boundaries. Symfony's matrix exercises these PHP branches.
 Laravel Prompts uses a read-only token, pins actions by commit, and disables
