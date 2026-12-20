@@ -11,7 +11,7 @@
     },
     "require-dev": {
         "php-cs-fixer/shim": "^3.95",
-        "phpstan/phpstan": "^2.3",
+        "phpstan/phpstan": "^2.4",
         "phpunit/phpunit": "^13.4",
         "revolt/event-loop": "^1",
         "symfony/process": "^7.4 || ^8.0"

@@ -104,7 +104,7 @@ final class ProgramExecution
             $this->guarded(['set-option', '-p', '-t', (string) $this->pane, 'remain-on-exit', 'on'], $deadline, $cancelled, topology: true, livePid: true);
             $this->respawning = true;
             $this->guarded(['respawn-pane', '-k', '-t', (string) $this->pane, '--', ...$args], $deadline, $cancelled, topology: true, livePid: true);
-            $this->pin?->close();
+            $this->pin->close();
             $this->pin = null;
             $this->pinClaim(true, $deadline, $cancelled);
             $this->observeInitialHistory($deadline, $cancelled);
