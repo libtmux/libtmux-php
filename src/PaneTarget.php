@@ -47,7 +47,7 @@ final readonly class PaneTarget
      * @throws \LibTmux\Exception\UnverifiableTarget Open the actual socket in a trusted directory and observe the pane there.
      * @example ../examples/recover-reference.php
      * @throws TransportFailure Check the endpoint and dispatch state when the target cannot be verified.
-     * @see https://libtmux.org/en/tmux/latest/manual/capture-pane/
+     * @see https://libtmux.org/tmux/latest/manual/capture-pane/
      * @example ../examples/split-and-capture.php
      * @phpstan-impure
      */
@@ -62,7 +62,7 @@ final readonly class PaneTarget
      * Send up to 1024 literal bytes as hexadecimal key values. An empty string sends nothing.
      *
      * @param (callable(): bool)|null $cancelled
-     * @see https://libtmux.org/en/tmux/latest/manual/send-keys/
+     * @see https://libtmux.org/tmux/latest/manual/send-keys/
      * @phpstan-impure
      */
     public function sendText(string $bytes, ?Deadline $deadline = null, ?callable $cancelled = null): void
@@ -84,7 +84,7 @@ final readonly class PaneTarget
      *
      * @param Key|array<array-key, Key> $keys
      * @param (callable(): bool)|null $cancelled
-     * @see https://libtmux.org/en/tmux/latest/manual/send-keys/
+     * @see https://libtmux.org/tmux/latest/manual/send-keys/
      * @phpstan-impure
      */
     public function sendKeys(Key|array $keys, ?Deadline $deadline = null, ?callable $cancelled = null): void
@@ -102,7 +102,7 @@ final readonly class PaneTarget
      *
      * @param (callable(): bool)|null $cancelled
      * @throws TransportFailure If dispatch started and the reply lacks a pane ID, inspect the server before repeating the split.
-     * @see https://libtmux.org/en/tmux/latest/manual/split-window/
+     * @see https://libtmux.org/tmux/latest/manual/split-window/
      * @example ../examples/split-and-capture.php
      * @phpstan-impure
      */

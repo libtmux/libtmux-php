@@ -37,7 +37,7 @@ trait PerformsActions
      *
      * @param (callable(): bool)|null $cancelled
      * @throws TransportFailure A lost creation reply can leave a session running. Inspect the server before repeating the request.
-     * @see https://libtmux.org/en/tmux/latest/manual/new-session/
+     * @see https://libtmux.org/tmux/latest/manual/new-session/
      * @phpstan-impure
      */
     public function newSession(
@@ -66,7 +66,7 @@ trait PerformsActions
      * Link a window by ID at a nonnegative index in the destination session.
      *
      * @param (callable(): bool)|null $cancelled
-     * @see https://libtmux.org/en/tmux/latest/manual/link-window/
+     * @see https://libtmux.org/tmux/latest/manual/link-window/
      * @see self::linkObservedWindow()
      * @example ../examples/shared-links.php
      * @phpstan-impure
@@ -92,7 +92,7 @@ trait PerformsActions
      * @throws CommandFailed Inspect the diagnostics for a missing target or an occupied index.
      * @see Window::$ref
      * @see Session::$ref
-     * @see https://libtmux.org/en/tmux/latest/manual/link-window/
+     * @see https://libtmux.org/tmux/latest/manual/link-window/
      * @example ../examples/shared-links.php
      * @phpstan-impure
      */

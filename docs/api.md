@@ -1880,7 +1880,7 @@ Example [`examples/recover-reference.php`](../examples/recover-reference.php).
 
 Throws [`TransportFailure`](#libtmux-exception-transportfailure). Check the endpoint and dispatch state when the target cannot be verified.
 
-See [`capture-pane`](https://libtmux.org/en/tmux/latest/manual/capture-pane/).
+See [`capture-pane`](https://libtmux.org/tmux/latest/manual/capture-pane/).
 
 Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
 
@@ -1903,7 +1903,7 @@ public function sendKeys(Key|array $keys, ?Deadline $deadline = null, ?callable 
 
 Send one named key or a nonempty sequence in order.
 
-See [`send-keys`](https://libtmux.org/en/tmux/latest/manual/send-keys/).
+See [`send-keys`](https://libtmux.org/tmux/latest/manual/send-keys/).
 
 ```php
 /**
@@ -1925,7 +1925,7 @@ public function sendText(string $bytes, ?Deadline $deadline = null, ?callable $c
 
 Send up to 1024 literal bytes as hexadecimal key values. An empty string sends nothing.
 
-See [`send-keys`](https://libtmux.org/en/tmux/latest/manual/send-keys/).
+See [`send-keys`](https://libtmux.org/tmux/latest/manual/send-keys/).
 
 ```php
 /**
@@ -1948,7 +1948,7 @@ Split the pane side by side and return the new pane target. Supply a percentage 
 
 Throws [`TransportFailure`](#libtmux-exception-transportfailure). If dispatch started and the reply lacks a pane ID, inspect the server before repeating the split.
 
-See [`split-window`](https://libtmux.org/en/tmux/latest/manual/split-window/).
+See [`split-window`](https://libtmux.org/tmux/latest/manual/split-window/).
 
 Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
 
@@ -4526,7 +4526,7 @@ See [`Window::$ref`](#libtmux-model-window-property-ref).
 
 See [`Session::$ref`](#libtmux-model-session-property-ref).
 
-See [`link-window`](https://libtmux.org/en/tmux/latest/manual/link-window/).
+See [`link-window`](https://libtmux.org/tmux/latest/manual/link-window/).
 
 Example [`examples/shared-links.php`](../examples/shared-links.php).
 
@@ -4549,7 +4549,7 @@ public function linkWindow(WindowId $window, SessionId $session, int $index, ?De
 
 Link a window by ID at a nonnegative index in the destination session.
 
-See [`link-window`](https://libtmux.org/en/tmux/latest/manual/link-window/).
+See [`link-window`](https://libtmux.org/tmux/latest/manual/link-window/).
 
 See [`self::linkObservedWindow()`](#libtmux-server-linkobservedwindow).
 
@@ -4581,7 +4581,7 @@ Create a detached session and return the session ID and first pane reported by t
 
 Throws [`TransportFailure`](#libtmux-exception-transportfailure). A lost creation reply can leave a session running. Inspect the server before repeating the request.
 
-See [`new-session`](https://libtmux.org/en/tmux/latest/manual/new-session/).
+See [`new-session`](https://libtmux.org/tmux/latest/manual/new-session/).
 
 ```php
 /**
