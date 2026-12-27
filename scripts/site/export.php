@@ -214,7 +214,7 @@ function documentSymbol(array &$symbol, callable $resolve, array &$references, a
     $doc = ['summary' => ''];
     $signature = &$symbol['signatures'][0];
     $link = static function (string $name, bool $installed, ?string $label = null) use ($resolve, $symbol, &$references): string {
-        if (preg_match('~^https://libtmux\.org/en/tmux/latest/manual/([a-z][a-z0-9-]+)/$~D', $name, $match)) {
+        if (preg_match('~^https://libtmux\.org/tmux/latest/manual/([a-z][a-z0-9-]+)/$~D', $name, $match)) {
             return $installed ? '[`' . $match[1] . '`](' . $name . ')' : '`' . $match[1] . '`';
         }
         if (str_starts_with($name, PACKAGE_SOURCE_URL)) {

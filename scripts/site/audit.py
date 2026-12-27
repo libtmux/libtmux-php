@@ -253,7 +253,7 @@ def main(output, source, docs):
         for example in symbol.get("doc", {}).get("examples", []):
             destinations.add(example["sourceUrl"])
         for comment in symbol.get("nativeDocumentation", []):
-            for command in re.findall(r"@see https://libtmux\.org/en/tmux/latest/manual/([\w-]+)/", comment):
+            for command in re.findall(r"@see https://libtmux\.org/tmux/latest/manual/([\w-]+)/", comment):
                 destinations.add("/en/tmux/latest/manual/" + command + "/")
         return destinations
 
