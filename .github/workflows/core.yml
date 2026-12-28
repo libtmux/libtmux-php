@@ -28,7 +28,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       run_php: ${{ steps.decide.outputs.run_php }}
-      run_docs: ${{ steps.decide.outputs.run_docs }}
       run_interop: ${{ steps.decide.outputs.run_interop }}
       full_matrix: ${{ steps.decide.outputs.full_matrix }}
       matrix: ${{ steps.decide.outputs.matrix }}
@@ -60,18 +59,6 @@ jobs:
               - 'scripts/site/*.php'
               - '.github/workflows/core.yml'
               - '.gitattributes'
-            docs:
-              - 'src/**'
-              - 'examples/**'
-              - 'docs/**'
-              - 'README.md'
-              - 'CHANGELOG.md'
-              - 'capabilities.json'
-              - 'composer.json'
-              - 'scripts/site/**'
-              - 'scripts/check-docs.php'
-              - 'scripts/examples.php'
-              - '.github/workflows/core.yml'
             interop:
               - 'src/**'
               - 'docs/filter-*.json'
@@ -85,23 +72,19 @@ jobs:
           INPUT_FULL_MATRIX: ${{ inputs.full_matrix }}
           PR_FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-matrix') }}
           CHG_PHP: ${{ steps.changes.outputs.php }}
-          CHG_DOCS: ${{ steps.changes.outputs.docs }}
           CHG_INTEROP: ${{ steps.changes.outputs.interop }}
         run: |
           set -euo pipefail
           if [[ "$EVENT_NAME" == pull_request ]]; then
             run_php="${CHG_PHP:-false}"
-            run_docs="${CHG_DOCS:-false}"
             run_interop="${CHG_INTEROP:-false}"
             full_matrix="${PR_FULL_LABEL:-false}"
           elif [[ "$EVENT_NAME" == workflow_dispatch ]]; then
             run_php=true
-            run_docs=true
             run_interop=true
             full_matrix="${INPUT_FULL_MATRIX:-true}"
           else
             run_php=true
-            run_docs=true
             run_interop=true
             full_matrix=true
           fi
@@ -114,7 +97,6 @@ jobs:
 
           {
             echo "run_php=$run_php"
-            echo "run_docs=$run_docs"
             echo "run_interop=$run_interop"
             echo "full_matrix=$full_matrix"
             echo "matrix=$matrix"
@@ -252,88 +234,6 @@ jobs:
           /usr/bin/time -v -o "$RUNNER_TEMP/peers.time" python3 scripts/interop/verify.py "${args[@]}"
           cat "$RUNNER_TEMP/peers.time"
 
-  docs-qualify:
-    name: Docs qualification
-    needs: plan
-    if: needs.plan.outputs.run_docs == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
-      - name: Sample runner resources
-        run: |
-          mkdir -p "$HOME/.local/share/pnpm/store" "$HOME/.cache/libtmux-docs-root"
-          paths=("$PWD" "$RUNNER_TEMP" /tmp "$HOME/.local/share/pnpm/store" "$HOME/.cache/libtmux-docs-root")
-          python3 scripts/ci/resources.py "$RUNNER_TEMP/libtmux-resources.json" "${paths[@]}" > /dev/null 2>&1 &
-          echo "$!" > "$RUNNER_TEMP/libtmux-resource.pid"
-
-      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
-        with:
-          php-version: '8.5'
-          tools: composer:2.11.4
-          extensions: mbstring, dom, xml, xmlwriter
-          coverage: none
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: '12.15.0'
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '26.5.1'
-          package-manager-cache: false
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: libtmux/docs
-          ref: 191af5e536204d15812287dd0889a730c9583f21
-          path: .cache/qualify/docs
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Resolve pnpm store path
-        run: echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
-
-      - name: Cache pnpm store
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.PNPM_STORE_PATH }}
-          key: pnpm-docs-v2-${{ runner.os }}-${{ hashFiles('.cache/qualify/docs/pnpm-lock.yaml', 'docs/site/shared-docs.bundle') }}
-          restore-keys: |
-            pnpm-docs-v2-${{ runner.os }}-
-
-      - name: Cache shared root locale shells
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/libtmux-docs-root
-          key: docs-roots-v3-${{ runner.os }}-${{ hashFiles('docs/site/shared-docs.bundle', 'docs/site/workflows.json', 'examples/**') }}
-
-      - name: Build and verify private versioned documentation
-        env:
-          NODE_OPTIONS: '--max-old-space-size=6144'
-          ASTRO_TELEMETRY_DISABLED: '1'
-          PNPM_CONFIG_TRUST_LOCKFILE: 'true'
-          LIBTMUX_DOCS_SKIP_LIVE_PROBES: ${{ (github.event_name == 'pull_request' && needs.plan.outputs.full_matrix != 'true') && '1' || '0' }}
-        run: |
-          set -euo pipefail
-          if ! command -v rg >/dev/null || ! command -v jq >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends ripgrep jq
-          fi
-          export LIBTMUX_DOCS_ROOT_CACHE="$HOME/.cache/libtmux-docs-root"
-          /usr/bin/time -v -o "$RUNNER_TEMP/site.time" bash scripts/site/qualify.sh .cache/qualify/docs "$RUNNER_TEMP/php-site" 2>&1 | tee "$RUNNER_TEMP/php-site.log"
-
-      - name: Record resource use and command timings
-        if: always()
-        run: |
-          kill -TERM "$(cat "$RUNNER_TEMP/libtmux-resource.pid")" 2>/dev/null || true
-          test -f "$RUNNER_TEMP/libtmux-resources.json" && python3 -m json.tool "$RUNNER_TEMP/libtmux-resources.json" || true
-          find "$RUNNER_TEMP" -maxdepth 2 -name '*.time' -exec cat {} \;
-
   matrix:
     name: PHP ${{ matrix.php }} · tmux ${{ matrix.tmux }} · ${{ matrix.mode }}
     needs: plan
@@ -436,7 +336,7 @@ jobs:
 
   required:
     name: Required CI gate
-    needs: [plan, php-quality, interop-filters, docs-qualify, matrix]
+    needs: [plan, php-quality, interop-filters, matrix]
     if: always()
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -446,10 +346,8 @@ jobs:
           PLAN_RESULT: ${{ needs.plan.result }}
           QUALITY_RESULT: ${{ needs.php-quality.result }}
           INTEROP_RESULT: ${{ needs.interop-filters.result }}
-          DOCS_RESULT: ${{ needs.docs-qualify.result }}
           MATRIX_RESULT: ${{ needs.matrix.result }}
           RUN_PHP: ${{ needs.plan.outputs.run_php }}
-          RUN_DOCS: ${{ needs.plan.outputs.run_docs }}
           RUN_INTEROP: ${{ needs.plan.outputs.run_interop }}
         run: |
           set -euo pipefail
@@ -466,4 +364,3 @@ jobs:
           check_lane php-quality "$RUN_PHP" "$QUALITY_RESULT"
           check_lane matrix "$RUN_PHP" "$MATRIX_RESULT"
           check_lane interop-filters "$RUN_INTEROP" "$INTEROP_RESULT"
-          check_lane docs-qualify "$RUN_DOCS" "$DOCS_RESULT"

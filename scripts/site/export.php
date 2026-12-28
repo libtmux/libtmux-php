@@ -45,10 +45,7 @@ function anchor(string $id): string
 
 function siteUrl(string $path): string
 {
-    $locale = rawurlencode(getenv('LIBTMUX_DOCS_LOCALE') ?: 'en');
-    $version = rawurlencode(getenv('LIBTMUX_DOCS_VERSION') ?: 'latest');
-
-    return "/$locale/php/$version/$path";
+    return "/php/$path";
 }
 
 /** Index exact headers and parameter spellings, including promoted properties and nested defaults. */
@@ -202,7 +199,7 @@ function resolveSymbol(string $name, array $owner, array $symbols): ?string
     return null;
 }
 
-/** Keep PHPDoc prose and source annotations available to regular Markdown and the private renderer. */
+/** Keep PHPDoc prose and source annotations available to regular Markdown and libtmux.org. */
 function documentSymbol(array &$symbol, callable $resolve, array &$references, array $recipes): string
 {
     $raw = $symbol['nativeDocumentation'][0];

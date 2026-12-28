@@ -13,8 +13,8 @@ the runtime, executable examples and API reference.
   Verify PHP behavior in this repository before documenting it.
 - Run checks through the same entry points contributors use. For a regression,
   reproduce the failure and verify the fix. Report which checks ran.
-- Push authorized changes to `origin` at `libtmux/libtmux-php`. Keep the
-  repository private. The independent `tony` remote is for fetching only.
+- Push authorized changes to `origin` at `libtmux/libtmux-php`, which is
+  public. The independent `tony` remote is for fetching only.
 
 ## Contributor guides
 
