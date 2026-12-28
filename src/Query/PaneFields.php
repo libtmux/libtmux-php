@@ -124,7 +124,7 @@ final class PaneFields
     }
 
     /**
-     * Compare the tmux format `pane_floating_flag`. Requires tmux 3.8.
+     * Compare the tmux format `pane_floating_flag`. The library reads it on tmux 3.8 and later.
      *
      * @return BoolField<Pane>
      */
@@ -134,7 +134,7 @@ final class PaneFields
     }
 
     /**
-     * Compare the tmux format `pane_modal_flag`. Requires tmux 3.8.
+     * Compare the tmux format `pane_modal_flag`. The library reads it on tmux 3.8 and later.
      *
      * @return BoolField<Pane>
      */
@@ -144,7 +144,7 @@ final class PaneFields
     }
 
     /**
-     * Compare the tmux format `pane_z`, which can be empty. Requires tmux 3.8.
+     * Compare the tmux format `pane_z`, which can be empty. The library reads it on tmux 3.8 and later.
      *
      * @return OptionalIntField<Pane>
      */

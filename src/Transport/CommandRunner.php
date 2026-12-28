@@ -16,9 +16,12 @@ interface CommandRunner
      * with the observed exit code and signal.
      *
      * @phpstan-impure
-     * @param non-empty-list<string> $argv
-     * @param array<string, string|false> $environment
-     * @param (callable(): bool)|null $cancelled
+     * @param non-empty-list<string> $argv The program and its arguments.
+     * @param Deadline $deadline When the call must finish.
+     * @param array<string, string|false> $environment Variables to set for the child, or `false` to remove one.
+     * @param string $stdin The bytes to give the child as standard input.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
+     * @param OutputPolicy $output How much output to accept, and callbacks for it.
      * @throws \LibTmux\Exception\TransportFailure Inspect the dispatch state before retrying a command that can have effects.
      */
     public function run(

@@ -24,6 +24,7 @@ abstract readonly class Observation
     /**
      * Read a native format from this observation by its tmux token.
      *
+     * @param string $field The tmux format name, such as `pane_width`.
      * @throws UnsupportedField The captured daemon predates the field.
      * @throws UnloadedField Take a new snapshot that includes the omitted field.
      */

@@ -17,6 +17,7 @@ final readonly class PlacementField extends Field
     /**
      * Match panes with this placement.
      *
+     * @param PlacementKind $kind The placement to compare with.
      * @return Filter<Pane>
      */
     public function eq(PlacementKind $kind): Filter
@@ -27,6 +28,7 @@ final readonly class PlacementField extends Field
     /**
      * Match panes with one of these placements. With no placements, nothing matches.
      *
+     * @param PlacementKind ...$kinds The placements to accept.
      * @return Filter<Pane>
      */
     public function in(PlacementKind ...$kinds): Filter

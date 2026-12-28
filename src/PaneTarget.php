@@ -44,7 +44,9 @@ final readonly class PaneTarget
     /**
      * Read the visible pane screen as bytes. Set joinWrapped to join physical rows wrapped by tmux.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param bool $joinWrapped Join the rows that tmux wrapped into one line.
+     * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws \LibTmux\Exception\TargetGone Select a surviving pane in a fresh snapshot.
      * @throws \LibTmux\Exception\StaleReference Take a new snapshot on the handle and select the intended pane again.
      * @throws \LibTmux\Exception\UnverifiableTarget Open the actual socket in a trusted directory and observe the pane there.
@@ -64,7 +66,9 @@ final readonly class PaneTarget
     /**
      * Send up to 1024 literal bytes as hexadecimal key values. An empty string sends nothing.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param string $bytes The text to type.
+     * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @see https://libtmux.org/tmux/latest/manual/send-keys/
      * @phpstan-impure
      */
@@ -85,8 +89,9 @@ final readonly class PaneTarget
     /**
      * Send one named key or a nonempty sequence in order.
      *
-     * @param Key|array<array-key, Key> $keys
-     * @param (callable(): bool)|null $cancelled
+     * @param Key|array<array-key, Key> $keys One key, or several in the order to press them.
+     * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @see https://libtmux.org/tmux/latest/manual/send-keys/
      * @phpstan-impure
      */
@@ -103,7 +108,10 @@ final readonly class PaneTarget
     /**
      * Split the pane side by side and return the new pane target. Supply a percentage from 1 through 99.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param Program|ShellCommand|null $program What the new pane runs. Null starts the default shell.
+     * @param ?int $percent The width of the new pane, from 1 to 99 percent. Null lets tmux decide.
+     * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws TransportFailure If dispatch started and the reply lacks a pane ID, inspect the server before repeating the split.
      * @see https://libtmux.org/tmux/latest/manual/split-window/
      * @example ../examples/split-and-capture.php
@@ -128,7 +136,9 @@ final readonly class PaneTarget
     /**
      * Poll the visible screen for a nonempty byte substring and return the matching joined screen. Echoed input also appears on that screen.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param string $text The bytes to look for. An empty string throws `InvalidArgumentException`.
+     * @param Deadline $deadline When to stop waiting.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws PaneDied A retained pane exited before a match. Inspect its final screen with {@link self::capture()}.
      * @throws \LibTmux\Exception\TimedOut The deadline expired before a match. Inspect the screen or retry with a new deadline.
      * @see self::capture()

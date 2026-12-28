@@ -58,7 +58,8 @@ final readonly class Selection implements IteratorAggregate, Countable
     /**
      * Keep the rows for which the predicate returns true, in their observed order.
      *
-     * @param callable(T): bool $predicate
+     * @param callable(T): bool $predicate Return true to keep the object. Any result that is not a bool throws
+     *     `UnexpectedValueException`.
      * @return self<T>
      */
     public function filter(callable $predicate): self
@@ -85,7 +86,7 @@ final readonly class Selection implements IteratorAggregate, Countable
     /**
      * Apply a saved or local field filter to observations of its declared model.
      *
-     * @param Filter<T> $filter
+     * @param Filter<T> $filter The condition that each object must meet.
      * @return self<T>
      * @example ../../examples/filter-exchange.php
      */
@@ -170,7 +171,7 @@ final readonly class Selection implements IteratorAggregate, Countable
      * Transform the selected rows in their observed order.
      *
      * @template U
-     * @param callable(T): U $transform
+     * @param callable(T): U $transform Returns the new value for one object.
      * @return list<U>
      */
     public function map(callable $transform): array

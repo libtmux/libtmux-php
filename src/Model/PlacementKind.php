@@ -9,6 +9,6 @@ enum PlacementKind: string
 {
     /** The pane shares the space of the window with the other tiled panes. */
     case Tiled = 'tiled';
-    /** The pane lies on top of the tiled panes. Requires tmux 3.8. */
+    /** The pane lies on top of the tiled panes. The library reads this on tmux 3.8 and later. */
     case Floating = 'floating';
 }

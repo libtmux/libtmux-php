@@ -15,8 +15,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
 </p>
 
-Select a pane from a tmux snapshot and send it commands over its verified
-socket. Requires 64-bit Linux, PHP 8.4–8.x and tmux 3.3a or later.
+Find a tmux pane, send it input and read its screen from PHP. Requires
+64-bit Linux, PHP 8.4–8.x and a tmux release from 3.3a on. Development
+builds and release candidates of tmux are refused.
 
 ## [Start a private server](docs/api.md#libtmux-server-createprivate)
 
@@ -26,8 +27,8 @@ Install the 0.0.1 alpha from Packagist in your Composer application.
 $ composer require 'libtmux/libtmux-php:^0.0.1@alpha'
 ```
 
-Run this PHP file from the application root. The new session returns the first
-pane ID. [Executable example](examples/quickstart.php)
+Save this as `quickstart.php` in the application root. The new session returns
+the ID of its first pane. [Executable example](examples/quickstart.php)
 
 <!-- example quickstart.php -->
 ```php
@@ -53,6 +54,12 @@ try {
 %0
 ```
 <!-- end example -->
+
+Run it:
+
+```console
+$ php quickstart.php
+```
 
 ## [Select the active pane in a session](docs/api.md#libtmux-query-selection-one)
 

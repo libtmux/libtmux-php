@@ -226,7 +226,7 @@ final readonly class Snapshot
     /**
      * Require consistent membership before depending on a count or absence.
      *
-     * @param class-string|null $scope
+     * @param class-string|null $scope The kind of object to check, or null for the whole snapshot.
      * @throws IncompleteSnapshot Inspect {@link self::$diagnostics} or take a fresh snapshot.
      */
     public function requireComplete(?string $scope = null): void
@@ -393,6 +393,7 @@ final readonly class Snapshot
     /**
      * Look up a physical window by ID in this snapshot.
      *
+     * @param WindowId $id The ID to find.
      * @throws IncompleteSnapshot The window scope is incomplete or this snapshot has no such window.
      */
     public function windowById(WindowId $id): Window
@@ -405,6 +406,7 @@ final readonly class Snapshot
     /**
      * Look up a session by ID in this snapshot.
      *
+     * @param SessionId $id The ID to find.
      * @throws IncompleteSnapshot The session scope is incomplete or this snapshot has no such session.
      */
     public function sessionById(SessionId $id): Session

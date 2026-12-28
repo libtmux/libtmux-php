@@ -17,6 +17,7 @@ final readonly class BoolField extends Field
     /**
      * Match when the field has this value.
      *
+     * @param bool $value The value to compare with.
      * @return Filter<T>
      */
     public function eq(bool $value): Filter
@@ -27,6 +28,7 @@ final readonly class BoolField extends Field
     /**
      * Match when the field has one of these values. With no values, nothing matches.
      *
+     * @param bool ...$values The values to accept.
      * @return Filter<T>
      */
     public function in(bool ...$values): Filter

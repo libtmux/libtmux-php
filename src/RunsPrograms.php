@@ -22,7 +22,9 @@ trait RunsPrograms
      * The PHP CLI and daemon must share a Linux devpts mount. Processes under the same UID can change the private
      * launch files. A PHP process crash releases its terminal pin and ends its ability to recover the job.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param Program $program The program and its arguments.
+     * @param ?Deadline $deadline When the program must have started. Null allows five seconds.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws UnsupportedFeature Use a private server from a Linux PHP CLI process.
      * @throws \LibTmux\Exception\ProgramStartFailed Recover the original operation before attempting another launch.
      * @see ProgramJob::wait()
