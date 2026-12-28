@@ -103,6 +103,42 @@ final class ReferenceTest extends TestCase
         }
     }
 
+    public function testTheSiteReadsTypeAndDeprecationTagsAsText(): void
+    {
+        $scratch = self::exporterCopy();
+        try {
+            file_put_contents("$scratch/src/DocProbe.php", <<<'SOURCE'
+                <?php
+                namespace LibTmux;
+                /**
+                 * Hold items.
+                 *
+                 * @template T of object
+                 * @deprecated Use {@link Server}.
+                 */
+                final class DocProbe
+                {
+                    /** @var list<T> */
+                    public array $items = [];
+                }
+                SOURCE);
+            (new Process([PHP_BINARY, "$scratch/scripts/site/export.php", '--write'], $scratch))->mustRun();
+            foreach ([['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'probe']] as $arguments) {
+                (new Process(['git', ...$arguments], $scratch))->mustRun();
+            }
+            (new Process([PHP_BINARY, "$scratch/scripts/site/export.php", '--native'], $scratch))->mustRun();
+            $export = json_decode((string) file_get_contents("$scratch/build/site/api.json"), true, flags: JSON_THROW_ON_ERROR);
+            self::assertIsArray($export);
+            self::assertIsArray($export['symbols']);
+            $docs = array_column($export['symbols'], 'doc', 'id');
+            self::assertSame(['summary' => 'Hold items.', 'deprecated' => 'Use `LibTmux\\Server`.', 'body' => 'Type parameter: `T of object`.'], $docs['LibTmux\\DocProbe']);
+            self::assertSame(['summary' => '', 'body' => 'Type: `list<T>`.'], $docs['LibTmux\\DocProbe::$items']);
+            self::assertStringContainsString('Deprecated. Use [`Server`](#libtmux-server).', (string) file_get_contents("$scratch/docs/api.md"));
+        } finally {
+            (new Process(['rm', '-r', '-f', '--', $scratch]))->mustRun();
+        }
+    }
+
     /** Copy the exporter and its inputs so that a test can add declarations. */
     private static function exporterCopy(): string
     {
