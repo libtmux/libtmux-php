@@ -194,7 +194,8 @@ try {
 }
 ```
 
-To choose another server, pass `socketName` or `socketPath`.
+When no server is running, `snapshot()` throws `EndpointUnavailable`. To open
+another server, give its socket name or path to `connect()`.
 [Connection arguments](docs/api.md#libtmux-server-connect)
 
 ## Do more with a server

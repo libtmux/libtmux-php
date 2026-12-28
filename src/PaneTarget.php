@@ -154,6 +154,7 @@ final readonly class PaneTarget
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws PaneDied A retained pane exited before a match. Inspect its final screen with {@link self::capture()}.
      * @throws \LibTmux\Exception\TimedOut The deadline expired before a match. Inspect the screen or retry with a new deadline.
+     * @throws TransportFailure tmux did not answer, or the pane can no longer be read.
      * @see self::capture()
      * @example ../examples/split-and-capture.php
      * @phpstan-impure
