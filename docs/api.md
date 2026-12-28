@@ -401,11 +401,12 @@ Throws [`self`](#libtmux-exception-programstartfailed). Recovery stopped or the 
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param Deadline $deadline When the call must finish.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  */
 ```
 
-[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/Exception/ProgramStartFailed.php#L41)
+[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/Exception/ProgramStartFailed.php#L42)
 
 <a id="libtmux-exception-programstatusunavailable"></a>
 
@@ -1055,11 +1056,18 @@ Created by [`self::parse()`](#libtmux-model-layout-parse).
 public static function parse(string $bytes, bool $modern = false): self
 ```
 
-Read tmux's checksummed layout. Enable modern syntax for floating cells on tmux 3.8.
+Read a layout string, and check its checksum when it has one. Set `modern` for a layout that tmux 3.8 or later wrote.
 
 Example [`examples/layout.php`](../examples/layout.php).
 
-[Declaring type](#libtmux-model-layout) · [`LibTmux\Model\Layout`](#libtmux-model-layout) · [Source](../src/Model/Layout.php#L44)
+```php
+/**
+ * @param string $bytes The layout, as `window_layout` reports it.
+ * @param bool $modern Also accept the format of tmux 3.8, which can hold floating panes.
+ */
+```
+
+[Declaring type](#libtmux-model-layout) · [`LibTmux\Model\Layout`](#libtmux-model-layout) · [Source](../src/Model/Layout.php#L46)
 
 <a id="libtmux-model-layoutcell"></a>
 
@@ -1187,7 +1195,13 @@ Throws [`UnsupportedField`](#libtmux-exception-unsupportedfield). The captured d
 
 Throws [`UnloadedField`](#libtmux-exception-unloadedfield). Take a new snapshot that includes the omitted field.
 
-[Declaring type](#libtmux-model-observation) · [Source](../src/Model/Observation.php#L30)
+```php
+/**
+ * @param string $field The tmux format name, such as `pane_width`.
+ */
+```
+
+[Declaring type](#libtmux-model-observation) · [Source](../src/Model/Observation.php#L31)
 
 <a id="libtmux-model-pane"></a>
 
@@ -1269,7 +1283,7 @@ The pane's ID. tmux keeps it for the life of the pane.
 public TiledPlacement|FloatingPlacement $placement
 ```
 
-Where the pane is in its window. It is always tiled before tmux 3.8.
+Where the pane is in its window. The library reads floating panes on tmux 3.8 and later.
 
 [Declaring type](#libtmux-model-pane) · [`LibTmux\Model\TiledPlacement`](#libtmux-model-tiledplacement) · [`LibTmux\Model\FloatingPlacement`](#libtmux-model-floatingplacement) · [Source](../src/Model/Pane.php#L32)
 
@@ -1517,7 +1531,7 @@ Whether a pane is tiled or floating.
 case Floating = 'floating'
 ```
 
-The pane lies on top of the tiled panes. Requires tmux 3.8.
+The pane lies on top of the tiled panes. The library reads this on tmux 3.8 and later.
 
 [Declaring type](#libtmux-model-placementkind) · [Source](../src/Model/PlacementKind.php#L13)
 
@@ -2133,7 +2147,7 @@ public function __destruct()
 
 End the subscription if it is still open.
 
-[Declaring type](#libtmux-outputsubscription) · [Source](../src/OutputSubscription.php#L215)
+[Declaring type](#libtmux-outputsubscription) · [Source](../src/OutputSubscription.php#L216)
 
 <a id="libtmux-outputsubscription-close"></a>
 
@@ -2145,7 +2159,7 @@ public function close(): void
 
 Detach the observer after the last subscriber closes.
 
-[Declaring type](#libtmux-outputsubscription) · [Source](../src/OutputSubscription.php#L207)
+[Declaring type](#libtmux-outputsubscription) · [Source](../src/OutputSubscription.php#L208)
 
 <a id="libtmux-outputsubscription-next"></a>
 
@@ -2171,11 +2185,12 @@ Throws [`OutputLost`](#libtmux-exception-outputlost). Capture the pane's current
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param Deadline $deadline When to stop waiting. The subscription stays open.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  */
 ```
 
-[Declaring type](#libtmux-outputsubscription) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\OutputChunk`](#libtmux-outputchunk) · [Source](../src/OutputSubscription.php#L123)
+[Declaring type](#libtmux-outputsubscription) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\OutputChunk`](#libtmux-outputchunk) · [Source](../src/OutputSubscription.php#L124)
 
 <a id="libtmux-panetarget"></a>
 
@@ -2239,12 +2254,14 @@ Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param bool $joinWrapped Join the rows that tmux wrapped into one line.
+ * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  * @phpstan-impure
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L57)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L59)
 
 <a id="libtmux-panetarget-sendkeys"></a>
 
@@ -2260,13 +2277,14 @@ See [`send-keys`](https://libtmux.org/tmux/latest/manual/send-keys/).
 
 ```php
 /**
- * @param Key|array<array-key, Key> $keys
- * @param (callable(): bool)|null $cancelled
+ * @param Key|array<array-key, Key> $keys One key, or several in the order to press them.
+ * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  * @phpstan-impure
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Key`](#libtmux-transport-key) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L93)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Key`](#libtmux-transport-key) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L98)
 
 <a id="libtmux-panetarget-sendtext"></a>
 
@@ -2282,12 +2300,14 @@ See [`send-keys`](https://libtmux.org/tmux/latest/manual/send-keys/).
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param string $bytes The text to type.
+ * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  * @phpstan-impure
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L71)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L75)
 
 <a id="libtmux-panetarget-splithorizontal"></a>
 
@@ -2307,12 +2327,15 @@ Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param Program|ShellCommand|null $program What the new pane runs. Null starts the default shell.
+ * @param ?int $percent The width of the new pane, from 1 to 99 percent. Null lets tmux decide.
+ * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  * @phpstan-impure
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/PaneTarget.php#L112)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/PaneTarget.php#L120)
 
 <a id="libtmux-panetarget-waitfortext"></a>
 
@@ -2334,12 +2357,14 @@ Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param string $text The bytes to look for. An empty string throws `InvalidArgumentException`.
+ * @param Deadline $deadline When to stop waiting.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  * @phpstan-impure
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L138)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L148)
 
 <a id="libtmux-programjob"></a>
 
@@ -2380,7 +2405,7 @@ Throws [`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). An outstand
 
 Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). The pane, window links or session topology changed. Inspect the surviving session.
 
-[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L44)
+[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L45)
 
 <a id="libtmux-programjob-wait"></a>
 
@@ -2404,12 +2429,13 @@ Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference).
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param Deadline $deadline When to stop waiting. The program keeps running.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  * @phpstan-impure
  */
 ```
 
-[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L33)
+[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L34)
 
 <a id="libtmux-programresult"></a>
 
@@ -2566,11 +2592,12 @@ Match when the field has this value.
 
 ```php
 /**
+ * @param bool $value The value to compare with.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-boolfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/BoolField.php#L22)
+[Declaring type](#libtmux-query-boolfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/BoolField.php#L23)
 
 <a id="libtmux-query-boolfield-in"></a>
 
@@ -2584,11 +2611,12 @@ Match when the field has one of these values. With no values, nothing matches.
 
 ```php
 /**
+ * @param bool ...$values The values to accept.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-boolfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/BoolField.php#L32)
+[Declaring type](#libtmux-query-boolfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/BoolField.php#L34)
 
 <a id="libtmux-query-clientfields"></a>
 
@@ -2802,8 +2830,8 @@ Match when every filter matches. With no filters, every object of the model matc
 ```php
 /**
  * @template M of Observation
- * @param class-string<M> $model
- * @param Filter<M> ...$filters
+ * @param class-string<M> $model The class that the filters compare.
+ * @param Filter<M> ...$filters The filters that must all match.
  * @return Filter<M>
  */
 ```
@@ -2822,7 +2850,7 @@ Match when this filter and all the others match.
 
 ```php
 /**
- * @param self<T> ...$others
+ * @param self<T> ...$others The filters that must match too.
  * @return self<T>
  */
 ```
@@ -2842,8 +2870,8 @@ Match when at least one filter matches. With no filters, nothing matches.
 ```php
 /**
  * @template M of Observation
- * @param class-string<M> $model
- * @param Filter<M> ...$filters
+ * @param class-string<M> $model The class that the filters compare.
+ * @param Filter<M> ...$filters The filters of which one must match.
  * @return Filter<M>
  */
 ```
@@ -2862,7 +2890,7 @@ Return whether the object matches. An object of another class throws `InvalidArg
 
 ```php
 /**
- * @param T $row
+ * @param T $row An object from a snapshot.
  */
 ```
 
@@ -2898,7 +2926,7 @@ Match when this filter or any of the others matches.
 
 ```php
 /**
- * @param self<T> ...$others
+ * @param self<T> ...$others The filters that can match instead.
  * @return self<T>
  */
 ```
@@ -2963,13 +2991,14 @@ Example [`examples/filter-exchange.php`](../examples/filter-exchange.php).
 ```php
 /**
  * @template T of Observation
- * @param class-string<T> $model
- * @param array<array-key, mixed>|string $document
+ * @param class-string<T> $model The class that the filter compares.
+ * @param array<array-key, mixed>|string $document The JSON text, or the array decoded from it.
+ * @param WireProfile $profile The format of the document.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-filtercodec) · [`LibTmux\Query\FilterCodec`](#libtmux-query-filtercodec) · [`LibTmux\Query\WireProfile`](#libtmux-query-wireprofile) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/FilterCodec.php#L47)
+[Declaring type](#libtmux-query-filtercodec) · [`LibTmux\Query\FilterCodec`](#libtmux-query-filtercodec) · [`LibTmux\Query\WireProfile`](#libtmux-query-wireprofile) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/FilterCodec.php#L48)
 
 <a id="libtmux-query-filtercodec-encode"></a>
 
@@ -2990,11 +3019,12 @@ Example [`examples/filter-exchange.php`](../examples/filter-exchange.php).
 ```php
 /**
  * @template T of object
- * @param Filter<T> $filter
+ * @param Filter<T> $filter The filter to save.
+ * @param WireProfile $profile The format to write.
  */
 ```
 
-[Declaring type](#libtmux-query-filtercodec) · [`LibTmux\Query\FilterCodec`](#libtmux-query-filtercodec) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [`LibTmux\Query\WireProfile`](#libtmux-query-wireprofile) · [Source](../src/Query/FilterCodec.php#L117)
+[Declaring type](#libtmux-query-filtercodec) · [`LibTmux\Query\FilterCodec`](#libtmux-query-filtercodec) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [`LibTmux\Query\WireProfile`](#libtmux-query-wireprofile) · [Source](../src/Query/FilterCodec.php#L120)
 
 <a id="libtmux-query-filtercodec-toarray"></a>
 
@@ -3013,12 +3043,13 @@ See [`self::encode()`](#libtmux-query-filtercodec-encode).
 ```php
 /**
  * @template T of object
- * @param Filter<T> $filter
+ * @param Filter<T> $filter The filter to save.
+ * @param WireProfile $profile The format to write.
  * @return array<string, mixed>
  */
 ```
 
-[Declaring type](#libtmux-query-filtercodec) · [`LibTmux\Query\FilterCodec`](#libtmux-query-filtercodec) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [`LibTmux\Query\WireProfile`](#libtmux-query-wireprofile) · [Source](../src/Query/FilterCodec.php#L88)
+[Declaring type](#libtmux-query-filtercodec) · [`LibTmux\Query\FilterCodec`](#libtmux-query-filtercodec) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [`LibTmux\Query\WireProfile`](#libtmux-query-wireprofile) · [Source](../src/Query/FilterCodec.php#L90)
 
 <a id="libtmux-query-idfield"></a>
 
@@ -3071,7 +3102,7 @@ Match when the field holds this ID. An ID of another kind throws `InvalidArgumen
 
 ```php
 /**
- * @param I $id
+ * @param I $id The ID to compare with.
  * @return Filter<T>
  */
 ```
@@ -3091,7 +3122,7 @@ An ID of another kind throws `InvalidArgumentException`.
 
 ```php
 /**
- * @param I ...$ids
+ * @param I ...$ids The IDs to accept.
  * @return Filter<T>
  */
 ```
@@ -3129,11 +3160,13 @@ Match the inclusive lower and upper bounds. Rust V1 saves the two comparisons in
 
 ```php
 /**
+ * @param int $lower The smallest value to accept.
+ * @param int $upper The largest value to accept.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L82)
+[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L90)
 
 <a id="libtmux-query-intfield-eq"></a>
 
@@ -3147,11 +3180,12 @@ Match when the number is equal to this value.
 
 ```php
 /**
+ * @param int $value The value to compare with.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L22)
+[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L23)
 
 <a id="libtmux-query-intfield-gt"></a>
 
@@ -3165,11 +3199,12 @@ Match when the number is greater than this value.
 
 ```php
 /**
+ * @param int $value The value to compare with.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L42)
+[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L45)
 
 <a id="libtmux-query-intfield-gte"></a>
 
@@ -3183,11 +3218,12 @@ Match when the number is greater than or equal to this value.
 
 ```php
 /**
+ * @param int $value The value to compare with.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L52)
+[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L56)
 
 <a id="libtmux-query-intfield-in"></a>
 
@@ -3201,11 +3237,12 @@ Match when the number is one of these values. With no values, nothing matches.
 
 ```php
 /**
+ * @param int ...$values The values to accept.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L32)
+[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L34)
 
 <a id="libtmux-query-intfield-lt"></a>
 
@@ -3219,11 +3256,12 @@ Match when the number is less than this value.
 
 ```php
 /**
+ * @param int $value The value to compare with.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L62)
+[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L67)
 
 <a id="libtmux-query-intfield-lte"></a>
 
@@ -3237,11 +3275,12 @@ Match when the number is less than or equal to this value.
 
 ```php
 /**
+ * @param int $value The value to compare with.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L72)
+[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L78)
 
 <a id="libtmux-query-manyfield"></a>
 
@@ -3305,7 +3344,7 @@ Match when every related object matches the filter. It also matches when there a
 
 ```php
 /**
- * @param Filter<C> $predicate
+ * @param Filter<C> $predicate The filter for the related objects.
  * @return Filter<T>
  */
 ```
@@ -3324,7 +3363,7 @@ Match when at least one related object matches the filter.
 
 ```php
 /**
- * @param Filter<C> $predicate
+ * @param Filter<C> $predicate The filter for the related objects.
  * @return Filter<T>
  */
 ```
@@ -3343,7 +3382,7 @@ Match when no related object matches the filter. It also matches when there are 
 
 ```php
 /**
- * @param Filter<C> $predicate
+ * @param Filter<C> $predicate The filter for the related objects.
  * @return Filter<T>
  */
 ```
@@ -3412,7 +3451,7 @@ Match when the related object matches the filter. An absent object never matches
 
 ```php
 /**
- * @param Filter<C> $predicate
+ * @param Filter<C> $predicate The filter for the related object.
  * @return Filter<T>
  */
 ```
@@ -3431,7 +3470,7 @@ Match when the related object does not match the filter, or is absent.
 
 ```php
 /**
- * @param Filter<C> $predicate
+ * @param Filter<C> $predicate The filter for the related object.
  * @return Filter<T>
  */
 ```
@@ -3605,7 +3644,7 @@ Compare the tmux format `pane_dead_status`, which can be empty.
 public static function floating(): BoolField
 ```
 
-Compare the tmux format `pane_floating_flag`. Requires tmux 3.8.
+Compare the tmux format `pane_floating_flag`. The library reads it on tmux 3.8 and later.
 
 ```php
 /**
@@ -3677,7 +3716,7 @@ Compare the tmux format `pane_left`.
 public static function modal(): BoolField
 ```
 
-Compare the tmux format `pane_modal_flag`. Requires tmux 3.8.
+Compare the tmux format `pane_modal_flag`. The library reads it on tmux 3.8 and later.
 
 ```php
 /**
@@ -3803,7 +3842,7 @@ Compare the tmux format `window_id`.
 public static function z(): OptionalIntField
 ```
 
-Compare the tmux format `pane_z`, which can be empty. Requires tmux 3.8.
+Compare the tmux format `pane_z`, which can be empty. The library reads it on tmux 3.8 and later.
 
 ```php
 /**
@@ -3837,7 +3876,13 @@ Describe the native predicate, local remainder and required projection before is
 
 Example [`examples/query-plan.php`](../examples/query-plan.php).
 
-[Declaring type](#libtmux-query-panequery) · [`LibTmux\Query\Pushdown`](#libtmux-query-pushdown) · [`LibTmux\Query\QueryPlan`](#libtmux-query-queryplan) · [Source](../src/Query/PaneQuery.php#L42)
+```php
+/**
+ * @param Pushdown $policy Whether tmux or PHP evaluates the filter.
+ */
+```
+
+[Declaring type](#libtmux-query-panequery) · [`LibTmux\Query\Pushdown`](#libtmux-query-pushdown) · [`LibTmux\Query\QueryPlan`](#libtmux-query-queryplan) · [Source](../src/Query/PaneQuery.php#L43)
 
 <a id="libtmux-query-panequery-fetch"></a>
 
@@ -3863,13 +3908,15 @@ Throws [`\LibTmux\Exception\CommandFailed`](#libtmux-exception-commandfailed). I
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param Pushdown $policy Whether tmux or PHP evaluates the filter.
+ * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  * @return Selection<Pane>
  * @phpstan-impure
  */
 ```
 
-[Declaring type](#libtmux-query-panequery) · [`LibTmux\Query\Pushdown`](#libtmux-query-pushdown) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Query/PaneQuery.php#L63)
+[Declaring type](#libtmux-query-panequery) · [`LibTmux\Query\Pushdown`](#libtmux-query-pushdown) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Query/PaneQuery.php#L66)
 
 <a id="libtmux-query-panequery-matching"></a>
 
@@ -3883,7 +3930,7 @@ Add a pane predicate to the existing query. Repeated calls combine predicates wi
 
 ```php
 /**
- * @param Filter<Pane> $filter
+ * @param Filter<Pane> $filter The condition that each pane must meet.
  */
 ```
 
@@ -3942,7 +3989,13 @@ public function matches(string $bytes): bool
 Return whether the pattern matches the bytes. It throws `RuntimeException` when PCRE cannot evaluate them, such
 as invalid UTF-8 with the `u` modifier.
 
-[Declaring type](#libtmux-query-pcrepattern) · [Source](../src/Query/PcrePattern.php#L29)
+```php
+/**
+ * @param string $bytes The text to search.
+ */
+```
+
+[Declaring type](#libtmux-query-pcrepattern) · [Source](../src/Query/PcrePattern.php#L31)
 
 <a id="libtmux-query-placementfield"></a>
 
@@ -3974,11 +4027,12 @@ Match panes with this placement.
 
 ```php
 /**
+ * @param PlacementKind $kind The placement to compare with.
  * @return Filter<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-placementfield) · [`LibTmux\Model\PlacementKind`](#libtmux-model-placementkind) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/PlacementField.php#L22)
+[Declaring type](#libtmux-query-placementfield) · [`LibTmux\Model\PlacementKind`](#libtmux-model-placementkind) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/PlacementField.php#L23)
 
 <a id="libtmux-query-placementfield-in"></a>
 
@@ -3992,11 +4046,12 @@ Match panes with one of these placements. With no placements, nothing matches.
 
 ```php
 /**
+ * @param PlacementKind ...$kinds The placements to accept.
  * @return Filter<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-placementfield) · [`LibTmux\Model\PlacementKind`](#libtmux-model-placementkind) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/PlacementField.php#L32)
+[Declaring type](#libtmux-query-placementfield) · [`LibTmux\Model\PlacementKind`](#libtmux-model-placementkind) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/PlacementField.php#L34)
 
 <a id="libtmux-query-pushdown"></a>
 
@@ -4270,7 +4325,7 @@ public function count(): int
 
 Return the number of selected objects.
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L154)
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L155)
 
 <a id="libtmux-query-selection-exists"></a>
 
@@ -4282,7 +4337,7 @@ public function exists(): bool
 
 Return whether the selection holds at least one object.
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L148)
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L149)
 
 <a id="libtmux-query-selection-filter"></a>
 
@@ -4296,12 +4351,13 @@ Keep the rows for which the predicate returns true, in their observed order.
 
 ```php
 /**
- * @param callable(T): bool $predicate
+ * @param callable(T): bool $predicate Return true to keep the object. Any result that is not a bool throws
+ *     `UnexpectedValueException`.
  * @return self<T>
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L64)
+[Declaring type](#libtmux-query-selection) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L65)
 
 <a id="libtmux-query-selection-first"></a>
 
@@ -4319,7 +4375,7 @@ Return the first observed row, or null for an empty selection.
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L106)
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L107)
 
 <a id="libtmux-query-selection-getiterator"></a>
 
@@ -4352,12 +4408,12 @@ Transform the selected rows in their observed order.
 ```php
 /**
  * @template U
- * @param callable(T): U $transform
+ * @param callable(T): U $transform Returns the new value for one object.
  * @return list<U>
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L176)
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L177)
 
 <a id="libtmux-query-selection-matching"></a>
 
@@ -4373,12 +4429,12 @@ Example [`examples/filter-exchange.php`](../examples/filter-exchange.php).
 
 ```php
 /**
- * @param Filter<T> $filter
+ * @param Filter<T> $filter The condition that each object must meet.
  * @return self<T>
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L92)
+[Declaring type](#libtmux-query-selection) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L93)
 
 <a id="libtmux-query-selection-one"></a>
 
@@ -4402,7 +4458,7 @@ Example [`examples/select-pane.php`](../examples/select-pane.php).
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L119)
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L120)
 
 <a id="libtmux-query-selection-oneornull"></a>
 
@@ -4422,7 +4478,7 @@ Throws [`MultipleMatchesException`](#libtmux-exception-multiplematchesexception)
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L130)
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L131)
 
 <a id="libtmux-query-selection-toarray"></a>
 
@@ -4440,7 +4496,7 @@ Return the selected objects in their observed order.
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L164)
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L165)
 
 <a id="libtmux-query-sessionfields"></a>
 
@@ -4557,11 +4613,12 @@ Match when the text contains these bytes. A filter that uses it cannot be saved 
 
 ```php
 /**
+ * @param string $value The text to find.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L42)
+[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L45)
 
 <a id="libtmux-query-textfield-endswith"></a>
 
@@ -4575,11 +4632,12 @@ Match when the text ends with these bytes. A filter that uses it cannot be saved
 
 ```php
 /**
+ * @param string $value The text that the value ends with.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L63)
+[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L68)
 
 <a id="libtmux-query-textfield-eq"></a>
 
@@ -4593,11 +4651,12 @@ Match when the text is exactly this value.
 
 ```php
 /**
+ * @param string $value The value to compare with.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L22)
+[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L23)
 
 <a id="libtmux-query-textfield-in"></a>
 
@@ -4611,11 +4670,12 @@ Match when the text is exactly one of these values. With no values, nothing matc
 
 ```php
 /**
+ * @param string ...$values The values to accept.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L32)
+[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L34)
 
 <a id="libtmux-query-textfield-matches"></a>
 
@@ -4631,11 +4691,12 @@ See [`FilterCodec::encode()`](#libtmux-query-filtercodec-encode).
 
 ```php
 /**
+ * @param PcrePattern $pattern The pattern to find in the value.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\PcrePattern`](#libtmux-query-pcrepattern) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L74)
+[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\PcrePattern`](#libtmux-query-pcrepattern) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L80)
 
 <a id="libtmux-query-textfield-startswith"></a>
 
@@ -4651,11 +4712,12 @@ See [`FilterCodec::encode()`](#libtmux-query-filtercodec-encode).
 
 ```php
 /**
+ * @param string $value The text that the value begins with.
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L53)
+[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L57)
 
 <a id="libtmux-query-windowfields"></a>
 
@@ -5035,7 +5097,7 @@ public function __destruct()
 
 Close the handle if it is still open. Only [`self::close()`](#libtmux-server-close) reports a failed cleanup.
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L453)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L476)
 
 <a id="libtmux-server-batch"></a>
 
@@ -5053,14 +5115,15 @@ Example [`examples/batch.php`](../examples/batch.php).
 
 ```php
 /**
- * @param list<list<string>> $commands
- * @param (callable(): bool)|null $cancelled
+ * @param list<list<string>> $commands The commands in order, each written as {@link self::raw()} takes it.
+ * @param ?Deadline $deadline When the whole batch must finish. Null allows five seconds.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  * @return list<BatchItem>
  * @phpstan-impure
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L128)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L140)
 
 <a id="libtmux-server-close"></a>
 
@@ -5080,7 +5143,7 @@ Example [`examples/ownership.php`](../examples/ownership.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L426)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L449)
 
 <a id="libtmux-server-connect"></a>
 
@@ -5105,7 +5168,17 @@ See [`self::close()`](#libtmux-server-close).
 
 Example [`examples/ownership.php`](../examples/ownership.php).
 
-[Declaring type](#libtmux-server) · [`LibTmux\Server`](#libtmux-server) · [`LibTmux\Transport\CommandRunner`](#libtmux-transport-commandrunner) · [`LibTmux\Transport\SyncCommandRunner`](#libtmux-transport-synccommandrunner) · [Source](../src/Server.php#L105)
+```php
+/**
+ * @param ?string $socketPath The path of the server's socket.
+ * @param ?string $socketName The name of the socket, as `tmux -L` takes it.
+ * @param string $executable The tmux program to run, as a name to find on `PATH` or a path.
+ * @param CommandRunner $runner How to run tmux. {@link \LibTmux\Transport\RevoltRunner} lets other work continue
+ *     meanwhile.
+ */
+```
+
+[Declaring type](#libtmux-server) · [`LibTmux\Server`](#libtmux-server) · [`LibTmux\Transport\CommandRunner`](#libtmux-transport-commandrunner) · [`LibTmux\Transport\SyncCommandRunner`](#libtmux-transport-synccommandrunner) · [Source](../src/Server.php#L110)
 
 <a id="libtmux-server-createprivate"></a>
 
@@ -5134,12 +5207,16 @@ Example [`examples/select-pane.php`](../examples/select-pane.php).
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param string $executable The tmux program to run, as a name to find on `PATH` or a path.
+ * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
+ * @param CommandRunner $runner How to run tmux. {@link \LibTmux\Transport\RevoltRunner} lets other work continue
+ *     meanwhile.
  * @phpstan-impure
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Server`](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Transport\CommandRunner`](#libtmux-transport-commandrunner) · [`LibTmux\Transport\SyncCommandRunner`](#libtmux-transport-synccommandrunner) · [Source](../src/Server.php#L127)
+[Declaring type](#libtmux-server) · [`LibTmux\Server`](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Transport\CommandRunner`](#libtmux-transport-commandrunner) · [`LibTmux\Transport\SyncCommandRunner`](#libtmux-transport-synccommandrunner) · [Source](../src/Server.php#L136)
 
 <a id="libtmux-server-linkobservedwindow"></a>
 
@@ -5172,12 +5249,16 @@ Example [`examples/shared-links.php`](../examples/shared-links.php).
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param WindowRef $window The `ref` of the window to link.
+ * @param SessionRef $session The `ref` of the session that gets the link.
+ * @param int $index A free index in that session.
+ * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  * @phpstan-impure
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowRef`](#libtmux-model-windowref) · [`LibTmux\Model\SessionRef`](#libtmux-model-sessionref) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L99)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowRef`](#libtmux-model-windowref) · [`LibTmux\Model\SessionRef`](#libtmux-model-sessionref) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L110)
 
 <a id="libtmux-server-linkwindow"></a>
 
@@ -5197,12 +5278,16 @@ Example [`examples/shared-links.php`](../examples/shared-links.php).
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param WindowId $window The window to link.
+ * @param SessionId $session The session that gets the link.
+ * @param int $index A free index in that session.
+ * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  * @phpstan-impure
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L74)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L81)
 
 <a id="libtmux-server-newsession"></a>
 
@@ -5225,12 +5310,15 @@ See [`new-session`](https://libtmux.org/tmux/latest/manual/new-session/).
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param string $name The name of the new session.
+ * @param Program|ShellCommand|null $program What the pane runs. Null starts the default shell.
+ * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  * @phpstan-impure
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\SessionTarget`](#libtmux-sessiontarget) · [Source](../src/PerformsActions.php#L43)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\SessionTarget`](#libtmux-sessiontarget) · [Source](../src/PerformsActions.php#L46)
 
 <a id="libtmux-server-pane"></a>
 
@@ -5246,7 +5334,13 @@ Throws [`WrongOrigin`](#libtmux-exception-wrongorigin). Use the server on which 
 
 Example [`examples/recover-reference.php`](../examples/recover-reference.php).
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [`LibTmux\Model\PaneRef`](#libtmux-model-paneref) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/TargetsPanes.php#L22)
+```php
+/**
+ * @param PaneId|PaneRef $target A pane ID, or the `ref` of a pane in a snapshot.
+ */
+```
+
+[Declaring type](#libtmux-server) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [`LibTmux\Model\PaneRef`](#libtmux-model-paneref) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/TargetsPanes.php#L23)
 
 <a id="libtmux-server-querypanes"></a>
 
@@ -5270,23 +5364,37 @@ Example [`examples/query-plan.php`](../examples/query-plan.php).
 public function raw(array $arguments, ?Deadline $deadline = null, ?callable $cancelled = null): string
 ```
 
-Run a validated tmux command and return its standard output.
+Run one tmux command and return its standard output. The library accepts these commands and forms:
+
+- `list-sessions` and `list-clients`, alone or with `-F` and a format.
+- `list-windows` and `list-panes`, alone, with `-F` and a format, or with `-a -F` and a format.
+- `display-message -p` with a format.
+- `has-session -t` with a session ID.
+- `show-options -gqv` with an option name that starts with `@`, and `set-option -g` with such a name and a value.
+- `show-buffer -b` and `delete-buffer -b` with a buffer name.
+- `set-buffer -b` with a buffer name and its text, or with a buffer name, `-n` and a new name.
+- `run-shell` with one shell command.
+- `break-pane -d -s` with a pane ID.
+
+A format is one of `#{version}`, `#{pid}`, `#{start_time}`, `#{session_id}`, `#{session_name}`, `#{window_id}`,
+`#{window_index}`, `#{pane_id}`, `#{pane_title}` and `#{client_name}`.
 
 Throws [`CommandFailed`](#libtmux-exception-commandfailed). Inspect [`CommandFailed::diagnostics()`](#libtmux-exception-commandfailed-diagnostics) for the client output.
 
-Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). Supply a supported tmux command and argument list.
+Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). The command or its form is not in the list above.
 
 Throws [`TransportFailure`](#libtmux-exception-transportfailure). Inspect [`TransportFailure::$dispatch`](#libtmux-exception-transportfailure-property-dispatch) before retrying a command with side effects.
 
 ```php
 /**
  * @phpstan-impure
- * @param list<string> $arguments
- * @param (callable(): bool)|null $cancelled
+ * @param list<string> $arguments The command name, then each argument on its own.
+ * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/Server.php#L149)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/Server.php#L172)
 
 <a id="libtmux-server-snapshot"></a>
 
@@ -5306,6 +5414,8 @@ Membership changes during listing cause up to three capture attempts within the 
 
 Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). Use partial: true to inspect [`Snapshot::$diagnostics`](#libtmux-snapshot-property-diagnostics) and the observed rows after those attempts.
 
+Throws [`UnexpectedValueException`](https://www.php.net/class.unexpectedvalueexception). A floating pane is open on a tmux 3.7 release. Close it, or use tmux 3.8.
+
 See [`Snapshot::panes()`](#libtmux-snapshot-panes).
 
 See [`Snapshot::paneRows()`](#libtmux-snapshot-panerows).
@@ -5314,13 +5424,16 @@ Example [`examples/shared-links.php`](../examples/shared-links.php).
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
- * @param list<string> $omit Optional native fields to leave unloaded.
+ * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
+ * @param bool $partial Return what was read when membership keeps changing, instead of throwing.
+ * @param list<string> $omit Fields to leave out: `pane_dead_status`, `window_zoomed_flag` or `window_visible_layout`.
+ *     Reading one that was left out throws `UnloadedField`.
  * @phpstan-impure
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Snapshot`](#libtmux-snapshot) · [Source](../src/ReadsSnapshots.php#L34)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Snapshot`](#libtmux-snapshot) · [Source](../src/ReadsSnapshots.php#L38)
 
 <a id="libtmux-server-startprogram"></a>
 
@@ -5346,12 +5459,14 @@ Example [`examples/retained-program.php`](../examples/retained-program.php).
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param Program $program The program and its arguments.
+ * @param ?Deadline $deadline When the program must have started. Null allows five seconds.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  * @phpstan-impure
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L32)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L34)
 
 <a id="libtmux-server-watchoutput"></a>
 
@@ -5380,11 +5495,13 @@ See [`OutputSubscription::next()`](#libtmux-outputsubscription-next).
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param ?Session $session A session from a snapshot of this server. Null throws `UnsupportedFeature`.
+ * @param ?Deadline $deadline When the subscription must be open. Null allows five seconds.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\Session`](#libtmux-model-session) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\OutputSubscription`](#libtmux-outputsubscription) · [Source](../src/PerformsActions.php#L179)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\Session`](#libtmux-model-session) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\OutputSubscription`](#libtmux-outputsubscription) · [Source](../src/PerformsActions.php#L193)
 
 <a id="libtmux-sessiontarget"></a>
 
@@ -5773,7 +5890,7 @@ Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). Inspect [`
 
 ```php
 /**
- * @param class-string|null $scope
+ * @param class-string|null $scope The kind of object to check, or null for the whole snapshot.
  */
 ```
 
@@ -5791,7 +5908,13 @@ Look up a session by ID in this snapshot.
 
 Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). The session scope is incomplete or this snapshot has no such session.
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\Model\Session`](#libtmux-model-session) · [Source](../src/Snapshot.php#L410)
+```php
+/**
+ * @param SessionId $id The ID to find.
+ */
+```
+
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\Model\Session`](#libtmux-model-session) · [Source](../src/Snapshot.php#L412)
 
 <a id="libtmux-snapshot-sessions"></a>
 
@@ -5825,7 +5948,13 @@ Look up a physical window by ID in this snapshot.
 
 Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). The window scope is incomplete or this snapshot has no such window.
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [`LibTmux\Model\Window`](#libtmux-model-window) · [Source](../src/Snapshot.php#L398)
+```php
+/**
+ * @param WindowId $id The ID to find.
+ */
+```
+
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [`LibTmux\Model\Window`](#libtmux-model-window) · [Source](../src/Snapshot.php#L399)
 
 <a id="libtmux-snapshot-windowlinks"></a>
 
@@ -6034,13 +6163,16 @@ Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailu
 ```php
 /**
  * @phpstan-impure
- * @param non-empty-list<string> $argv
- * @param array<string, string|false> $environment
- * @param (callable(): bool)|null $cancelled
+ * @param non-empty-list<string> $argv The program and its arguments.
+ * @param Deadline $deadline When the call must finish.
+ * @param array<string, string|false> $environment Variables to set for the child, or `false` to remove one.
+ * @param string $stdin The bytes to give the child as standard input.
+ * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
+ * @param OutputPolicy $output How much output to accept, and callbacks for it.
  */
 ```
 
-[Declaring type](#libtmux-transport-commandrunner) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Transport\OutputPolicy`](#libtmux-transport-outputpolicy) · [`LibTmux\Transport\CommandResult`](#libtmux-transport-commandresult) · [Source](../src/Transport/CommandRunner.php#L24)
+[Declaring type](#libtmux-transport-commandrunner) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Transport\OutputPolicy`](#libtmux-transport-outputpolicy) · [`LibTmux\Transport\CommandResult`](#libtmux-transport-commandresult) · [Source](../src/Transport/CommandRunner.php#L27)
 
 <a id="libtmux-transport-deadline"></a>
 
@@ -6064,7 +6196,13 @@ public static function afterSeconds(float $seconds): self
 
 Create a monotonic deadline from a finite, nonnegative duration.
 
-[Declaring type](#libtmux-transport-deadline) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/Transport/Deadline.php#L20)
+```php
+/**
+ * @param float $seconds The time from now, in seconds.
+ */
+```
+
+[Declaring type](#libtmux-transport-deadline) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/Transport/Deadline.php#L22)
 
 <a id="libtmux-transport-deadline-check"></a>
 
@@ -6084,11 +6222,12 @@ Throws [`TimedOut`](#libtmux-exception-timedout). The deadline expired. Inspect 
 
 ```php
 /**
- * @param (callable(): bool)|null $cancelled
+ * @param (callable(): bool)|null $cancelled Return true to cancel.
+ * @param DispatchState $dispatch How far the command got, which the exception reports.
  */
 ```
 
-[Declaring type](#libtmux-transport-deadline) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Transport/Deadline.php#L43)
+[Declaring type](#libtmux-transport-deadline) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Transport/Deadline.php#L46)
 
 <a id="libtmux-transport-deadline-remainingseconds"></a>
 
@@ -6100,7 +6239,7 @@ public function remainingSeconds(): float
 
 Return the seconds that are left, or 0.0 after the deadline.
 
-[Declaring type](#libtmux-transport-deadline) · [Source](../src/Transport/Deadline.php#L30)
+[Declaring type](#libtmux-transport-deadline) · [Source](../src/Transport/Deadline.php#L32)
 
 <a id="libtmux-transport-dispatchstate"></a>
 
@@ -6440,7 +6579,14 @@ public static function argv(string $executable, string ...$arguments): self
 
 Keep each argument separate when tmux starts a program. Arguments must be free of NUL bytes. An executable with no arguments cannot contain an equals sign.
 
-[Declaring type](#libtmux-transport-program) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [Source](../src/Transport/Program.php#L21)
+```php
+/**
+ * @param string $executable The program to run, as a name to find on `PATH` or a path.
+ * @param string ...$arguments Each argument on its own, without shell quoting.
+ */
+```
+
+[Declaring type](#libtmux-transport-program) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [Source](../src/Transport/Program.php#L24)
 
 <a id="libtmux-transport-revoltrunner"></a>
 

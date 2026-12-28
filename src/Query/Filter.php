@@ -32,8 +32,8 @@ final readonly class Filter
      * Match when every filter matches. With no filters, every object of the model matches.
      *
      * @template M of Observation
-     * @param class-string<M> $model
-     * @param Filter<M> ...$filters
+     * @param class-string<M> $model The class that the filters compare.
+     * @param Filter<M> ...$filters The filters that must all match.
      * @return Filter<M>
      */
     public static function allOf(string $model, self ...$filters): self
@@ -47,8 +47,8 @@ final readonly class Filter
      * Match when at least one filter matches. With no filters, nothing matches.
      *
      * @template M of Observation
-     * @param class-string<M> $model
-     * @param Filter<M> ...$filters
+     * @param class-string<M> $model The class that the filters compare.
+     * @param Filter<M> ...$filters The filters of which one must match.
      * @return Filter<M>
      */
     public static function anyOf(string $model, self ...$filters): self
@@ -61,7 +61,7 @@ final readonly class Filter
     /**
      * Match when this filter and all the others match.
      *
-     * @param self<T> ...$others
+     * @param self<T> ...$others The filters that must match too.
      * @return self<T>
      */
     public function and(self ...$others): self
@@ -72,7 +72,7 @@ final readonly class Filter
     /**
      * Match when this filter or any of the others matches.
      *
-     * @param self<T> ...$others
+     * @param self<T> ...$others The filters that can match instead.
      * @return self<T>
      */
     public function or(self ...$others): self
@@ -107,7 +107,7 @@ final readonly class Filter
     /**
      * Return whether the object matches. An object of another class throws `InvalidArgumentException`.
      *
-     * @param T $row
+     * @param T $row An object from a snapshot.
      */
     public function matches(object $row): bool
     {

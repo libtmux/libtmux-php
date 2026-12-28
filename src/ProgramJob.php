@@ -22,7 +22,8 @@ final readonly class ProgramJob
     /**
      * Wait for this program's final screen and status. Repeated calls return the first verified result.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param Deadline $deadline When to stop waiting. The program keeps running.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws \LibTmux\Exception\Cancelled This wait was cancelled. Another waiter can still collect the result.
      * @throws \LibTmux\Exception\TimedOut Wait again with a new deadline.
      * @throws \LibTmux\Exception\ProgramClosed The job closed before its result was collected.

@@ -25,7 +25,7 @@ final readonly class OneField
     /**
      * Match when the related object matches the filter. An absent object never matches.
      *
-     * @param Filter<C> $predicate
+     * @param Filter<C> $predicate The filter for the related object.
      * @return Filter<T>
      */
     public function is(Filter $predicate): Filter
@@ -36,7 +36,7 @@ final readonly class OneField
     /**
      * Match when the related object does not match the filter, or is absent.
      *
-     * @param Filter<C> $predicate
+     * @param Filter<C> $predicate The filter for the related object.
      * @return Filter<T>
      */
     public function isNot(Filter $predicate): Filter

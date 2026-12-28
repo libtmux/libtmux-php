@@ -25,7 +25,7 @@ final readonly class ManyField
     /**
      * Match when at least one related object matches the filter.
      *
-     * @param Filter<C> $predicate
+     * @param Filter<C> $predicate The filter for the related objects.
      * @return Filter<T>
      */
     public function any(Filter $predicate): Filter
@@ -36,7 +36,7 @@ final readonly class ManyField
     /**
      * Match when every related object matches the filter. It also matches when there are none.
      *
-     * @param Filter<C> $predicate
+     * @param Filter<C> $predicate The filter for the related objects.
      * @return Filter<T>
      */
     public function all(Filter $predicate): Filter
@@ -47,7 +47,7 @@ final readonly class ManyField
     /**
      * Match when no related object matches the filter. It also matches when there are none.
      *
-     * @param Filter<C> $predicate
+     * @param Filter<C> $predicate The filter for the related objects.
      * @return Filter<T>
      */
     public function none(Filter $predicate): Filter

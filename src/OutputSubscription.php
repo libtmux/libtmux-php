@@ -114,7 +114,8 @@ final class OutputSubscription
      * {@see OutputLost::$reason loss reasons and recovery}. tmux can also omit output silently,
      * so dashboards should periodically redraw from a fresh pane capture.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param Deadline $deadline When to stop waiting. The subscription stays open.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws TimedOut The caller’s deadline expired. The subscription remains available.
      * @throws Cancelled The caller cancelled this read.
      * @throws LogicException Another reader is pending on this subscription.

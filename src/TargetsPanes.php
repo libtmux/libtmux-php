@@ -16,6 +16,7 @@ trait TargetsPanes
     /**
      * Bind a pane for operations. A numeric ID addresses the current daemon. An observed reference also checks its origin and generation.
      *
+     * @param PaneId|PaneRef $target A pane ID, or the `ref` of a pane in a snapshot.
      * @throws WrongOrigin Use the server on which the pane was observed.
      * @example ../examples/recover-reference.php
      */

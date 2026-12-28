@@ -23,7 +23,7 @@ final readonly class PaneQuery
     /**
      * Add a pane predicate to the existing query. Repeated calls combine predicates with AND.
      *
-     * @param Filter<Pane> $filter
+     * @param Filter<Pane> $filter The condition that each pane must meet.
      */
     public function matching(Filter $filter): self
     {
@@ -37,6 +37,7 @@ final readonly class PaneQuery
     /**
      * Describe the native predicate, local remainder and required projection before issuing any commands.
      *
+     * @param Pushdown $policy Whether tmux or PHP evaluates the filter.
      * @example ../../examples/query-plan.php
      */
     public function explain(Pushdown $policy = Pushdown::Auto): QueryPlan
@@ -53,7 +54,9 @@ final readonly class PaneQuery
      * trigger a fresh query attempt. Up to three query attempts share the deadline.
      * If the last session disappears, a stable empty recapture returns an empty selection.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param Pushdown $policy Whether tmux or PHP evaluates the filter.
+     * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @return Selection<Pane>
      * @throws UnsupportedPushdown Inspect {@link self::explain()} or allow automatic fallback.
      * @throws \LibTmux\Exception\IncompleteSnapshot The snapshot or native candidate check could not stabilize within its attempt limit.

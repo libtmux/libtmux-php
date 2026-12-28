@@ -1,6 +1,6 @@
 # Select a pane from a snapshot
 
-This program is in the package. Run it from your application:
+This program selects the active pane of the session named `work`. Composer installs it with the package, so you can run it from your application:
 
 ```console
 $ php vendor/libtmux/libtmux-php/examples/select-pane.php

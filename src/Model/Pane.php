@@ -28,7 +28,7 @@ final readonly class Pane extends Observation
     public string $title;
     /** The program in the foreground of the pane. When tmux cannot tell, the program that the pane was started with. */
     public string $currentCommand;
-    /** Where the pane is in its window. It is always tiled before tmux 3.8. */
+    /** Where the pane is in its window. The library reads floating panes on tmux 3.8 and later. */
     public TiledPlacement|FloatingPlacement $placement;
 
     /**

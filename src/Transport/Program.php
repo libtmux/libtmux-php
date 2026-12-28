@@ -17,6 +17,9 @@ final readonly class Program
 
     /**
      * Keep each argument separate when tmux starts a program. Arguments must be free of NUL bytes. An executable with no arguments cannot contain an equals sign.
+     *
+     * @param string $executable The program to run, as a name to find on `PATH` or a path.
+     * @param string ...$arguments Each argument on its own, without shell quoting.
      */
     public static function argv(string $executable, string ...$arguments): self
     {
