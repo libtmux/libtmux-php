@@ -61,6 +61,8 @@ final readonly class PaneQuery
      * @throws UnsupportedPushdown Inspect {@link self::explain()} or allow automatic fallback.
      * @throws \LibTmux\Exception\IncompleteSnapshot The snapshot or native candidate check could not stabilize within its attempt limit.
      * @throws \LibTmux\Exception\CommandFailed Inspect {@link \LibTmux\Exception\CommandFailed::diagnostics()} for tmux diagnostics.
+     * @throws \LibTmux\Exception\EndpointUnavailable No tmux server is running at the endpoint.
+     * @throws \LibTmux\Exception\TransportFailure tmux did not answer, or the call was cancelled or ran out of time.
      * @phpstan-impure
      */
     public function fetch(Pushdown $policy = Pushdown::Auto, ?Deadline $deadline = null, ?callable $cancelled = null): Selection
