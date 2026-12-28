@@ -43,11 +43,6 @@ function anchor(string $id): string
     return trim(strtolower(preg_replace('/[^A-Za-z0-9]+/', '-', str_replace('::$', '::property-', $id))), '-');
 }
 
-function siteUrl(string $path): string
-{
-    return "/php/$path";
-}
-
 /** Index exact headers and parameter spellings, including promoted properties and nested defaults. */
 function declarations(string $source): array
 {
@@ -217,9 +212,7 @@ function documentSymbol(array &$symbol, callable $resolve, array &$references, a
         if (str_starts_with($name, PACKAGE_SOURCE_URL)) {
             $file = substr($name, strlen(PACKAGE_SOURCE_URL));
             if (in_array($file, PACKAGE_SOURCE_DOCUMENTS, true)) {
-                $href = $installed ? "../$file" : siteUrl("reference/sources/$file/");
-
-                return '[' . ($label ?: '`' . basename($file) . '`') . '](' . $href . ')';
+                return '[' . ($label ?: '`' . basename($file) . '`') . '](' . ($installed ? "../$file" : $name) . ')';
             }
         }
         if (str_starts_with($name, 'https://')) {
@@ -261,7 +254,7 @@ function documentSymbol(array &$symbol, callable $resolve, array &$references, a
                 $file = 'examples/' . substr($path, strlen($root));
                 $package[] = 'Example [' . ($text ?: '`' . $file . '`') . '](../' . $file . ').';
                 $doc['examples'][] = ['lang' => 'php', 'code' => file_get_contents($path), 'intro' => $text ?: $file,
-                    'sourceUrl' => siteUrl("reference/sources/$file/")];
+                    'sourceUrl' => 'https://github.com/' . PACKAGE . '/blob/' . gitOutput('rev-parse', 'HEAD') . '/' . $file];
                 break;
             case '@see':
                 $package[] = 'See ' . $link($name, true) . ($text === '' ? '.' : ' ' . $inline($text, true));
