@@ -254,7 +254,7 @@ function documentSymbol(array &$symbol, callable $resolve, array &$references, a
                 $file = 'examples/' . substr($path, strlen($root));
                 $package[] = 'Example [' . ($text ?: '`' . $file . '`') . '](../' . $file . ').';
                 $doc['examples'][] = ['lang' => 'php', 'code' => file_get_contents($path), 'intro' => $text ?: $file,
-                    'sourceUrl' => 'https://github.com/' . PACKAGE . '/blob/' . gitOutput('rev-parse', 'HEAD') . '/' . $file];
+                    'sourceUrl' => $file];
                 break;
             case '@see':
                 $package[] = 'See ' . $link($name, true) . ($text === '' ? '.' : ' ' . $inline($text, true));
@@ -594,8 +594,12 @@ foreach (['docs/api.md' => markdown($symbols), 'docs/site/examples.md' => exampl
     }
 }
 if ($mode === '--native') {
+    $revision = gitOutput('rev-parse', 'HEAD');
     foreach ($symbols as &$symbol) {
         unset($symbol['packageDocumentation']);
+        foreach ($symbol['doc']['examples'] ?? [] as $index => $example) {
+            $symbol['doc']['examples'][$index]['sourceUrl'] = 'https://github.com/' . PACKAGE . "/blob/$revision/" . $example['sourceUrl'];
+        }
     }
     unset($symbol);
     $documentation = ['docs/site/getting-started.md', 'docs/site/examples.md', 'docs/fields.md', 'docs/api.md',
@@ -610,7 +614,7 @@ if ($mode === '--native') {
     foreach ($sources as $file => $source) {
         $inputs[] = ['path' => $file, 'sha256' => hash('sha256', $source)];
     }
-    $artifact = ['schema' => 1, 'repository' => PACKAGE, 'revision' => gitOutput('rev-parse', 'HEAD'), 'exporter' => [
+    $artifact = ['schema' => 1, 'repository' => PACKAGE, 'revision' => $revision, 'exporter' => [
         'path' => EXPORTER, 'revision' => gitOutput('log', '-1', '--format=%H', '--', EXPORTER),
         'sha256' => hash_file('sha256', EXPORTER), 'php' => PHP_VERSION,
     ], 'inputs' => $inputs, 'sources' => $sources, 'symbols' => array_values($symbols), 'fields' => $fields];
