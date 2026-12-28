@@ -9,6 +9,7 @@ use LibTmux\Format\Scalar;
 use Stringable;
 use UnexpectedValueException;
 
+/** A checked tmux ID: a prefix character and a number, such as `%1`. */
 abstract readonly class Id implements Stringable
 {
     protected const string PREFIX = '';

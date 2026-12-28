@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LibTmux\Transport;
 
+/** How a {@link \LibTmux\Server} runs commands. Pass your own to use another event loop or to record commands. */
 interface CommandRunner
 {
     /**

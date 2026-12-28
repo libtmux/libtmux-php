@@ -6,7 +6,11 @@ namespace LibTmux\Query;
 
 use LibTmux\Model\Observation;
 
-/** @template T of Observation */
+/**
+ * The base of the fields that a filter compares.
+ *
+ * @template T of Observation
+ */
 abstract readonly class Field
 {
     /** @param class-string<T> $model */

@@ -6,6 +6,7 @@ namespace LibTmux\Exception;
 
 use LibTmux\Transport\DispatchState;
 
+/** Cleanup reached its deadline while a child process was still running. */
 final class UnreapedChild extends TransportFailure
 {
     public function __construct(public readonly int $pid)

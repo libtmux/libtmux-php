@@ -7,6 +7,7 @@ namespace LibTmux\Model;
 use LibTmux\Support\TmuxVersion;
 use LibTmux\Snapshot;
 
+/** A pane, as one snapshot recorded it. Give its `ref` to {@link \LibTmux\Server::pane()} to send input or capture it. */
 final readonly class Pane extends Observation
 {
     public PaneId $id;

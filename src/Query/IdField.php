@@ -9,6 +9,8 @@ use LibTmux\Model\Id;
 use LibTmux\Model\Observation;
 
 /**
+ * A field that holds a tmux ID.
+ *
  * @template T of Observation
  * @template I of Id
  * @extends Field<T>

@@ -6,6 +6,7 @@ namespace LibTmux\Model;
 
 use LibTmux\Snapshot;
 
+/** A window at one index of one session. A window linked to two sessions has two links. */
 final readonly class WindowLink extends Observation
 {
     public WindowId $windowId;

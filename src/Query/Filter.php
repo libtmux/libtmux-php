@@ -8,7 +8,12 @@ use InvalidArgumentException;
 use LibTmux\Format\Catalogue;
 use LibTmux\Model\Observation;
 
-/** @template T of object */
+/**
+ * A reusable condition on one kind of snapshot object. Combine conditions with {@link self::and()}, {@link self::or()} and
+ * {@link self::not()}, then select with {@link Selection::matching()}.
+ *
+ * @template T of object
+ */
 final readonly class Filter
 {
     /**

@@ -9,6 +9,7 @@ use LibTmux\Exception\Cancelled;
 use LibTmux\Exception\CancelledBeforeDispatch;
 use LibTmux\Exception\TimedOut;
 
+/** The time by which an operation and every command it sends must finish. */
 final readonly class Deadline
 {
     private function __construct(private float $expiresAt) {}

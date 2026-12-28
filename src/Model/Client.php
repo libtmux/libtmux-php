@@ -6,6 +6,7 @@ namespace LibTmux\Model;
 
 use LibTmux\Snapshot;
 
+/** A tmux client, as one snapshot recorded it. */
 final readonly class Client extends Observation
 {
     public string $name;

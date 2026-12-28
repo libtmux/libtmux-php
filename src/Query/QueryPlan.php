@@ -7,6 +7,7 @@ namespace LibTmux\Query;
 use LibTmux\Format\Catalogue;
 use LibTmux\Model\Pane;
 
+/** How a pane query will run: the condition tmux evaluates, and the condition left for PHP. */
 final readonly class QueryPlan
 {
     /**

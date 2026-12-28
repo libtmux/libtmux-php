@@ -6,6 +6,7 @@ namespace LibTmux\Transport;
 
 use InvalidArgumentException;
 
+/** A program and its arguments, run in a pane without a shell. */
 final readonly class Program
 {
     /** @param non-empty-list<string> $arguments */

@@ -7,6 +7,7 @@ namespace LibTmux\Model;
 use LibTmux\Format\LayoutParser;
 use UnexpectedValueException;
 
+/** A window layout: tmux's own string, and the tree of cells it describes. */
 final readonly class Layout
 {
     public ?LayoutCell $tiledRoot;

@@ -41,6 +41,10 @@ use LibTmux\Transport\SocketLease;
 use LibTmux\Transport\SyncCommandRunner;
 use Throwable;
 
+/**
+ * A connection to one tmux server. Start a private server with {@link self::createPrivate()}, or use a running one
+ * through {@link self::connect()}. Call {@link self::close()} when you finish with either.
+ */
 final class Server
 {
     use ReadsSnapshots;

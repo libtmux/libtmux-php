@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LibTmux\Transport;
 
+/** A key that {@link \LibTmux\PaneTarget::sendKeys()} sends by name. */
 enum Key: string
 {
     case Enter = 'Enter';

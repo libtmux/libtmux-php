@@ -14,6 +14,8 @@ use Traversable;
 use UnexpectedValueException;
 
 /**
+ * A typed list of snapshot objects, in the order they were observed. Narrow it, then read one object or all of them.
+ *
  * @template T of object
  * @implements IteratorAggregate<int, T>
  */

@@ -19,7 +19,11 @@ use LibTmux\Model\WindowLink;
 use LibTmux\Query\Selection;
 use UnexpectedValueException;
 
-/** @phpstan-type Row array<string, string|int|bool|null> */
+/**
+ * An immutable record of a server's sessions, windows, panes and clients, read together.
+ *
+ * @phpstan-type Row array<string, string|int|bool|null>
+ */
 final readonly class Snapshot
 {
     /** @var array<string, Session> */

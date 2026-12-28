@@ -7,6 +7,7 @@ namespace LibTmux\Transport;
 use Closure;
 use InvalidArgumentException;
 
+/** How much output a command may return, and callbacks that receive the output as it arrives. */
 final readonly class OutputPolicy
 {
     /** @var (Closure(string): void)|null */

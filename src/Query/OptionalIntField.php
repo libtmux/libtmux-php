@@ -7,6 +7,8 @@ namespace LibTmux\Query;
 use LibTmux\Model\Observation;
 
 /**
+ * A whole number that can be absent, such as the exit status of a pane.
+ *
  * @template T of Observation
  * @extends IntField<T>
  */
