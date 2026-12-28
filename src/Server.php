@@ -146,7 +146,9 @@ final class Server
     }
 
     /**
-     * Run one tmux command and return its standard output. The library accepts these commands and forms:
+     * Run one tmux command and return its standard output.
+     *
+     * The library accepts these commands and forms:
      *
      * - `list-sessions` and `list-clients`, alone or with `-F` and a format.
      * - `list-windows` and `list-panes`, alone, with `-F` and a format, or with `-a -F` and a format.

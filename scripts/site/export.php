@@ -210,7 +210,7 @@ function docBlocks(string $raw): array
 function parameterTag(string $raw, string $name): ?array
 {
     foreach (docBlocks($raw) as $block) {
-        if (preg_match('/^@param\s+([^$]+?)\s+\$' . preg_quote($name, '/') . '\b(.*)$/s', $block, $match)) {
+        if (preg_match('/^@param\s+([^$]+?)\s+(?:\.{3})?\$' . preg_quote($name, '/') . '\b(.*)$/s', $block, $match)) {
             return preg_replace('/\s*\n\s*/', ' ', [$match[1], trim($match[2])]);
         }
     }
@@ -253,6 +253,12 @@ function documentSymbol(array &$symbol, callable $resolve, array &$references, a
         static fn(array $hit): string => $link($hit[1], $installed, $hit[2] ?? null),
         $text,
     );
+    foreach ($signature['params'] as &$param) {
+        if (isset($param['doc'])) {
+            $param['doc'] = $inline($param['doc'], false);
+        }
+    }
+    unset($param);
     if ($description !== '') {
         [$summary, $body] = array_pad(preg_split('/\n\s*\n/', $description, 2), 2, '');
         $doc['summary'] = $inline($summary, false);
@@ -403,7 +409,8 @@ function publicSymbols(string $root, array $sources): array
                     }
                     $tag = parameterTag($doc, $p->name);
                     if ($tag !== null) {
-                        $param['doc'] = '`' . $tag[0] . '` ' . $tag[1];
+                        // The site shows the declared type beside the name.
+                        $param['doc'] = trim(($tag[0] === $pType ? '' : '`' . $tag[0] . '` ') . $tag[1]);
                     }
                     $signature['params'][] = $param;
                 }
