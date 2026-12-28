@@ -141,6 +141,32 @@ final class ReferenceTest extends TestCase
         }
     }
 
+    public function testTheSiteShowsProgramsThatLoadTheApplicationsAutoloader(): void
+    {
+        $scratch = self::exporterCopy();
+        try {
+            foreach ([['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'probe']] as $arguments) {
+                (new Process(['git', ...$arguments], $scratch))->mustRun();
+            }
+            (new Process([PHP_BINARY, "$scratch/scripts/site/export.php", '--native'], $scratch))->mustRun();
+            $export = json_decode((string) file_get_contents("$scratch/build/site/api.json"), true, flags: JSON_THROW_ON_ERROR);
+            self::assertIsArray($export);
+            self::assertIsArray($export['symbols']);
+            $programs = array_filter(array_map(
+                static fn(array $doc): array => array_column(is_array($doc['examples'] ?? null) ? $doc['examples'] : [], 'code'),
+                array_filter(array_column($export['symbols'], 'doc'), is_array(...)),
+            ));
+            self::assertNotSame([], $programs);
+            foreach (array_merge(...$programs) as $program) {
+                self::assertIsString($program);
+                self::assertStringContainsString("require __DIR__ . '/vendor/autoload.php';", $program);
+                self::assertStringNotContainsString('bootstrap.php', $program);
+            }
+        } finally {
+            (new Process(['rm', '-r', '-f', '--', $scratch]))->mustRun();
+        }
+    }
+
     public function testTheSiteReadsTypeAndDeprecationTagsAsText(): void
     {
         $scratch = self::exporterCopy();

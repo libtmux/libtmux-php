@@ -281,7 +281,9 @@ function documentSymbol(array &$symbol, callable $resolve, array &$references, a
                 }
                 $file = 'examples/' . substr($path, strlen($root));
                 $package[] = 'Example [' . ($text ?: '`' . $file . '`') . '](../' . $file . ').';
-                $doc['examples'][] = ['lang' => 'php', 'code' => file_get_contents($path), 'intro' => $text ?: $file,
+                // A reader saves the program in an application, where Composer's autoloader is.
+                $code = str_replace("require __DIR__ . '/bootstrap.php';", "require __DIR__ . '/vendor/autoload.php';", file_get_contents($path));
+                $doc['examples'][] = ['lang' => 'php', 'code' => $code, 'intro' => $text ?: $file,
                     'sourceUrl' => $file];
                 break;
             case '@see':
@@ -593,7 +595,8 @@ function examplesGuide(): string
     if (array_diff_key($recipes, $titles)) {
         throw new RuntimeException('Every tested recipe needs a section in the examples guide.');
     }
-    $text = "# Run the PHP examples\n\nRun these programs from `vendor/libtmux/libtmux-php` in a Composer application, or from the root of a source checkout. Each one creates and closes a private tmux server.\n";
+    $text = "# Run the PHP examples\n\nRun these programs from `vendor/libtmux/libtmux-php` in a Composer application, or from the root of a source checkout. Each one creates and closes a private tmux server.\n\n"
+        . "`examples/bootstrap.php` finds Composer's autoloader for them. In your own program, require `vendor/autoload.php`.\n";
     foreach ($recipes as $file => $stdout) {
         if (!is_file("examples/$file") || !is_string($stdout)) {
             throw new RuntimeException("Missing example or expected output for $file.");

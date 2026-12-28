@@ -41,6 +41,7 @@ final readonly class Layout
      *
      * @param string $bytes The layout, as `window_layout` reports it.
      * @param bool $modern Also accept the format of tmux 3.8, which can hold floating panes.
+     * @throws UnexpectedValueException The string is not a valid layout, or its checksum differs.
      * @example ../../examples/layout.php
      */
     public static function parse(string $bytes, bool $modern = false): self

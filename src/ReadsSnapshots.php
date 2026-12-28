@@ -28,6 +28,7 @@ trait ReadsSnapshots
      * @param bool $partial Return what was read when membership keeps changing, instead of throwing.
      * @param list<string> $omit Fields to leave out: `pane_dead_status`, `window_zoomed_flag` or `window_visible_layout`.
      *     Reading one that was left out throws `UnloadedField`.
+     * @throws InvalidArgumentException `$omit` names a field that cannot be left out.
      * @throws IncompleteSnapshot Use partial: true to inspect {@link Snapshot::$diagnostics} and the observed rows after those attempts.
      * @throws \UnexpectedValueException A floating pane is open on a tmux 3.7 release. Close it, or use tmux 3.8.
      * @see Snapshot::panes()

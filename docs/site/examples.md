@@ -2,6 +2,8 @@
 
 Run these programs from `vendor/libtmux/libtmux-php` in a Composer application, or from the root of a source checkout. Each one creates and closes a private tmux server.
 
+`examples/bootstrap.php` finds Composer's autoloader for them. In your own program, require `vendor/autoload.php`.
+
 ## Start a private server
 
 [Open `examples/quickstart.php`](../../examples/quickstart.php)
