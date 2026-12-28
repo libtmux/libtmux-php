@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+The guides, examples and API reference are on
+[libtmux.org/php](https://libtmux.org/php/).
+
 ## libtmux-php 0.0.1-alpha.1 (2026-12-05)
 
 The PHP library is available under the [MIT License](LICENSE).

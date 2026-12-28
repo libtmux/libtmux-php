@@ -132,6 +132,17 @@ scripts. [Peer qualification](../scripts/interop/README.md)
 `php scripts/site/export.php --write` and commit the result.
 `composer docs:api` checks both files for drift.
 
+### Publish the documentation
+
+Each push to master publishes the guides, examples and reference at
+[libtmux.org/php](https://libtmux.org/php/). libtmux/docs builds them, at the
+commit that [`docs.yml`](workflows/docs.yml) pins. A pull request builds the
+same pages without publishing, so a broken guide link or export fails there.
+
+It also fails when a new public name has no version. End the PHPDoc text of the
+new type or member with a paragraph such as `versionadded: 1.2.0`, naming the
+release that will add it.
+
 ## Pull requests
 
 Keep one subject per change. Describe what a contributor or caller can
