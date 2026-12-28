@@ -18,7 +18,8 @@ final readonly class Filter
 {
     /**
      * @internal
-     * @param class-string<T> $model
+     * @param class-string<T> $model The class of the objects that the filter tests.
+     * @param Expression $expression The condition that {@link self::matches()} evaluates and {@link FilterCodec} saves.
      */
     public function __construct(public string $model, public Expression $expression)
     {
@@ -28,6 +29,8 @@ final readonly class Filter
     }
 
     /**
+     * Match when every filter matches. With no filters, every object of the model matches.
+     *
      * @template M of Observation
      * @param class-string<M> $model
      * @param Filter<M> ...$filters
@@ -41,6 +44,8 @@ final readonly class Filter
     }
 
     /**
+     * Match when at least one filter matches. With no filters, nothing matches.
+     *
      * @template M of Observation
      * @param class-string<M> $model
      * @param Filter<M> ...$filters
@@ -54,6 +59,8 @@ final readonly class Filter
     }
 
     /**
+     * Match when this filter and all the others match.
+     *
      * @param self<T> ...$others
      * @return self<T>
      */
@@ -63,6 +70,8 @@ final readonly class Filter
     }
 
     /**
+     * Match when this filter or any of the others matches.
+     *
      * @param self<T> ...$others
      * @return self<T>
      */
@@ -71,7 +80,11 @@ final readonly class Filter
         return $this->join('or', array_values($others));
     }
 
-    /** @return self<T> */
+    /**
+     * Match the objects that this filter rejects.
+     *
+     * @return self<T>
+     */
     public function not(): self
     {
         return new self($this->model, Expression::group($this->expression->model, 'not', [$this->expression]));
@@ -91,7 +104,11 @@ final readonly class Filter
         return new self($this->model, Expression::group($this->expression->model, $operator, $expressions));
     }
 
-    /** @param T $row */
+    /**
+     * Return whether the object matches. An object of another class throws `InvalidArgumentException`.
+     *
+     * @param T $row
+     */
     public function matches(object $row): bool
     {
         if (!$row instanceof Observation) {

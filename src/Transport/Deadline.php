@@ -26,6 +26,7 @@ final readonly class Deadline
         return new self(hrtime(true) / 1_000_000_000 + $seconds);
     }
 
+    /** Return the seconds that are left, or 0.0 after the deadline. */
     public function remainingSeconds(): float
     {
         return max(0.0, $this->expiresAt - hrtime(true) / 1_000_000_000);

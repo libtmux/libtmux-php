@@ -10,6 +10,11 @@ use RuntimeException;
 /** A PCRE pattern with its delimiters, checked when you create it. */
 final readonly class PcrePattern
 {
+    /**
+     * Check the pattern. An invalid one throws `InvalidArgumentException`.
+     *
+     * @param string $pattern The pattern with its delimiters and modifiers, such as `/^vim$/i`.
+     */
     public function __construct(public string $pattern)
     {
         if (@preg_match($pattern, '') === false) {
@@ -17,6 +22,10 @@ final readonly class PcrePattern
         }
     }
 
+    /**
+     * Return whether the pattern matches the bytes. It throws `RuntimeException` when PCRE cannot evaluate them, such
+     * as invalid UTF-8 with the `u` modifier.
+     */
     public function matches(string $bytes): bool
     {
         $matched = preg_match($this->pattern, $bytes);

@@ -11,10 +11,17 @@ use LibTmux\Support\TmuxVersion;
 /** A physical window, as one snapshot recorded it. Several sessions can show it through their window links. */
 final readonly class Window extends Observation
 {
+    /** The window's ID. tmux keeps it for the life of the window. */
     public WindowId $id;
-    /** @see \LibTmux\Server::linkObservedWindow() */
+    /**
+     * A reference to this window on this tmux server.
+     *
+     * @see \LibTmux\Server::linkObservedWindow()
+     */
     public WindowRef $ref;
+    /** The window's name when the snapshot was taken. */
     public string $name;
+    /** How the window is split when no pane is zoomed. See {@link self::visibleLayout()} for what is on screen. */
     public Layout $layout;
 
     /**

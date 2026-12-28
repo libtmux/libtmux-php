@@ -211,6 +211,7 @@ final class OutputSubscription
         $this->connection?->finishIfClosed();
     }
 
+    /** End the subscription if it is still open. */
     public function __destruct()
     {
         $this->end();

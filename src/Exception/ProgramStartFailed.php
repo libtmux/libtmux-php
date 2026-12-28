@@ -15,6 +15,9 @@ final class ProgramStartFailed extends TransportFailure
 {
     /**
      * @internal
+     * @param string $operationToken Identifies the launch. Its private session is named `libtmux-job-<token>`.
+     * @param DispatchState $staging How far tmux got with creating the private session.
+     * @param DispatchState $program How far the program got. `NotStarted` means that it was not released to run.
      * @param Closure(Deadline, (callable(): bool)|null): ?ProgramJob $recovery
      */
     public function __construct(

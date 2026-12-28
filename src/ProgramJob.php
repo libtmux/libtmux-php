@@ -13,7 +13,10 @@ use LibTmux\Transport\ProgramExecution;
  */
 final readonly class ProgramJob
 {
-    /** @internal */
+    /**
+     * @internal
+     * @param PaneTarget $pane The pane that runs the program. Use it to send input or read the screen.
+     */
     public function __construct(public PaneTarget $pane, private ProgramExecution $execution) {}
 
     /**

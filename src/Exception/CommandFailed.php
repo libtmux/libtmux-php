@@ -9,6 +9,7 @@ use LibTmux\Transport\DispatchState;
 /** The tmux client replied with an unsuccessful status. Inspect {@link self::diagnostics()} for stdout and stderr. */
 final class CommandFailed extends TransportFailure
 {
+    /** Created by {@link \LibTmux\Server} from an unsuccessful reply. */
     public function __construct(
         string $message,
         int $exitCode,
@@ -20,7 +21,11 @@ final class CommandFailed extends TransportFailure
         parent::__construct($message, $dispatch, $exitCode, $terminationSignal);
     }
 
-    /** @return array{stdout: string, stderr: string} */
+    /**
+     * Return what the failed command wrote to stdout and stderr.
+     *
+     * @return array{stdout: string, stderr: string}
+     */
     public function diagnostics(): array
     {
         return ['stdout' => $this->stdout, 'stderr' => $this->stderr];

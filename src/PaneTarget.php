@@ -22,10 +22,13 @@ use LibTmux\Transport\ShellCommand;
 /** A pane selected for an explicit operation on a server. */
 final readonly class PaneTarget
 {
+    /** The ID of the pane. */
     public PaneId $id;
 
     /**
      * @internal
+     * @param PaneId|PaneRef $target The ID or observed reference that selects the pane. A reference is checked before
+     *     each operation.
      * @param Closure(non-empty-list<string>, Deadline, (callable(): bool)|null, bool=): ActionReply $dispatch
      * @param Closure(PaneRef): self $bind
      */

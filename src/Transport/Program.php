@@ -9,7 +9,10 @@ use InvalidArgumentException;
 /** A program and its arguments, run in a pane without a shell. */
 final readonly class Program
 {
-    /** @param non-empty-list<string> $arguments */
+    /**
+     * @param non-empty-list<string> $arguments The argument list for tmux. A program without arguments starts through
+     *     `/usr/bin/env`.
+     */
     private function __construct(public array $arguments) {}
 
     /**

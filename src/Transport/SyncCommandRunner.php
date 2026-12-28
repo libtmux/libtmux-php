@@ -14,6 +14,7 @@ class SyncCommandRunner implements ScopedCommandRunner
     /** @internal */
     public readonly ProcessScope $processes;
 
+    /** Create a runner. You can pass the same one to several servers. */
     final public function __construct()
     {
         $this->processes = new ProcessScope();
@@ -25,7 +26,11 @@ class SyncCommandRunner implements ScopedCommandRunner
         return new static();
     }
 
-    /** @throws TransportFailure Inspect the dispatch state when a child could not start or complete its reply. */
+    /**
+     * Run one command and block until it ends. {@link CommandRunner::run()} describes the arguments.
+     *
+     * @throws TransportFailure Inspect the dispatch state when a child could not start or complete its reply.
+     */
     public function run(
         array $argv,
         Deadline $deadline,

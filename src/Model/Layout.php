@@ -10,10 +10,24 @@ use UnexpectedValueException;
 /** A window layout: tmux's own string, and the tree of cells it describes. */
 final readonly class Layout
 {
+    /**
+     * The tree without its floating panes, or null when every pane floats.
+     * A split that is left with one cell is replaced by that cell.
+     */
     public ?LayoutCell $tiledRoot;
-    /** @var list<LayoutCell> Floating cells from front to back. */
+    /**
+     * The cells of the floating panes, from front to back. Empty when every pane is tiled.
+     *
+     * @var list<LayoutCell>
+     */
     public array $floating;
 
+    /**
+     * Created by {@link self::parse()}.
+     *
+     * @param string $raw The layout string that the tree was read from.
+     * @param LayoutCell $root The outermost cell of the tree, with floating panes included.
+     */
     public function __construct(public string $raw, public LayoutCell $root)
     {
         $floating = [];
