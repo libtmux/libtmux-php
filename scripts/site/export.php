@@ -43,14 +43,6 @@ function anchor(string $id): string
     return trim(strtolower(preg_replace('/[^A-Za-z0-9]+/', '-', str_replace('::$', '::property-', $id))), '-');
 }
 
-function siteUrl(string $path): string
-{
-    $locale = rawurlencode(getenv('LIBTMUX_DOCS_LOCALE') ?: 'en');
-    $version = rawurlencode(getenv('LIBTMUX_DOCS_VERSION') ?: 'latest');
-
-    return "/$locale/php/$version/$path";
-}
-
 /** Index exact headers and parameter spellings, including promoted properties and nested defaults. */
 function declarations(string $source): array
 {
@@ -202,7 +194,7 @@ function resolveSymbol(string $name, array $owner, array $symbols): ?string
     return null;
 }
 
-/** Keep PHPDoc prose and source annotations available to regular Markdown and the private renderer. */
+/** Keep PHPDoc prose and source annotations available to regular Markdown and libtmux.org. */
 function documentSymbol(array &$symbol, callable $resolve, array &$references, array $recipes): string
 {
     $raw = $symbol['nativeDocumentation'][0];
@@ -220,9 +212,7 @@ function documentSymbol(array &$symbol, callable $resolve, array &$references, a
         if (str_starts_with($name, PACKAGE_SOURCE_URL)) {
             $file = substr($name, strlen(PACKAGE_SOURCE_URL));
             if (in_array($file, PACKAGE_SOURCE_DOCUMENTS, true)) {
-                $href = $installed ? "../$file" : siteUrl("reference/sources/$file/");
-
-                return '[' . ($label ?: '`' . basename($file) . '`') . '](' . $href . ')';
+                return '[' . ($label ?: '`' . basename($file) . '`') . '](' . ($installed ? "../$file" : $name) . ')';
             }
         }
         if (str_starts_with($name, 'https://')) {
@@ -264,7 +254,7 @@ function documentSymbol(array &$symbol, callable $resolve, array &$references, a
                 $file = 'examples/' . substr($path, strlen($root));
                 $package[] = 'Example [' . ($text ?: '`' . $file . '`') . '](../' . $file . ').';
                 $doc['examples'][] = ['lang' => 'php', 'code' => file_get_contents($path), 'intro' => $text ?: $file,
-                    'sourceUrl' => siteUrl("reference/sources/$file/")];
+                    'sourceUrl' => $file];
                 break;
             case '@see':
                 $package[] = 'See ' . $link($name, true) . ($text === '' ? '.' : ' ' . $inline($text, true));
@@ -604,8 +594,12 @@ foreach (['docs/api.md' => markdown($symbols), 'docs/site/examples.md' => exampl
     }
 }
 if ($mode === '--native') {
+    $revision = gitOutput('rev-parse', 'HEAD');
     foreach ($symbols as &$symbol) {
         unset($symbol['packageDocumentation']);
+        foreach ($symbol['doc']['examples'] ?? [] as $index => $example) {
+            $symbol['doc']['examples'][$index]['sourceUrl'] = 'https://github.com/' . PACKAGE . "/blob/$revision/" . $example['sourceUrl'];
+        }
     }
     unset($symbol);
     $documentation = ['docs/site/getting-started.md', 'docs/site/examples.md', 'docs/fields.md', 'docs/api.md',
@@ -620,7 +614,7 @@ if ($mode === '--native') {
     foreach ($sources as $file => $source) {
         $inputs[] = ['path' => $file, 'sha256' => hash('sha256', $source)];
     }
-    $artifact = ['schema' => 1, 'repository' => PACKAGE, 'revision' => gitOutput('rev-parse', 'HEAD'), 'exporter' => [
+    $artifact = ['schema' => 1, 'repository' => PACKAGE, 'revision' => $revision, 'exporter' => [
         'path' => EXPORTER, 'revision' => gitOutput('log', '-1', '--format=%H', '--', EXPORTER),
         'sha256' => hash_file('sha256', EXPORTER), 'php' => PHP_VERSION,
     ], 'inputs' => $inputs, 'sources' => $sources, 'symbols' => array_values($symbols), 'fields' => $fields];

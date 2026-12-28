@@ -122,14 +122,21 @@ checks its drift and API links. [Optional features][optional] · [Capability cla
 Run `php scripts/benchmark.php` separately to compare individually issued
 commands with the same batched workload. It reports elapsed time, tmux
 client calls, replies, ordered selections, linked rows and teardown.
-Qualification instructions for the peer profiles and the private
-versioned site live with their scripts. [Peer qualification](../scripts/interop/README.md) · [Site qualification](../scripts/site/qualify.sh)
+Qualification instructions for the peer profiles live with their
+scripts. [Peer qualification](../scripts/interop/README.md)
+
+### Update the API reference
+
+`docs/api.md` and `docs/site/examples.md` are generated from the PHPDoc in
+`src/` and the programs in `examples/`. After editing either, run
+`php scripts/site/export.php --write` and commit the result.
+`composer docs:api` checks both files for drift.
 
 ## Pull requests
 
 Keep one subject per change. Describe what a contributor or caller can
 observe and list the checks you ran. Follow the [writing guide](WRITING.md)
-for commit messages. Send port changes to the private organization
+for commit messages. Send port changes to the organization
 repository on `origin`. The personal remote is independent and stays empty.
 
 [vfox]: https://github.com/jdx/vfox-php#readme
