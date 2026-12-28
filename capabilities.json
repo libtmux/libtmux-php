@@ -8,7 +8,7 @@
         {
             "id": "pane-output",
             "name": "Observe pane output",
-            "summary": "Read pane bytes with a session control client on a matching qualified release.",
+            "summary": "Read pane output as it is written. The tmux client and server must be the same release: 3.7, 3.7a or 3.8.",
             "since": "3.7",
             "clientDaemonPairs": [
                 [
