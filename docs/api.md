@@ -5097,7 +5097,7 @@ public function __destruct()
 
 Close the handle if it is still open. Only [`self::close()`](#libtmux-server-close) reports a failed cleanup.
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L476)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L478)
 
 <a id="libtmux-server-batch"></a>
 
@@ -5143,7 +5143,7 @@ Example [`examples/ownership.php`](../examples/ownership.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L449)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L451)
 
 <a id="libtmux-server-connect"></a>
 
@@ -5364,7 +5364,9 @@ Example [`examples/query-plan.php`](../examples/query-plan.php).
 public function raw(array $arguments, ?Deadline $deadline = null, ?callable $cancelled = null): string
 ```
 
-Run one tmux command and return its standard output. The library accepts these commands and forms:
+Run one tmux command and return its standard output.
+
+The library accepts these commands and forms:
 
 - `list-sessions` and `list-clients`, alone or with `-F` and a format.
 - `list-windows` and `list-panes`, alone, with `-F` and a format, or with `-a -F` and a format.
@@ -5394,7 +5396,7 @@ Throws [`TransportFailure`](#libtmux-exception-transportfailure). Inspect [`Tran
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/Server.php#L172)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/Server.php#L174)
 
 <a id="libtmux-server-snapshot"></a>
 
