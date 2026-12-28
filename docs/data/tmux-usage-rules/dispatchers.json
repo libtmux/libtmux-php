@@ -1,0 +1,120 @@
+[
+  {
+    "port": "php",
+    "name": "guardedCommand",
+    "why": "Sends the argument list it is given to the server, inside the guard that refuses a changed daemon or pane.",
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "private function guardedCommand("
+        ],
+        "reaches": [
+          {
+            "at": "src/Server.php",
+            "has": [
+              "$this->runner->run($argv, $deadline"
+            ],
+            "calls": "run",
+            "on": "SyncCommandRunner",
+            "within": "guardedCommand"
+          },
+          {
+            "at": "src/Transport/SyncCommandRunner.php",
+            "has": [
+              "$this->processes->run("
+            ],
+            "calls": "run",
+            "on": "ProcessScope",
+            "within": "run"
+          },
+          {
+            "at": "src/Transport/ProcessScope.php",
+            "has": [
+              "$this->spawn($argv, $deadline, $environment, $stdin"
+            ],
+            "calls": "spawn",
+            "within": "run"
+          },
+          {
+            "at": "src/Transport/ProcessScope.php",
+            "has": [
+              "new ChildProcess("
+            ],
+            "calls": "ChildProcess",
+            "within": "spawn"
+          },
+          {
+            "at": "src/Transport/ChildProcess.php",
+            "has": [
+              "proc_open($argv,"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "name": "listing",
+    "why": "Sends a list command and returns its output.",
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "private function listing("
+        ],
+        "reaches": [
+          {
+            "at": "src/Server.php",
+            "has": [
+              "$this->guardedCommand($arguments, $identity"
+            ],
+            "calls": "guardedCommand",
+            "within": "listing"
+          },
+          {
+            "at": "src/Server.php",
+            "has": [
+              "$this->runner->run($argv, $deadline"
+            ],
+            "calls": "run",
+            "on": "SyncCommandRunner",
+            "within": "guardedCommand"
+          },
+          {
+            "at": "src/Transport/SyncCommandRunner.php",
+            "has": [
+              "$this->processes->run("
+            ],
+            "calls": "run",
+            "on": "ProcessScope",
+            "within": "run"
+          },
+          {
+            "at": "src/Transport/ProcessScope.php",
+            "has": [
+              "$this->spawn($argv, $deadline, $environment, $stdin"
+            ],
+            "calls": "spawn",
+            "within": "run"
+          },
+          {
+            "at": "src/Transport/ProcessScope.php",
+            "has": [
+              "new ChildProcess("
+            ],
+            "calls": "ChildProcess",
+            "within": "spawn"
+          },
+          {
+            "at": "src/Transport/ChildProcess.php",
+            "has": [
+              "proc_open($argv,"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

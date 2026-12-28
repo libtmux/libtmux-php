@@ -1,0 +1,1368 @@
+[
+  {
+    "port": "php",
+    "symbol": "LibTmux\\PaneTarget::capture",
+    "command": "capture-pane",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/PaneTarget.php",
+        "has": [
+          "($this->dispatch)(['capture-pane', '-p'"
+        ],
+        "in": "LibTmux\\PaneTarget::capture"
+      },
+      {
+        "at": "src/TargetsPanes.php",
+        "has": [
+          "$this->guardedCommand($arguments, $identity"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\PaneTarget::sendText",
+    "command": "send-keys",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/PaneTarget.php",
+        "has": [
+          "['send-keys', '-H'"
+        ],
+        "in": "LibTmux\\PaneTarget::sendText"
+      },
+      {
+        "at": "src/TargetsPanes.php",
+        "has": [
+          "$this->guardedCommand($arguments, $identity"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\PaneTarget::sendKeys",
+    "command": "send-keys",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/PaneTarget.php",
+        "has": [
+          "['send-keys', '-t'"
+        ],
+        "in": "LibTmux\\PaneTarget::sendKeys"
+      },
+      {
+        "at": "src/TargetsPanes.php",
+        "has": [
+          "$this->guardedCommand($arguments, $identity"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\PaneTarget::splitHorizontal",
+    "command": "split-window",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/PaneTarget.php",
+        "has": [
+          "['split-window', '-d', '-h'"
+        ],
+        "in": "LibTmux\\PaneTarget::splitHorizontal"
+      },
+      {
+        "at": "src/TargetsPanes.php",
+        "has": [
+          "$this->guardedCommand($arguments, $identity"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\PaneTarget::waitForText",
+    "command": "capture-pane",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/PaneTarget.php",
+        "has": [
+          "$this->capture(joinWrapped: true"
+        ],
+        "in": "LibTmux\\PaneTarget::waitForText"
+      },
+      {
+        "at": "src/TargetsPanes.php",
+        "has": [
+          "$this->guardedCommand($arguments, $identity"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\PaneTarget::waitForText",
+    "command": "display-message",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/PaneTarget.php",
+        "has": [
+          "['display-message', '-p'"
+        ],
+        "in": "LibTmux\\PaneTarget::waitForText"
+      },
+      {
+        "at": "src/TargetsPanes.php",
+        "has": [
+          "$this->guardedCommand($arguments, $identity"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::snapshot",
+    "command": "list-windows",
+    "scope": "server",
+    "evidence": [
+      {
+        "at": "src/ReadsSnapshots.php",
+        "has": [
+          "'list-windows' => new Projection("
+        ],
+        "in": "LibTmux\\Server::snapshot"
+      },
+      {
+        "at": "src/ReadsSnapshots.php",
+        "has": [
+          "? ['-a'] : []"
+        ],
+        "in": "LibTmux\\Server::snapshot"
+      }
+    ],
+    "when": "the server has a session"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::snapshot",
+    "command": "list-panes",
+    "scope": "server",
+    "evidence": [
+      {
+        "at": "src/ReadsSnapshots.php",
+        "has": [
+          "'list-panes' => new Projection("
+        ],
+        "in": "LibTmux\\Server::snapshot"
+      },
+      {
+        "at": "src/ReadsSnapshots.php",
+        "has": [
+          "? ['-a'] : []"
+        ],
+        "in": "LibTmux\\Server::snapshot"
+      }
+    ],
+    "when": "the server has a session"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::snapshot",
+    "command": "list-clients",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/ReadsSnapshots.php",
+        "has": [
+          "'list-clients' => new Projection("
+        ],
+        "in": "LibTmux\\Server::snapshot"
+      }
+    ],
+    "when": "the server has a session"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Query\\PaneQuery::fetch",
+    "command": "list-panes",
+    "scope": "server",
+    "evidence": [
+      {
+        "at": "src/PlansQueries.php",
+        "has": [
+          "$this->snapshot($deadline, $cancelled)"
+        ],
+        "within": "fetchPanes"
+      },
+      {
+        "at": "src/PlansQueries.php",
+        "has": [
+          "['list-panes', '-a', '-f'"
+        ],
+        "within": "fetchPanes"
+      },
+      {
+        "at": "src/PlansQueries.php",
+        "has": [
+          "new PaneQuery($this->fetchPanes(...))"
+        ]
+      },
+      {
+        "at": "src/Query/PaneQuery.php",
+        "has": [
+          "($this->execute)("
+        ],
+        "in": "LibTmux\\Query\\PaneQuery::fetch"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::startProgram",
+    "command": "new-session",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "['new-session', '-d'"
+        ],
+        "within": "start"
+      },
+      {
+        "at": "src/RunsPrograms.php",
+        "has": [
+          "$execution->start($program"
+        ],
+        "in": "LibTmux\\Server::startProgram"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::startProgram",
+    "command": "respawn-pane",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "['respawn-pane', '-k'"
+        ],
+        "within": "start"
+      },
+      {
+        "at": "src/RunsPrograms.php",
+        "has": [
+          "$execution->start($program"
+        ],
+        "in": "LibTmux\\Server::startProgram"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::watchOutput",
+    "command": "attach-session",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/Transport/ControlConnection.php",
+        "has": [
+          "'-C', 'attach-session'"
+        ]
+      },
+      {
+        "at": "src/PerformsActions.php",
+        "has": [
+          "$connection->subscribe("
+        ],
+        "in": "LibTmux\\Server::watchOutput"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\ProgramJob::wait",
+    "command": "display-message",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "['display-message', '-p', '-t', $target, self::STATUS]"
+        ],
+        "within": "wait"
+      },
+      {
+        "at": "src/ProgramJob.php",
+        "has": [
+          "$this->execution->wait("
+        ],
+        "in": "LibTmux\\ProgramJob::wait"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\ProgramJob::wait",
+    "command": "capture-pane",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "['capture-pane', '-p', '-J', '-t', $target]"
+        ],
+        "within": "capture"
+      },
+      {
+        "at": "src/ProgramJob.php",
+        "has": [
+          "$this->execution->wait("
+        ],
+        "in": "LibTmux\\ProgramJob::wait"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\ProgramJob::close",
+    "command": "kill-session",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "['kill-session', '-t'"
+        ],
+        "within": "killOwnedSession"
+      },
+      {
+        "at": "src/ProgramJob.php",
+        "has": [
+          "$this->execution->remove()"
+        ],
+        "in": "LibTmux\\ProgramJob::close"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\PaneTarget::capture",
+    "command": "run-shell",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "'run-shell', '-C', $format"
+        ],
+        "within": "observeDaemon"
+      },
+      {
+        "at": "src/TargetsPanes.php",
+        "has": [
+          "default => $this->observeDaemon($deadline, $cancelled)"
+        ]
+      },
+      {
+        "at": "src/PaneTarget.php",
+        "has": [
+          "($this->dispatch)(['capture-pane', '-p'"
+        ],
+        "in": "LibTmux\\PaneTarget::capture"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\PaneTarget::sendText",
+    "command": "run-shell",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "'run-shell', '-C', $format"
+        ],
+        "within": "observeDaemon"
+      },
+      {
+        "at": "src/TargetsPanes.php",
+        "has": [
+          "default => $this->observeDaemon($deadline, $cancelled)"
+        ]
+      },
+      {
+        "at": "src/PaneTarget.php",
+        "has": [
+          "($this->dispatch)(['send-keys', '-H'"
+        ],
+        "in": "LibTmux\\PaneTarget::sendText"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\PaneTarget::sendKeys",
+    "command": "run-shell",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "'run-shell', '-C', $format"
+        ],
+        "within": "observeDaemon"
+      },
+      {
+        "at": "src/TargetsPanes.php",
+        "has": [
+          "default => $this->observeDaemon($deadline, $cancelled)"
+        ]
+      },
+      {
+        "at": "src/PaneTarget.php",
+        "has": [
+          "($this->dispatch)(['send-keys', '-t'"
+        ],
+        "in": "LibTmux\\PaneTarget::sendKeys"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\PaneTarget::waitForText",
+    "command": "run-shell",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "'run-shell', '-C', $format"
+        ],
+        "within": "observeDaemon"
+      },
+      {
+        "at": "src/TargetsPanes.php",
+        "has": [
+          "default => $this->observeDaemon($deadline, $cancelled)"
+        ]
+      },
+      {
+        "at": "src/PaneTarget.php",
+        "has": [
+          "($this->dispatch)(['display-message', '-p'"
+        ],
+        "in": "LibTmux\\PaneTarget::waitForText"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\PaneTarget::splitHorizontal",
+    "command": "run-shell",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "'run-shell', '-C', $format"
+        ],
+        "within": "observeDaemon"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$current = $this->observeDaemon($deadline, $cancelled, $lease)"
+        ],
+        "within": "observeTargetDaemon"
+      },
+      {
+        "at": "src/TargetsPanes.php",
+        "has": [
+          "$createsTarget => $this->observeTargetDaemon($deadline, $cancelled)"
+        ]
+      },
+      {
+        "at": "src/PaneTarget.php",
+        "has": [
+          "($this->dispatch)($argv"
+        ],
+        "in": "LibTmux\\PaneTarget::splitHorizontal"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::snapshot",
+    "command": "run-shell",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "'run-shell', '-C', $format"
+        ],
+        "within": "observeDaemon"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$current = $this->observeDaemon($deadline, $cancelled, $lease)"
+        ],
+        "within": "observeTargetDaemon"
+      },
+      {
+        "at": "src/ReadsSnapshots.php",
+        "has": [
+          "$identity = $this->observeTargetDaemon($deadline, $cancelled"
+        ],
+        "in": "LibTmux\\Server::snapshot"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::newSession",
+    "command": "run-shell",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "'run-shell', '-C', $format"
+        ],
+        "within": "observeDaemon"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$current = $this->observeDaemon($deadline, $cancelled, $lease)"
+        ],
+        "within": "observeTargetDaemon"
+      },
+      {
+        "at": "src/PerformsActions.php",
+        "has": [
+          "$identity = $this->observeTargetDaemon($deadline, $cancelled"
+        ],
+        "in": "LibTmux\\Server::newSession"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::linkWindow",
+    "command": "run-shell",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "'run-shell', '-C', $format"
+        ],
+        "within": "observeDaemon"
+      },
+      {
+        "at": "src/PerformsActions.php",
+        "has": [
+          "$identity = $this->observeDaemon($deadline, $cancelled)"
+        ],
+        "within": "linkWindow",
+        "in": "LibTmux\\Server::linkWindow"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::linkObservedWindow",
+    "command": "run-shell",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "'run-shell', '-C', $format"
+        ],
+        "within": "observeDaemon"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$current = $this->observeDaemon($deadline, $cancelled, $lease)"
+        ],
+        "within": "observeTargetDaemon"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$identity = $this->observeTargetDaemon($deadline, $cancelled"
+        ],
+        "within": "observeWindowLink"
+      },
+      {
+        "at": "src/PerformsActions.php",
+        "has": [
+          "$this->observeWindowLink($window, $session"
+        ],
+        "in": "LibTmux\\Server::linkObservedWindow"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::startProgram",
+    "command": "run-shell",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "'run-shell', '-C', $format"
+        ],
+        "within": "observeDaemon"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$current = $this->observeDaemon($deadline, $cancelled, $lease)"
+        ],
+        "within": "observeTargetDaemon"
+      },
+      {
+        "at": "src/RunsPrograms.php",
+        "has": [
+          "$identity = $this->observeTargetDaemon($deadline, $cancelled"
+        ],
+        "in": "LibTmux\\Server::startProgram"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::startProgram",
+    "command": "set-option",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->guarded(['set-option', '-p'"
+        ],
+        "within": "start"
+      },
+      {
+        "at": "src/RunsPrograms.php",
+        "has": [
+          "$execution->start($program"
+        ],
+        "in": "LibTmux\\Server::startProgram"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::startProgram",
+    "command": "display-message",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "'#{pane_id}'], $deadline, $cancelled, topology"
+        ],
+        "within": "start"
+      },
+      {
+        "at": "src/RunsPrograms.php",
+        "has": [
+          "$execution->start($program"
+        ],
+        "in": "LibTmux\\Server::startProgram"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::watchOutput",
+    "command": "run-shell",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Transport/ControlConnection.php",
+        "has": [
+          "['run-shell', '-t'"
+        ],
+        "within": "witness"
+      },
+      {
+        "at": "src/Transport/ControlConnection.php",
+        "has": [
+          "$this->witness("
+        ],
+        "within": "start"
+      },
+      {
+        "at": "src/Transport/ControlConnection.php",
+        "has": [
+          "$this->start($deadline, $cancelled)"
+        ],
+        "within": "subscribe"
+      },
+      {
+        "at": "src/PerformsActions.php",
+        "has": [
+          "$connection->subscribe("
+        ],
+        "in": "LibTmux\\Server::watchOutput"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::watchOutput",
+    "command": "list-clients",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Transport/ControlConnection.php",
+        "has": [
+          "'list-clients', '-f'"
+        ],
+        "within": "start"
+      },
+      {
+        "at": "src/Transport/ControlConnection.php",
+        "has": [
+          "$this->start($deadline, $cancelled)"
+        ],
+        "within": "subscribe"
+      },
+      {
+        "at": "src/PerformsActions.php",
+        "has": [
+          "$connection->subscribe("
+        ],
+        "in": "LibTmux\\Server::watchOutput"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Query\\PaneQuery::fetch",
+    "command": "run-shell",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "'run-shell', '-C', $format"
+        ],
+        "within": "observeDaemon"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$current = $this->observeDaemon($deadline, $cancelled, $lease)"
+        ],
+        "within": "observeTargetDaemon"
+      },
+      {
+        "at": "src/ReadsSnapshots.php",
+        "has": [
+          "$identity = $this->observeTargetDaemon($deadline, $cancelled"
+        ],
+        "within": "snapshot"
+      },
+      {
+        "at": "src/PlansQueries.php",
+        "has": [
+          "$this->snapshot($deadline, $cancelled)"
+        ],
+        "within": "fetchPanes"
+      },
+      {
+        "at": "src/PlansQueries.php",
+        "has": [
+          "new PaneQuery($this->fetchPanes(...))"
+        ]
+      },
+      {
+        "at": "src/Query/PaneQuery.php",
+        "has": [
+          "($this->execute)("
+        ],
+        "in": "LibTmux\\Query\\PaneQuery::fetch"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Query\\PaneQuery::fetch",
+    "command": "list-sessions",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/ReadsSnapshots.php",
+        "has": [
+          "'list-sessions' => new Projection("
+        ],
+        "within": "snapshot"
+      },
+      {
+        "at": "src/PlansQueries.php",
+        "has": [
+          "$this->snapshot($deadline, $cancelled)"
+        ],
+        "within": "fetchPanes"
+      },
+      {
+        "at": "src/PlansQueries.php",
+        "has": [
+          "new PaneQuery($this->fetchPanes(...))"
+        ]
+      },
+      {
+        "at": "src/Query/PaneQuery.php",
+        "has": [
+          "($this->execute)("
+        ],
+        "in": "LibTmux\\Query\\PaneQuery::fetch"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Query\\PaneQuery::fetch",
+    "command": "list-windows",
+    "scope": "server",
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/ReadsSnapshots.php",
+        "has": [
+          "'list-windows' => new Projection("
+        ],
+        "within": "snapshot"
+      },
+      {
+        "at": "src/PlansQueries.php",
+        "has": [
+          "$this->snapshot($deadline, $cancelled)"
+        ],
+        "within": "fetchPanes"
+      },
+      {
+        "at": "src/PlansQueries.php",
+        "has": [
+          "new PaneQuery($this->fetchPanes(...))"
+        ]
+      },
+      {
+        "at": "src/Query/PaneQuery.php",
+        "has": [
+          "($this->execute)("
+        ],
+        "in": "LibTmux\\Query\\PaneQuery::fetch"
+      }
+    ],
+    "when": "the server has a session"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Query\\PaneQuery::fetch",
+    "command": "list-clients",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/ReadsSnapshots.php",
+        "has": [
+          "'list-clients' => new Projection("
+        ],
+        "within": "snapshot"
+      },
+      {
+        "at": "src/PlansQueries.php",
+        "has": [
+          "$this->snapshot($deadline, $cancelled)"
+        ],
+        "within": "fetchPanes"
+      },
+      {
+        "at": "src/PlansQueries.php",
+        "has": [
+          "new PaneQuery($this->fetchPanes(...))"
+        ]
+      },
+      {
+        "at": "src/Query/PaneQuery.php",
+        "has": [
+          "($this->execute)("
+        ],
+        "in": "LibTmux\\Query\\PaneQuery::fetch"
+      }
+    ],
+    "when": "the server has a session"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::startProgram",
+    "command": "show-hooks",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->guarded(['show-hooks'"
+        ],
+        "within": "observeInitialHistory"
+      },
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->observeInitialHistory($deadline, $cancelled)"
+        ],
+        "within": "start"
+      },
+      {
+        "at": "src/RunsPrograms.php",
+        "has": [
+          "$execution->start($program"
+        ],
+        "in": "LibTmux\\Server::startProgram"
+      }
+    ],
+    "when": "the new pane is empty"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::startProgram",
+    "command": "capture-pane",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->guarded(['capture-pane'"
+        ],
+        "within": "observeInitialHistory"
+      },
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->observeInitialHistory($deadline, $cancelled)"
+        ],
+        "within": "start"
+      },
+      {
+        "at": "src/RunsPrograms.php",
+        "has": [
+          "$execution->start($program"
+        ],
+        "in": "LibTmux\\Server::startProgram"
+      }
+    ],
+    "when": "the new pane is empty"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\PaneTarget::splitHorizontal",
+    "command": "display-message",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Transport/Endpoint.php",
+        "has": [
+          "'display-message', '-p', '\"#{q:socket_path}\"'"
+        ],
+        "within": "discoverSocket"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$this->endpoint->discoverSocket("
+        ],
+        "within": "observeTargetDaemon"
+      },
+      {
+        "at": "src/TargetsPanes.php",
+        "has": [
+          "$createsTarget => $this->observeTargetDaemon($deadline, $cancelled)"
+        ]
+      },
+      {
+        "at": "src/PaneTarget.php",
+        "has": [
+          "($this->dispatch)($argv"
+        ],
+        "in": "LibTmux\\PaneTarget::splitHorizontal"
+      }
+    ],
+    "when": "the server has no explicit socket path"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::snapshot",
+    "command": "display-message",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Transport/Endpoint.php",
+        "has": [
+          "'display-message', '-p', '\"#{q:socket_path}\"'"
+        ],
+        "within": "discoverSocket"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$this->endpoint->discoverSocket("
+        ],
+        "within": "observeTargetDaemon"
+      },
+      {
+        "at": "src/ReadsSnapshots.php",
+        "has": [
+          "$identity = $this->observeTargetDaemon($deadline, $cancelled"
+        ],
+        "in": "LibTmux\\Server::snapshot"
+      }
+    ],
+    "when": "the server has no explicit socket path"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::newSession",
+    "command": "display-message",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Transport/Endpoint.php",
+        "has": [
+          "'display-message', '-p', '\"#{q:socket_path}\"'"
+        ],
+        "within": "discoverSocket"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$this->endpoint->discoverSocket("
+        ],
+        "within": "observeTargetDaemon"
+      },
+      {
+        "at": "src/PerformsActions.php",
+        "has": [
+          "$identity = $this->observeTargetDaemon($deadline, $cancelled"
+        ],
+        "in": "LibTmux\\Server::newSession"
+      }
+    ],
+    "when": "the server has no explicit socket path"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::linkObservedWindow",
+    "command": "display-message",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Transport/Endpoint.php",
+        "has": [
+          "'display-message', '-p', '\"#{q:socket_path}\"'"
+        ],
+        "within": "discoverSocket"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$this->endpoint->discoverSocket("
+        ],
+        "within": "observeTargetDaemon"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$identity = $this->observeTargetDaemon($deadline, $cancelled"
+        ],
+        "within": "observeWindowLink"
+      },
+      {
+        "at": "src/PerformsActions.php",
+        "has": [
+          "$this->observeWindowLink($window, $session"
+        ],
+        "in": "LibTmux\\Server::linkObservedWindow"
+      }
+    ],
+    "when": "the server has no explicit socket path"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Server::watchOutput",
+    "command": "display-message",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Transport/Endpoint.php",
+        "has": [
+          "'display-message', '-p', '\"#{q:socket_path}\"'"
+        ],
+        "within": "discoverSocket"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$this->endpoint->discoverSocket("
+        ],
+        "within": "observeTargetDaemon"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$this->observeTargetDaemon($deadline, $cancelled)"
+        ],
+        "within": "observeReference"
+      },
+      {
+        "at": "src/PerformsActions.php",
+        "has": [
+          "$this->observeReference($session->ref"
+        ],
+        "in": "LibTmux\\Server::watchOutput"
+      }
+    ],
+    "when": "the server has no explicit socket path"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Query\\PaneQuery::fetch",
+    "command": "display-message",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Transport/Endpoint.php",
+        "has": [
+          "'display-message', '-p', '\"#{q:socket_path}\"'"
+        ],
+        "within": "discoverSocket"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$this->endpoint->discoverSocket("
+        ],
+        "within": "observeTargetDaemon"
+      },
+      {
+        "at": "src/ReadsSnapshots.php",
+        "has": [
+          "$identity = $this->observeTargetDaemon($deadline, $cancelled"
+        ],
+        "within": "snapshot"
+      },
+      {
+        "at": "src/PlansQueries.php",
+        "has": [
+          "$this->snapshot($deadline, $cancelled)"
+        ],
+        "within": "fetchPanes"
+      },
+      {
+        "at": "src/PlansQueries.php",
+        "has": [
+          "new PaneQuery($this->fetchPanes(...))"
+        ]
+      },
+      {
+        "at": "src/Query/PaneQuery.php",
+        "has": [
+          "($this->execute)("
+        ],
+        "in": "LibTmux\\Query\\PaneQuery::fetch"
+      }
+    ],
+    "when": "the server has no explicit socket path"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Exception\\ProgramStartFailed::recover",
+    "command": "list-sessions",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->command(['list-sessions'"
+        ],
+        "within": "reconcile"
+      },
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->reconcile($deadline, $cancelled)"
+        ],
+        "within": "recover"
+      },
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->recover(...)"
+        ],
+        "within": "uncertain"
+      },
+      {
+        "at": "src/Exception/ProgramStartFailed.php",
+        "has": [
+          "($this->recovery)("
+        ],
+        "in": "LibTmux\\Exception\\ProgramStartFailed::recover"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Exception\\ProgramStartFailed::recover",
+    "command": "list-panes",
+    "scope": "session",
+    "evidence": [
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->command(['list-panes'"
+        ],
+        "within": "reconcile"
+      },
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->reconcile($deadline, $cancelled)"
+        ],
+        "within": "recover"
+      },
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->recover(...)"
+        ],
+        "within": "uncertain"
+      },
+      {
+        "at": "src/Exception/ProgramStartFailed.php",
+        "has": [
+          "($this->recovery)("
+        ],
+        "in": "LibTmux\\Exception\\ProgramStartFailed::recover"
+      }
+    ],
+    "when": "the session of the program exists"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Exception\\ProgramStartFailed::recover",
+    "command": "display-message",
+    "scope": null,
+    "incidental": true,
+    "evidence": [
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->guarded(['display-message'"
+        ],
+        "within": "reconcile"
+      },
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->reconcile($deadline, $cancelled)"
+        ],
+        "within": "recover"
+      },
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->recover(...)"
+        ],
+        "within": "uncertain"
+      },
+      {
+        "at": "src/Exception/ProgramStartFailed.php",
+        "has": [
+          "($this->recovery)("
+        ],
+        "in": "LibTmux\\Exception\\ProgramStartFailed::recover"
+      }
+    ],
+    "when": "the program may have started"
+  },
+  {
+    "port": "php",
+    "symbol": "LibTmux\\Exception\\ProgramStartFailed::recover",
+    "command": "kill-session",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->guarded(['kill-session'"
+        ],
+        "within": "killOwnedSession"
+      },
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->reconcile($deadline, $cancelled)"
+        ],
+        "within": "recover"
+      },
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "$this->recover(...)"
+        ],
+        "within": "uncertain"
+      },
+      {
+        "at": "src/Exception/ProgramStartFailed.php",
+        "has": [
+          "($this->recovery)("
+        ],
+        "in": "LibTmux\\Exception\\ProgramStartFailed::recover"
+      }
+    ],
+    "when": "the session exists and the program never started"
+  }
+]
