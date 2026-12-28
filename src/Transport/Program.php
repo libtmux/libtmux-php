@@ -20,6 +20,8 @@ final readonly class Program
      *
      * @param string $executable The program to run, as a name to find on `PATH` or a path.
      * @param string ...$arguments Each argument on its own, without shell quoting.
+     * @throws InvalidArgumentException An argument contains a NUL byte, the executable is blank, or an
+     *     executable without arguments contains an equals sign.
      */
     public static function argv(string $executable, string ...$arguments): self
     {

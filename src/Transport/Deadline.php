@@ -18,6 +18,7 @@ final readonly class Deadline
      * Create a monotonic deadline from a finite, nonnegative duration.
      *
      * @param float $seconds The time from now, in seconds.
+     * @throws InvalidArgumentException The duration is negative, infinite or not a number.
      */
     public static function afterSeconds(float $seconds): self
     {

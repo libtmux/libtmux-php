@@ -1058,6 +1058,8 @@ public static function parse(string $bytes, bool $modern = false): self
 
 Read a layout string, and check its checksum when it has one. Set `modern` for a layout that tmux 3.8 or later wrote.
 
+Throws [`UnexpectedValueException`](https://www.php.net/class.unexpectedvalueexception). The string is not a valid layout, or its checksum differs.
+
 Example [`examples/layout.php`](../examples/layout.php).
 
 ```php
@@ -1067,7 +1069,7 @@ Example [`examples/layout.php`](../examples/layout.php).
  */
 ```
 
-[Declaring type](#libtmux-model-layout) · [`LibTmux\Model\Layout`](#libtmux-model-layout) · [Source](../src/Model/Layout.php#L46)
+[Declaring type](#libtmux-model-layout) · [`LibTmux\Model\Layout`](#libtmux-model-layout) · [Source](../src/Model/Layout.php#L47)
 
 <a id="libtmux-model-layoutcell"></a>
 
@@ -2273,6 +2275,18 @@ public function sendKeys(Key|array $keys, ?Deadline $deadline = null, ?callable 
 
 Send one named key or a nonempty sequence in order.
 
+Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). The list of keys is empty.
+
+Throws [`PaneDied`](#libtmux-exception-panedied). The pane belongs to a retained program that has exited.
+
+Throws [`\LibTmux\Exception\TargetGone`](#libtmux-exception-targetgone). Select a surviving pane in a fresh snapshot.
+
+Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). Take a new snapshot on the handle and select the intended pane again.
+
+Throws [`\LibTmux\Exception\UnverifiableTarget`](#libtmux-exception-unverifiabletarget). Open the actual socket in a trusted directory and observe the pane there.
+
+Throws [`TransportFailure`](#libtmux-exception-transportfailure). Inspect [`TransportFailure::$dispatch`](#libtmux-exception-transportfailure-property-dispatch) before sending again. The pane may already have the input.
+
 See [`send-keys`](https://libtmux.org/tmux/latest/manual/send-keys/).
 
 ```php
@@ -2284,7 +2298,7 @@ See [`send-keys`](https://libtmux.org/tmux/latest/manual/send-keys/).
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Key`](#libtmux-transport-key) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L98)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Key`](#libtmux-transport-key) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L110)
 
 <a id="libtmux-panetarget-sendtext"></a>
 
@@ -2295,6 +2309,18 @@ public function sendText(string $bytes, ?Deadline $deadline = null, ?callable $c
 ```
 
 Send up to 1024 literal bytes as hexadecimal key values. An empty string sends nothing.
+
+Throws [`LengthException`](https://www.php.net/class.lengthexception). The text is longer than 1024 bytes. Send it in parts.
+
+Throws [`PaneDied`](#libtmux-exception-panedied). The pane belongs to a retained program that has exited.
+
+Throws [`\LibTmux\Exception\TargetGone`](#libtmux-exception-targetgone). Select a surviving pane in a fresh snapshot.
+
+Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). Take a new snapshot on the handle and select the intended pane again.
+
+Throws [`\LibTmux\Exception\UnverifiableTarget`](#libtmux-exception-unverifiabletarget). Open the actual socket in a trusted directory and observe the pane there.
+
+Throws [`TransportFailure`](#libtmux-exception-transportfailure). Inspect [`TransportFailure::$dispatch`](#libtmux-exception-transportfailure-property-dispatch) before sending again. The pane may already have the input.
 
 See [`send-keys`](https://libtmux.org/tmux/latest/manual/send-keys/).
 
@@ -2307,7 +2333,7 @@ See [`send-keys`](https://libtmux.org/tmux/latest/manual/send-keys/).
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L75)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L81)
 
 <a id="libtmux-panetarget-splithorizontal"></a>
 
@@ -2318,6 +2344,8 @@ public function splitHorizontal(Program|ShellCommand|null $program = null, ?int 
 ```
 
 Split the pane side by side and return the new pane target. Supply a percentage from 1 through 99.
+
+Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). The percentage is not from 1 to 99.
 
 Throws [`TransportFailure`](#libtmux-exception-transportfailure). If dispatch started and the reply lacks a pane ID, inspect the server before repeating the split.
 
@@ -2335,7 +2363,7 @@ Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/PaneTarget.php#L120)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/PaneTarget.php#L133)
 
 <a id="libtmux-panetarget-waitfortext"></a>
 
@@ -2364,7 +2392,7 @@ Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L148)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L161)
 
 <a id="libtmux-programjob"></a>
 
@@ -5097,7 +5125,7 @@ public function __destruct()
 
 Close the handle if it is still open. Only [`self::close()`](#libtmux-server-close) reports a failed cleanup.
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L478)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L479)
 
 <a id="libtmux-server-batch"></a>
 
@@ -5123,7 +5151,7 @@ Example [`examples/batch.php`](../examples/batch.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L140)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L143)
 
 <a id="libtmux-server-close"></a>
 
@@ -5143,7 +5171,7 @@ Example [`examples/ownership.php`](../examples/ownership.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L451)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L452)
 
 <a id="libtmux-server-connect"></a>
 
@@ -5164,6 +5192,8 @@ Pass either a socket path or a socket name. With neither, the library first chec
 `LIBTMUX_SOCKET_PATH`, then `LIBTMUX_SOCKET` for a name. Otherwise tmux selects its socket.
 Exact actions require a pinnable socket. A snapshot from an unpinnable path remains readable.
 
+Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). Both a socket path and a socket name are given, or a value is blank.
+
 See [`self::close()`](#libtmux-server-close).
 
 Example [`examples/ownership.php`](../examples/ownership.php).
@@ -5178,7 +5208,7 @@ Example [`examples/ownership.php`](../examples/ownership.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Server`](#libtmux-server) · [`LibTmux\Transport\CommandRunner`](#libtmux-transport-commandrunner) · [`LibTmux\Transport\SyncCommandRunner`](#libtmux-transport-synccommandrunner) · [Source](../src/Server.php#L110)
+[Declaring type](#libtmux-server) · [`LibTmux\Server`](#libtmux-server) · [`LibTmux\Transport\CommandRunner`](#libtmux-transport-commandrunner) · [`LibTmux\Transport\SyncCommandRunner`](#libtmux-transport-synccommandrunner) · [Source](../src/Server.php#L111)
 
 <a id="libtmux-server-createprivate"></a>
 
@@ -5216,7 +5246,7 @@ Example [`examples/select-pane.php`](../examples/select-pane.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Server`](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Transport\CommandRunner`](#libtmux-transport-commandrunner) · [`LibTmux\Transport\SyncCommandRunner`](#libtmux-transport-synccommandrunner) · [Source](../src/Server.php#L136)
+[Declaring type](#libtmux-server) · [`LibTmux\Server`](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Transport\CommandRunner`](#libtmux-transport-commandrunner) · [`LibTmux\Transport\SyncCommandRunner`](#libtmux-transport-synccommandrunner) · [Source](../src/Server.php#L137)
 
 <a id="libtmux-server-linkobservedwindow"></a>
 
@@ -5230,6 +5260,8 @@ Link an observed window at a nonnegative index in an observed session.
 
 Take both references from the server's current generation and socket lease.
 The active window stays selected. Grouped sessions share the new link.
+
+Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). The index is negative.
 
 Throws [`WrongOrigin`](#libtmux-exception-wrongorigin). Use the server on which both targets were observed.
 
@@ -5258,7 +5290,7 @@ Example [`examples/shared-links.php`](../examples/shared-links.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowRef`](#libtmux-model-windowref) · [`LibTmux\Model\SessionRef`](#libtmux-model-sessionref) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L110)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowRef`](#libtmux-model-windowref) · [`LibTmux\Model\SessionRef`](#libtmux-model-sessionref) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L113)
 
 <a id="libtmux-server-linkwindow"></a>
 
@@ -5269,6 +5301,8 @@ public function linkWindow(WindowId $window, SessionId $session, int $index, ?De
 ```
 
 Link a window by ID at a nonnegative index in the destination session.
+
+Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). The index is negative.
 
 See [`link-window`](https://libtmux.org/tmux/latest/manual/link-window/).
 
@@ -5287,7 +5321,7 @@ Example [`examples/shared-links.php`](../examples/shared-links.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L81)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L83)
 
 <a id="libtmux-server-newsession"></a>
 
@@ -5304,6 +5338,8 @@ public function newSession(
 
 Create a detached session and return the session ID and first pane reported by tmux.
 
+Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). The name is empty or contains a NUL byte.
+
 Throws [`TransportFailure`](#libtmux-exception-transportfailure). A lost creation reply can leave a session running. Inspect the server before repeating the request.
 
 See [`new-session`](https://libtmux.org/tmux/latest/manual/new-session/).
@@ -5318,7 +5354,7 @@ See [`new-session`](https://libtmux.org/tmux/latest/manual/new-session/).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\SessionTarget`](#libtmux-sessiontarget) · [Source](../src/PerformsActions.php#L46)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\SessionTarget`](#libtmux-sessiontarget) · [Source](../src/PerformsActions.php#L47)
 
 <a id="libtmux-server-pane"></a>
 
@@ -5396,7 +5432,7 @@ Throws [`TransportFailure`](#libtmux-exception-transportfailure). Inspect [`Tran
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/Server.php#L174)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/Server.php#L175)
 
 <a id="libtmux-server-snapshot"></a>
 
@@ -5413,6 +5449,8 @@ public function snapshot(
 
 Read sessions, window links, physical panes and clients into one immutable observation.
 Membership changes during listing cause up to three capture attempts within the same deadline.
+
+Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). `$omit` names a field that cannot be left out.
 
 Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). Use partial: true to inspect [`Snapshot::$diagnostics`](#libtmux-snapshot-property-diagnostics) and the observed rows after those attempts.
 
@@ -5435,7 +5473,7 @@ Example [`examples/shared-links.php`](../examples/shared-links.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Snapshot`](#libtmux-snapshot) · [Source](../src/ReadsSnapshots.php#L38)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Snapshot`](#libtmux-snapshot) · [Source](../src/ReadsSnapshots.php#L39)
 
 <a id="libtmux-server-startprogram"></a>
 
@@ -5455,6 +5493,8 @@ Throws [`UnsupportedFeature`](#libtmux-exception-unsupportedfeature). Use a priv
 
 Throws [`\LibTmux\Exception\ProgramStartFailed`](#libtmux-exception-programstartfailed). Recover the original operation before attempting another launch.
 
+Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure). The launch was cancelled, ran out of time or could not reach the server.
+
 See [`ProgramJob::wait()`](#libtmux-programjob-wait).
 
 Example [`examples/retained-program.php`](../examples/retained-program.php).
@@ -5468,7 +5508,7 @@ Example [`examples/retained-program.php`](../examples/retained-program.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L34)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L35)
 
 <a id="libtmux-server-watchoutput"></a>
 
@@ -5503,7 +5543,7 @@ See [`OutputSubscription::next()`](#libtmux-outputsubscription-next).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\Session`](#libtmux-model-session) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\OutputSubscription`](#libtmux-outputsubscription) · [Source](../src/PerformsActions.php#L193)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\Session`](#libtmux-model-session) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\OutputSubscription`](#libtmux-outputsubscription) · [Source](../src/PerformsActions.php#L196)
 
 <a id="libtmux-sessiontarget"></a>
 
@@ -6198,13 +6238,15 @@ public static function afterSeconds(float $seconds): self
 
 Create a monotonic deadline from a finite, nonnegative duration.
 
+Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). The duration is negative, infinite or not a number.
+
 ```php
 /**
  * @param float $seconds The time from now, in seconds.
  */
 ```
 
-[Declaring type](#libtmux-transport-deadline) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/Transport/Deadline.php#L22)
+[Declaring type](#libtmux-transport-deadline) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/Transport/Deadline.php#L23)
 
 <a id="libtmux-transport-deadline-check"></a>
 
@@ -6229,7 +6271,7 @@ Throws [`TimedOut`](#libtmux-exception-timedout). The deadline expired. Inspect 
  */
 ```
 
-[Declaring type](#libtmux-transport-deadline) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Transport/Deadline.php#L46)
+[Declaring type](#libtmux-transport-deadline) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Transport/Deadline.php#L47)
 
 <a id="libtmux-transport-deadline-remainingseconds"></a>
 
@@ -6241,7 +6283,7 @@ public function remainingSeconds(): float
 
 Return the seconds that are left, or 0.0 after the deadline.
 
-[Declaring type](#libtmux-transport-deadline) · [Source](../src/Transport/Deadline.php#L32)
+[Declaring type](#libtmux-transport-deadline) · [Source](../src/Transport/Deadline.php#L33)
 
 <a id="libtmux-transport-dispatchstate"></a>
 
@@ -6581,6 +6623,9 @@ public static function argv(string $executable, string ...$arguments): self
 
 Keep each argument separate when tmux starts a program. Arguments must be free of NUL bytes. An executable with no arguments cannot contain an equals sign.
 
+Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). An argument contains a NUL byte, the executable is blank, or an
+    executable without arguments contains an equals sign.
+
 ```php
 /**
  * @param string $executable The program to run, as a name to find on `PATH` or a path.
@@ -6588,7 +6633,7 @@ Keep each argument separate when tmux starts a program. Arguments must be free o
  */
 ```
 
-[Declaring type](#libtmux-transport-program) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [Source](../src/Transport/Program.php#L24)
+[Declaring type](#libtmux-transport-program) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [Source](../src/Transport/Program.php#L26)
 
 <a id="libtmux-transport-revoltrunner"></a>
 
