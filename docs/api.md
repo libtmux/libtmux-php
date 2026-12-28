@@ -2379,6 +2379,8 @@ Throws [`PaneDied`](#libtmux-exception-panedied). A retained pane exited before 
 
 Throws [`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). The deadline expired before a match. Inspect the screen or retry with a new deadline.
 
+Throws [`TransportFailure`](#libtmux-exception-transportfailure). tmux did not answer, or the pane can no longer be read.
+
 See [`self::capture()`](#libtmux-panetarget-capture).
 
 Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
@@ -2392,7 +2394,7 @@ Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L161)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L162)
 
 <a id="libtmux-programjob"></a>
 
@@ -3934,6 +3936,10 @@ Throws [`\LibTmux\Exception\IncompleteSnapshot`](#libtmux-exception-incompletesn
 
 Throws [`\LibTmux\Exception\CommandFailed`](#libtmux-exception-commandfailed). Inspect [`\LibTmux\Exception\CommandFailed::diagnostics()`](#libtmux-exception-commandfailed-diagnostics) for tmux diagnostics.
 
+Throws [`\LibTmux\Exception\EndpointUnavailable`](#libtmux-exception-endpointunavailable). No tmux server is running at the endpoint.
+
+Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure). tmux did not answer, or the call was cancelled or ran out of time.
+
 ```php
 /**
  * @param Pushdown $policy Whether tmux or PHP evaluates the filter.
@@ -3944,7 +3950,7 @@ Throws [`\LibTmux\Exception\CommandFailed`](#libtmux-exception-commandfailed). I
  */
 ```
 
-[Declaring type](#libtmux-query-panequery) · [`LibTmux\Query\Pushdown`](#libtmux-query-pushdown) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Query/PaneQuery.php#L66)
+[Declaring type](#libtmux-query-panequery) · [`LibTmux\Query\Pushdown`](#libtmux-query-pushdown) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Query/PaneQuery.php#L68)
 
 <a id="libtmux-query-panequery-matching"></a>
 
@@ -5151,7 +5157,7 @@ Example [`examples/batch.php`](../examples/batch.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L143)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L146)
 
 <a id="libtmux-server-close"></a>
 
@@ -5271,6 +5277,8 @@ Throws [`UnverifiableTarget`](#libtmux-exception-unverifiabletarget). Connect to
 
 Throws [`CommandFailed`](#libtmux-exception-commandfailed). Inspect the diagnostics for a missing target or an occupied index.
 
+Throws [`TransportFailure`](#libtmux-exception-transportfailure). Inspect [`TransportFailure::$dispatch`](#libtmux-exception-transportfailure-property-dispatch) before trying again. The link may already exist.
+
 See [`Window::$ref`](#libtmux-model-window-property-ref).
 
 See [`Session::$ref`](#libtmux-model-session-property-ref).
@@ -5290,7 +5298,7 @@ Example [`examples/shared-links.php`](../examples/shared-links.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowRef`](#libtmux-model-windowref) · [`LibTmux\Model\SessionRef`](#libtmux-model-sessionref) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L113)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowRef`](#libtmux-model-windowref) · [`LibTmux\Model\SessionRef`](#libtmux-model-sessionref) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L116)
 
 <a id="libtmux-server-linkwindow"></a>
 
@@ -5303,6 +5311,10 @@ public function linkWindow(WindowId $window, SessionId $session, int $index, ?De
 Link a window by ID at a nonnegative index in the destination session.
 
 Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). The index is negative.
+
+Throws [`CommandFailed`](#libtmux-exception-commandfailed). Inspect the diagnostics for a missing target or an occupied index.
+
+Throws [`TransportFailure`](#libtmux-exception-transportfailure). Inspect [`TransportFailure::$dispatch`](#libtmux-exception-transportfailure-property-dispatch) before trying again. The link may already exist.
 
 See [`link-window`](https://libtmux.org/tmux/latest/manual/link-window/).
 
@@ -5321,7 +5333,7 @@ Example [`examples/shared-links.php`](../examples/shared-links.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L83)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L85)
 
 <a id="libtmux-server-newsession"></a>
 
@@ -5452,6 +5464,10 @@ Membership changes during listing cause up to three capture attempts within the 
 
 Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). `$omit` names a field that cannot be left out.
 
+Throws [`\LibTmux\Exception\EndpointUnavailable`](#libtmux-exception-endpointunavailable). No tmux server is running at the endpoint.
+
+Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure). tmux did not answer, or the call was cancelled or ran out of time.
+
 Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). Use partial: true to inspect [`Snapshot::$diagnostics`](#libtmux-snapshot-property-diagnostics) and the observed rows after those attempts.
 
 Throws [`UnexpectedValueException`](https://www.php.net/class.unexpectedvalueexception). A floating pane is open on a tmux 3.7 release. Close it, or use tmux 3.8.
@@ -5473,7 +5489,7 @@ Example [`examples/shared-links.php`](../examples/shared-links.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Snapshot`](#libtmux-snapshot) · [Source](../src/ReadsSnapshots.php#L39)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Snapshot`](#libtmux-snapshot) · [Source](../src/ReadsSnapshots.php#L41)
 
 <a id="libtmux-server-startprogram"></a>
 
@@ -5529,6 +5545,8 @@ Throws [`\LibTmux\Exception\OutputLimitExceeded`](#libtmux-exception-outputlimit
 
 Throws [`\LibTmux\Exception\OutputLost`](#libtmux-exception-outputlost). The attach stream or final client identity could not be verified.
 
+Throws [`TransportFailure`](#libtmux-exception-transportfailure). The session changed after the snapshot, or tmux did not answer.
+
 Example [`examples/watch-output.php`](../examples/watch-output.php).
 
 See [`capabilities.json`](../capabilities.json).
@@ -5543,7 +5561,7 @@ See [`OutputSubscription::next()`](#libtmux-outputsubscription-next).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\Session`](#libtmux-model-session) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\OutputSubscription`](#libtmux-outputsubscription) · [Source](../src/PerformsActions.php#L196)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\Session`](#libtmux-model-session) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\OutputSubscription`](#libtmux-outputsubscription) · [Source](../src/PerformsActions.php#L200)
 
 <a id="libtmux-sessiontarget"></a>
 

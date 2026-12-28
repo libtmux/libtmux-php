@@ -75,6 +75,8 @@ trait PerformsActions
      * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws InvalidArgumentException The index is negative.
+     * @throws CommandFailed Inspect the diagnostics for a missing target or an occupied index.
+     * @throws TransportFailure Inspect {@link TransportFailure::$dispatch} before trying again. The link may already exist.
      * @see https://libtmux.org/tmux/latest/manual/link-window/
      * @see self::linkObservedWindow()
      * @example ../examples/shared-links.php
@@ -104,6 +106,7 @@ trait PerformsActions
      * @throws StaleReference Take a fresh snapshot and select the intended targets again.
      * @throws UnverifiableTarget Connect to the actual socket in a trusted directory and observe both targets there.
      * @throws CommandFailed Inspect the diagnostics for a missing target or an occupied index.
+     * @throws TransportFailure Inspect {@link TransportFailure::$dispatch} before trying again. The link may already exist.
      * @see Window::$ref
      * @see Session::$ref
      * @see https://libtmux.org/tmux/latest/manual/link-window/
@@ -189,6 +192,7 @@ trait PerformsActions
      * @throws UnsupportedFeature Select a qualified matching tmux client and daemon.
      * @throws \LibTmux\Exception\OutputLimitExceeded The subscriber count or frozen pane membership exceeds its allowance.
      * @throws \LibTmux\Exception\OutputLost The attach stream or final client identity could not be verified.
+     * @throws TransportFailure The session changed after the snapshot, or tmux did not answer.
      * @example ../examples/watch-output.php
      * @see https://github.com/libtmux/libtmux-php/blob/master/capabilities.json
      * @see OutputSubscription::next()
