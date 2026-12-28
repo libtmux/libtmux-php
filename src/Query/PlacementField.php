@@ -14,13 +14,21 @@ use LibTmux\Model\PlacementKind;
  */
 final readonly class PlacementField extends Field
 {
-    /** @return Filter<Pane> */
+    /**
+     * Match panes with this placement.
+     *
+     * @return Filter<Pane>
+     */
     public function eq(PlacementKind $kind): Filter
     {
         return $this->test('eq', [$kind->value]);
     }
 
-    /** @return Filter<Pane> */
+    /**
+     * Match panes with one of these placements. With no placements, nothing matches.
+     *
+     * @return Filter<Pane>
+     */
     public function in(PlacementKind ...$kinds): Filter
     {
         return $this->test('in', array_map(static fn(PlacementKind $kind): string => $kind->value, array_values($kinds)));

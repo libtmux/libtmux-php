@@ -10,8 +10,11 @@ use LibTmux\Snapshot;
 /** A session, as one snapshot recorded it. */
 final readonly class Session extends Observation
 {
+    /** The session's ID. tmux keeps it for the life of the session. */
     public SessionId $id;
+    /** A reference to this session on this tmux server, for {@link \LibTmux\Server::linkObservedWindow()}. */
     public SessionRef $ref;
+    /** The session's name when the snapshot was taken. */
     public string $name;
 
     /**

@@ -31,7 +31,9 @@ What happened to one command given to [`Server::batch()`](#libtmux-server-batch)
 public ?Throwable $error = null
 ```
 
-[Declaring type](#libtmux-batchitem) · [Source](../src/BatchItem.php#L16)
+Why the command did not complete. Null for a completed command, and for the commands that were skipped after the batch stopped.
+
+[Declaring type](#libtmux-batchitem) · [Source](../src/BatchItem.php#L24)
 
 <a id="libtmux-batchitem-property-result"></a>
 
@@ -41,7 +43,9 @@ public ?Throwable $error = null
 public ?CommandResult $result = null
 ```
 
-[Declaring type](#libtmux-batchitem) · [`LibTmux\Transport\CommandResult`](#libtmux-transport-commandresult) · [Source](../src/BatchItem.php#L15)
+The reply of a completed command. Null for every other state.
+
+[Declaring type](#libtmux-batchitem) · [`LibTmux\Transport\CommandResult`](#libtmux-transport-commandresult) · [Source](../src/BatchItem.php#L23)
 
 <a id="libtmux-batchitem-property-state"></a>
 
@@ -51,7 +55,9 @@ public ?CommandResult $result = null
 public BatchState $state
 ```
 
-[Declaring type](#libtmux-batchitem) · [`LibTmux\BatchState`](#libtmux-batchstate) · [Source](../src/BatchItem.php#L14)
+How far the command got.
+
+[Declaring type](#libtmux-batchitem) · [`LibTmux\BatchState`](#libtmux-batchstate) · [Source](../src/BatchItem.php#L22)
 
 <a id="libtmux-batchitem-construct"></a>
 
@@ -65,7 +71,18 @@ public function __construct(
     )
 ```
 
-[Declaring type](#libtmux-batchitem) · [`LibTmux\BatchState`](#libtmux-batchstate) · [`LibTmux\Transport\CommandResult`](#libtmux-transport-commandresult) · [Source](../src/BatchItem.php#L13)
+Created by [`Server::batch()`](#libtmux-server-batch).
+
+```php
+/**
+ * @param BatchState $state How far the command got.
+ * @param ?CommandResult $result The reply of a completed command. Null for every other state.
+ * @param ?Throwable $error Why the command did not complete. Null for a completed command, and for the commands
+ *     that were skipped after the batch stopped.
+ */
+```
+
+[Declaring type](#libtmux-batchitem) · [`LibTmux\BatchState`](#libtmux-batchstate) · [`LibTmux\Transport\CommandResult`](#libtmux-transport-commandresult) · [Source](../src/BatchItem.php#L21)
 
 <a id="libtmux-batchstate"></a>
 
@@ -87,7 +104,9 @@ How far one command of a batch got. An `Unknown` command may have run, so inspec
 case Completed = 'completed'
 ```
 
-[Declaring type](#libtmux-batchstate) · [Source](../src/BatchState.php#L10)
+The command succeeded. The item holds its result.
+
+[Declaring type](#libtmux-batchstate) · [Source](../src/BatchState.php#L11)
 
 <a id="libtmux-batchstate-failed"></a>
 
@@ -97,7 +116,9 @@ case Completed = 'completed'
 case Failed = 'failed'
 ```
 
-[Declaring type](#libtmux-batchstate) · [Source](../src/BatchState.php#L11)
+tmux reported an error, or the target or its daemon is gone. The batch stopped, and the item holds the exception.
+
+[Declaring type](#libtmux-batchstate) · [Source](../src/BatchState.php#L13)
 
 <a id="libtmux-batchstate-unknown"></a>
 
@@ -107,7 +128,9 @@ case Failed = 'failed'
 case Unknown = 'unknown'
 ```
 
-[Declaring type](#libtmux-batchstate) · [Source](../src/BatchState.php#L13)
+The command was started but its whole reply never arrived, so tmux may have run it. The batch stopped.
+
+[Declaring type](#libtmux-batchstate) · [Source](../src/BatchState.php#L17)
 
 <a id="libtmux-batchstate-unstarted"></a>
 
@@ -117,7 +140,9 @@ case Unknown = 'unknown'
 case Unstarted = 'unstarted'
 ```
 
-[Declaring type](#libtmux-batchstate) · [Source](../src/BatchState.php#L12)
+The command was not sent. Its own error, or the error of an earlier item, says why.
+
+[Declaring type](#libtmux-batchstate) · [Source](../src/BatchState.php#L15)
 
 <a id="libtmux-exception-cancelled"></a>
 
@@ -170,7 +195,9 @@ public function __construct(
     )
 ```
 
-[Declaring type](#libtmux-exception-commandfailed) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/CommandFailed.php#L12)
+Created by [`\LibTmux\Server`](#libtmux-server) from an unsuccessful reply.
+
+[Declaring type](#libtmux-exception-commandfailed) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/CommandFailed.php#L13)
 
 <a id="libtmux-exception-commandfailed-diagnostics"></a>
 
@@ -180,13 +207,15 @@ public function __construct(
 public function diagnostics(): array
 ```
 
+Return what the failed command wrote to stdout and stderr.
+
 ```php
 /**
  * @return array{stdout: string, stderr: string}
  */
 ```
 
-[Declaring type](#libtmux-exception-commandfailed) · [Source](../src/Exception/CommandFailed.php#L24)
+[Declaring type](#libtmux-exception-commandfailed) · [Source](../src/Exception/CommandFailed.php#L29)
 
 <a id="libtmux-exception-endpointunavailable"></a>
 
@@ -328,7 +357,9 @@ A private job may still exist. Reconcile this operation before trying to launch 
 public readonly string $operationToken
 ```
 
-[Declaring type](#libtmux-exception-programstartfailed) · [Source](../src/Exception/ProgramStartFailed.php#L21)
+Identifies the launch. Its private session is named `libtmux-job-<token>`.
+
+[Declaring type](#libtmux-exception-programstartfailed) · [Source](../src/Exception/ProgramStartFailed.php#L24)
 
 <a id="libtmux-exception-programstartfailed-property-program"></a>
 
@@ -338,7 +369,9 @@ public readonly string $operationToken
 public readonly DispatchState $program
 ```
 
-[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/ProgramStartFailed.php#L23)
+How far the program got. `NotStarted` means that it was not released to run.
+
+[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/ProgramStartFailed.php#L26)
 
 <a id="libtmux-exception-programstartfailed-property-staging"></a>
 
@@ -348,7 +381,9 @@ public readonly DispatchState $program
 public readonly DispatchState $staging
 ```
 
-[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/ProgramStartFailed.php#L22)
+How far tmux got with creating the private session.
+
+[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/ProgramStartFailed.php#L25)
 
 <a id="libtmux-exception-programstartfailed-recover"></a>
 
@@ -370,7 +405,7 @@ Throws [`self`](#libtmux-exception-programstartfailed). Recovery stopped or the 
  */
 ```
 
-[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/Exception/ProgramStartFailed.php#L38)
+[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/Exception/ProgramStartFailed.php#L41)
 
 <a id="libtmux-exception-programstatusunavailable"></a>
 
@@ -440,7 +475,9 @@ The transport lost or refused a command. Its dispatch state records whether an e
 public readonly DispatchState $dispatch = DispatchState::NotStarted
 ```
 
-[Declaring type](#libtmux-exception-transportfailure) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/TransportFailure.php#L16)
+How far the command got, which tells you whether it may have taken effect.
+
+[Declaring type](#libtmux-exception-transportfailure) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/TransportFailure.php#L23)
 
 <a id="libtmux-exception-transportfailure-property-exitcode"></a>
 
@@ -450,7 +487,9 @@ public readonly DispatchState $dispatch = DispatchState::NotStarted
 public readonly ?int $exitCode = null
 ```
 
-[Declaring type](#libtmux-exception-transportfailure) · [Source](../src/Exception/TransportFailure.php#L17)
+The exit code of the process that ran the command, or null when none was observed.
+
+[Declaring type](#libtmux-exception-transportfailure) · [Source](../src/Exception/TransportFailure.php#L24)
 
 <a id="libtmux-exception-transportfailure-property-terminationsignal"></a>
 
@@ -460,7 +499,9 @@ public readonly ?int $exitCode = null
 public readonly ?int $terminationSignal = null
 ```
 
-[Declaring type](#libtmux-exception-transportfailure) · [Source](../src/Exception/TransportFailure.php#L18)
+The number of the signal that ended the process, or null when none was observed.
+
+[Declaring type](#libtmux-exception-transportfailure) · [Source](../src/Exception/TransportFailure.php#L25)
 
 <a id="libtmux-exception-transportfailure-construct"></a>
 
@@ -476,7 +517,17 @@ public function __construct(
     )
 ```
 
-[Declaring type](#libtmux-exception-transportfailure) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/TransportFailure.php#L14)
+A custom [`\LibTmux\Transport\CommandRunner`](#libtmux-transport-commandrunner) throws this when it cannot send a command or loses its reply.
+
+```php
+/**
+ * @param DispatchState $dispatch How far the command got, which tells you whether it may have taken effect.
+ * @param ?int $exitCode The exit code of the process that ran the command, or null when none was observed.
+ * @param ?int $terminationSignal The number of the signal that ended the process, or null when none was observed.
+ */
+```
+
+[Declaring type](#libtmux-exception-transportfailure) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/TransportFailure.php#L21)
 
 <a id="libtmux-exception-unloadedfield"></a>
 
@@ -510,7 +561,9 @@ Cleanup reached its deadline while a child process was still running.
 public readonly int $pid
 ```
 
-[Declaring type](#libtmux-exception-unreapedchild) · [Source](../src/Exception/UnreapedChild.php#L12)
+The process ID of the child that was still running.
+
+[Declaring type](#libtmux-exception-unreapedchild) · [Source](../src/Exception/UnreapedChild.php#L17)
 
 <a id="libtmux-exception-unreapedchild-construct"></a>
 
@@ -520,7 +573,15 @@ public readonly int $pid
 public function __construct(public readonly int $pid)
 ```
 
-[Declaring type](#libtmux-exception-unreapedchild) · [Source](../src/Exception/UnreapedChild.php#L12)
+Created by the library when it closes a child process.
+
+```php
+/**
+ * @param int $pid The process ID of the child that was still running.
+ */
+```
+
+[Declaring type](#libtmux-exception-unreapedchild) · [Source](../src/Exception/UnreapedChild.php#L17)
 
 <a id="libtmux-exception-unrepresentablefilter"></a>
 
@@ -626,7 +687,9 @@ A tmux client, as one snapshot recorded it.
 public int $created
 ```
 
-[Declaring type](#libtmux-model-client) · [Source](../src/Model/Client.php#L15)
+When the client connected, in seconds since the Unix epoch.
+
+[Declaring type](#libtmux-model-client) · [Source](../src/Model/Client.php#L19)
 
 <a id="libtmux-model-client-property-name"></a>
 
@@ -636,7 +699,9 @@ public int $created
 public string $name
 ```
 
-[Declaring type](#libtmux-model-client) · [Source](../src/Model/Client.php#L12)
+The path of the client's terminal, or `client-` and its process ID when it has no terminal.
+
+[Declaring type](#libtmux-model-client) · [Source](../src/Model/Client.php#L13)
 
 <a id="libtmux-model-client-property-pid"></a>
 
@@ -646,7 +711,9 @@ public string $name
 public int $pid
 ```
 
-[Declaring type](#libtmux-model-client) · [Source](../src/Model/Client.php#L14)
+The process ID of the client.
+
+[Declaring type](#libtmux-model-client) · [Source](../src/Model/Client.php#L17)
 
 <a id="libtmux-model-client-property-sessionid"></a>
 
@@ -656,7 +723,9 @@ public int $pid
 public ?SessionId $sessionId
 ```
 
-[Declaring type](#libtmux-model-client) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [Source](../src/Model/Client.php#L16)
+The session that the client is attached to, or null when it has none.
+
+[Declaring type](#libtmux-model-client) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [Source](../src/Model/Client.php#L21)
 
 <a id="libtmux-model-client-property-tty"></a>
 
@@ -666,7 +735,9 @@ public ?SessionId $sessionId
 public string $tty
 ```
 
-[Declaring type](#libtmux-model-client) · [Source](../src/Model/Client.php#L13)
+The path of the client's terminal, or an empty string when it has no terminal.
+
+[Declaring type](#libtmux-model-client) · [Source](../src/Model/Client.php#L15)
 
 <a id="libtmux-model-client-session"></a>
 
@@ -680,7 +751,7 @@ Return the attached session from this snapshot, or null when the client has no s
 
 See [`Snapshot::sessionById()`](#libtmux-snapshot-sessionbyid).
 
-[Declaring type](#libtmux-model-client) · [`LibTmux\Model\Session`](#libtmux-model-session) · [Source](../src/Model/Client.php#L38)
+[Declaring type](#libtmux-model-client) · [`LibTmux\Model\Session`](#libtmux-model-session) · [Source](../src/Model/Client.php#L43)
 
 <a id="libtmux-model-floatingplacement"></a>
 
@@ -702,7 +773,9 @@ The position of a floating pane: its geometry, its stacking order and whether it
 public Geometry $geometry
 ```
 
-[Declaring type](#libtmux-model-floatingplacement) · [`LibTmux\Model\Geometry`](#libtmux-model-geometry) · [Source](../src/Model/FloatingPlacement.php#L10)
+The size of the pane and its position in the window.
+
+[Declaring type](#libtmux-model-floatingplacement) · [`LibTmux\Model\Geometry`](#libtmux-model-geometry) · [Source](../src/Model/FloatingPlacement.php#L17)
 
 <a id="libtmux-model-floatingplacement-property-modal"></a>
 
@@ -712,7 +785,9 @@ public Geometry $geometry
 public bool $modal
 ```
 
-[Declaring type](#libtmux-model-floatingplacement) · [Source](../src/Model/FloatingPlacement.php#L10)
+Whether the pane is modal. tmux keeps a modal pane active and blocks the other panes.
+
+[Declaring type](#libtmux-model-floatingplacement) · [Source](../src/Model/FloatingPlacement.php#L17)
 
 <a id="libtmux-model-floatingplacement-property-z"></a>
 
@@ -722,7 +797,9 @@ public bool $modal
 public int $z
 ```
 
-[Declaring type](#libtmux-model-floatingplacement) · [Source](../src/Model/FloatingPlacement.php#L10)
+The stacking order among floating panes, where 0 is the front.
+
+[Declaring type](#libtmux-model-floatingplacement) · [Source](../src/Model/FloatingPlacement.php#L17)
 
 <a id="libtmux-model-floatingplacement-construct"></a>
 
@@ -732,7 +809,17 @@ public int $z
 public function __construct(public Geometry $geometry, public bool $modal, public int $z)
 ```
 
-[Declaring type](#libtmux-model-floatingplacement) · [`LibTmux\Model\Geometry`](#libtmux-model-geometry) · [Source](../src/Model/FloatingPlacement.php#L10)
+Created by [`\LibTmux\Server::snapshot()`](#libtmux-server-snapshot) for each floating pane.
+
+```php
+/**
+ * @param Geometry $geometry The size of the pane and its position in the window.
+ * @param bool $modal Whether the pane is modal. tmux keeps a modal pane active and blocks the other panes.
+ * @param int $z The stacking order among floating panes, where 0 is the front.
+ */
+```
+
+[Declaring type](#libtmux-model-floatingplacement) · [`LibTmux\Model\Geometry`](#libtmux-model-geometry) · [Source](../src/Model/FloatingPlacement.php#L17)
 
 <a id="libtmux-model-geometry"></a>
 
@@ -754,7 +841,9 @@ A width, a height and the position of the top-left corner, all in terminal cells
 public int $height
 ```
 
-[Declaring type](#libtmux-model-geometry) · [Source](../src/Model/Geometry.php#L14)
+The number of rows, at least 1.
+
+[Declaring type](#libtmux-model-geometry) · [Source](../src/Model/Geometry.php#L22)
 
 <a id="libtmux-model-geometry-property-left"></a>
 
@@ -764,7 +853,9 @@ public int $height
 public int $left
 ```
 
-[Declaring type](#libtmux-model-geometry) · [Source](../src/Model/Geometry.php#L15)
+The column of the left edge in the window. The first column is 0.
+
+[Declaring type](#libtmux-model-geometry) · [Source](../src/Model/Geometry.php#L23)
 
 <a id="libtmux-model-geometry-property-top"></a>
 
@@ -774,7 +865,9 @@ public int $left
 public int $top
 ```
 
-[Declaring type](#libtmux-model-geometry) · [Source](../src/Model/Geometry.php#L16)
+The row of the top edge in the window. The first row is 0.
+
+[Declaring type](#libtmux-model-geometry) · [Source](../src/Model/Geometry.php#L24)
 
 <a id="libtmux-model-geometry-property-width"></a>
 
@@ -784,7 +877,9 @@ public int $top
 public int $width
 ```
 
-[Declaring type](#libtmux-model-geometry) · [Source](../src/Model/Geometry.php#L13)
+The number of columns, at least 1.
+
+[Declaring type](#libtmux-model-geometry) · [Source](../src/Model/Geometry.php#L21)
 
 <a id="libtmux-model-geometry-construct"></a>
 
@@ -799,7 +894,18 @@ public function __construct(
     )
 ```
 
-[Declaring type](#libtmux-model-geometry) · [Source](../src/Model/Geometry.php#L12)
+Created by [`Layout::parse()`](#libtmux-model-layout-parse) and [`\LibTmux\Server::snapshot()`](#libtmux-server-snapshot).
+
+```php
+/**
+ * @param int $width The number of columns, at least 1.
+ * @param int $height The number of rows, at least 1.
+ * @param int $left The column of the left edge in the window. The first column is 0.
+ * @param int $top The row of the top edge in the window. The first row is 0.
+ */
+```
+
+[Declaring type](#libtmux-model-geometry) · [Source](../src/Model/Geometry.php#L20)
 
 <a id="libtmux-model-id"></a>
 
@@ -821,7 +927,9 @@ A checked tmux ID: a prefix character and a number, such as `%1`.
 public string $value
 ```
 
-[Declaring type](#libtmux-model-id) · [Source](../src/Model/Id.php#L17)
+The ID as tmux writes it, such as `%1`.
+
+[Declaring type](#libtmux-model-id) · [Source](../src/Model/Id.php#L22)
 
 <a id="libtmux-model-id-construct"></a>
 
@@ -831,7 +939,15 @@ public string $value
 final public function __construct(public string $value)
 ```
 
-[Declaring type](#libtmux-model-id) · [Source](../src/Model/Id.php#L17)
+Check how the ID is written, without asking tmux. An invalid ID throws `InvalidArgumentException`.
+
+```php
+/**
+ * @param string $value The ID as tmux writes it, such as `%1`.
+ */
+```
+
+[Declaring type](#libtmux-model-id) · [Source](../src/Model/Id.php#L22)
 
 <a id="libtmux-model-id-tostring"></a>
 
@@ -841,7 +957,9 @@ final public function __construct(public string $value)
 final public function __toString(): string
 ```
 
-[Declaring type](#libtmux-model-id) · [Source](../src/Model/Id.php#L29)
+Return the ID as tmux writes it.
+
+[Declaring type](#libtmux-model-id) · [Source](../src/Model/Id.php#L35)
 
 <a id="libtmux-model-layout"></a>
 
@@ -863,13 +981,15 @@ A window layout: tmux's own string, and the tree of cells it describes.
 public array $floating
 ```
 
+The cells of the floating panes, from front to back. Empty when every pane is tiled.
+
 ```php
 /**
- * @var list<LayoutCell> Floating cells from front to back.
+ * @var list<LayoutCell>
  */
 ```
 
-[Declaring type](#libtmux-model-layout) · [Source](../src/Model/Layout.php#L15)
+[Declaring type](#libtmux-model-layout) · [Source](../src/Model/Layout.php#L23)
 
 <a id="libtmux-model-layout-property-raw"></a>
 
@@ -879,7 +999,9 @@ public array $floating
 public string $raw
 ```
 
-[Declaring type](#libtmux-model-layout) · [Source](../src/Model/Layout.php#L17)
+The layout string that the tree was read from.
+
+[Declaring type](#libtmux-model-layout) · [Source](../src/Model/Layout.php#L31)
 
 <a id="libtmux-model-layout-property-root"></a>
 
@@ -889,7 +1011,9 @@ public string $raw
 public LayoutCell $root
 ```
 
-[Declaring type](#libtmux-model-layout) · [`LibTmux\Model\LayoutCell`](#libtmux-model-layoutcell) · [Source](../src/Model/Layout.php#L17)
+The outermost cell of the tree, with floating panes included.
+
+[Declaring type](#libtmux-model-layout) · [`LibTmux\Model\LayoutCell`](#libtmux-model-layoutcell) · [Source](../src/Model/Layout.php#L31)
 
 <a id="libtmux-model-layout-property-tiledroot"></a>
 
@@ -899,7 +1023,10 @@ public LayoutCell $root
 public ?LayoutCell $tiledRoot
 ```
 
-[Declaring type](#libtmux-model-layout) · [`LibTmux\Model\LayoutCell`](#libtmux-model-layoutcell) · [Source](../src/Model/Layout.php#L13)
+The tree without its floating panes, or null when every pane floats.
+A split that is left with one cell is replaced by that cell.
+
+[Declaring type](#libtmux-model-layout) · [`LibTmux\Model\LayoutCell`](#libtmux-model-layoutcell) · [Source](../src/Model/Layout.php#L17)
 
 <a id="libtmux-model-layout-construct"></a>
 
@@ -909,7 +1036,16 @@ public ?LayoutCell $tiledRoot
 public function __construct(public string $raw, public LayoutCell $root)
 ```
 
-[Declaring type](#libtmux-model-layout) · [`LibTmux\Model\LayoutCell`](#libtmux-model-layoutcell) · [Source](../src/Model/Layout.php#L17)
+Created by [`self::parse()`](#libtmux-model-layout-parse).
+
+```php
+/**
+ * @param string $raw The layout string that the tree was read from.
+ * @param LayoutCell $root The outermost cell of the tree, with floating panes included.
+ */
+```
+
+[Declaring type](#libtmux-model-layout) · [`LibTmux\Model\LayoutCell`](#libtmux-model-layoutcell) · [Source](../src/Model/Layout.php#L31)
 
 <a id="libtmux-model-layout-parse"></a>
 
@@ -923,7 +1059,7 @@ Read tmux's checksummed layout. Enable modern syntax for floating cells on tmux 
 
 Example [`examples/layout.php`](../examples/layout.php).
 
-[Declaring type](#libtmux-model-layout) · [`LibTmux\Model\Layout`](#libtmux-model-layout) · [Source](../src/Model/Layout.php#L30)
+[Declaring type](#libtmux-model-layout) · [`LibTmux\Model\Layout`](#libtmux-model-layout) · [Source](../src/Model/Layout.php#L44)
 
 <a id="libtmux-model-layoutcell"></a>
 
@@ -945,7 +1081,9 @@ A cell of a window layout. It holds a pane, or the cells that share its space.
 public array $children = []
 ```
 
-[Declaring type](#libtmux-model-layoutcell) · [Source](../src/Model/LayoutCell.php#L15)
+The cells inside a split. Empty for a pane.
+
+[Declaring type](#libtmux-model-layoutcell) · [Source](../src/Model/LayoutCell.php#L23)
 
 <a id="libtmux-model-layoutcell-property-geometry"></a>
 
@@ -955,7 +1093,9 @@ public array $children = []
 public Geometry $geometry
 ```
 
-[Declaring type](#libtmux-model-layoutcell) · [`LibTmux\Model\Geometry`](#libtmux-model-geometry) · [Source](../src/Model/LayoutCell.php#L13)
+The size of the cell and its position in the window.
+
+[Declaring type](#libtmux-model-layoutcell) · [`LibTmux\Model\Geometry`](#libtmux-model-geometry) · [Source](../src/Model/LayoutCell.php#L21)
 
 <a id="libtmux-model-layoutcell-property-paneid"></a>
 
@@ -965,7 +1105,9 @@ public Geometry $geometry
 public ?PaneId $paneId
 ```
 
-[Declaring type](#libtmux-model-layoutcell) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/Model/LayoutCell.php#L14)
+The pane in the cell, or null when the cell is split.
+
+[Declaring type](#libtmux-model-layoutcell) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/Model/LayoutCell.php#L22)
 
 <a id="libtmux-model-layoutcell-property-type"></a>
 
@@ -975,7 +1117,9 @@ public ?PaneId $paneId
 public string $type
 ```
 
-[Declaring type](#libtmux-model-layoutcell) · [Source](../src/Model/LayoutCell.php#L12)
+`pane`, `horizontal` for cells side by side, or `vertical` for cells above each other.
+
+[Declaring type](#libtmux-model-layoutcell) · [Source](../src/Model/LayoutCell.php#L20)
 
 <a id="libtmux-model-layoutcell-property-z"></a>
 
@@ -985,7 +1129,9 @@ public string $type
 public ?int $z = null
 ```
 
-[Declaring type](#libtmux-model-layoutcell) · [Source](../src/Model/LayoutCell.php#L16)
+The stacking order of a floating pane, where 0 is the front. Null for a tiled pane or a split.
+
+[Declaring type](#libtmux-model-layoutcell) · [Source](../src/Model/LayoutCell.php#L24)
 
 <a id="libtmux-model-layoutcell-construct"></a>
 
@@ -1001,13 +1147,19 @@ public function __construct(
     )
 ```
 
+Created by [`Layout::parse()`](#libtmux-model-layout-parse).
+
 ```php
 /**
- * @param list<self> $children
+ * @param string $type `pane`, `horizontal` for cells side by side, or `vertical` for cells above each other.
+ * @param Geometry $geometry The size of the cell and its position in the window.
+ * @param ?PaneId $paneId The pane in the cell, or null when the cell is split.
+ * @param list<self> $children The cells inside a split. Empty for a pane.
+ * @param ?int $z The stacking order of a floating pane, where 0 is the front. Null for a tiled pane or a split.
  */
 ```
 
-[Declaring type](#libtmux-model-layoutcell) · [`LibTmux\Model\Geometry`](#libtmux-model-geometry) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/Model/LayoutCell.php#L11)
+[Declaring type](#libtmux-model-layoutcell) · [`LibTmux\Model\Geometry`](#libtmux-model-geometry) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/Model/LayoutCell.php#L19)
 
 <a id="libtmux-model-observation"></a>
 
@@ -1057,7 +1209,9 @@ A pane, as one snapshot recorded it. Give its `ref` to [`\LibTmux\Server::pane()
 public bool $active
 ```
 
-[Declaring type](#libtmux-model-pane) · [Source](../src/Model/Pane.php#L18)
+Whether the pane is the active pane of its window.
+
+[Declaring type](#libtmux-model-pane) · [Source](../src/Model/Pane.php#L24)
 
 <a id="libtmux-model-pane-property-currentcommand"></a>
 
@@ -1067,7 +1221,9 @@ public bool $active
 public string $currentCommand
 ```
 
-[Declaring type](#libtmux-model-pane) · [Source](../src/Model/Pane.php#L21)
+The program in the foreground of the pane. When tmux cannot tell, the program that the pane was started with.
+
+[Declaring type](#libtmux-model-pane) · [Source](../src/Model/Pane.php#L30)
 
 <a id="libtmux-model-pane-property-dead"></a>
 
@@ -1077,7 +1233,9 @@ public string $currentCommand
 public bool $dead
 ```
 
-[Declaring type](#libtmux-model-pane) · [Source](../src/Model/Pane.php#L19)
+Whether the pane's program has exited while tmux kept the pane open.
+
+[Declaring type](#libtmux-model-pane) · [Source](../src/Model/Pane.php#L26)
 
 <a id="libtmux-model-pane-property-height"></a>
 
@@ -1087,7 +1245,9 @@ public bool $dead
 public int $height
 ```
 
-[Declaring type](#libtmux-model-pane) · [Source](../src/Model/Pane.php#L17)
+The height of the pane in rows.
+
+[Declaring type](#libtmux-model-pane) · [Source](../src/Model/Pane.php#L22)
 
 <a id="libtmux-model-pane-property-id"></a>
 
@@ -1097,7 +1257,9 @@ public int $height
 public PaneId $id
 ```
 
-[Declaring type](#libtmux-model-pane) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/Model/Pane.php#L13)
+The pane's ID. tmux keeps it for the life of the pane.
+
+[Declaring type](#libtmux-model-pane) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/Model/Pane.php#L14)
 
 <a id="libtmux-model-pane-property-placement"></a>
 
@@ -1107,7 +1269,9 @@ public PaneId $id
 public TiledPlacement|FloatingPlacement $placement
 ```
 
-[Declaring type](#libtmux-model-pane) · [`LibTmux\Model\TiledPlacement`](#libtmux-model-tiledplacement) · [`LibTmux\Model\FloatingPlacement`](#libtmux-model-floatingplacement) · [Source](../src/Model/Pane.php#L22)
+Where the pane is in its window. It is always tiled before tmux 3.8.
+
+[Declaring type](#libtmux-model-pane) · [`LibTmux\Model\TiledPlacement`](#libtmux-model-tiledplacement) · [`LibTmux\Model\FloatingPlacement`](#libtmux-model-floatingplacement) · [Source](../src/Model/Pane.php#L32)
 
 <a id="libtmux-model-pane-property-ref"></a>
 
@@ -1117,7 +1281,9 @@ public TiledPlacement|FloatingPlacement $placement
 public PaneRef $ref
 ```
 
-[Declaring type](#libtmux-model-pane) · [`LibTmux\Model\PaneRef`](#libtmux-model-paneref) · [Source](../src/Model/Pane.php#L15)
+A reference to this pane on this tmux server, for [`\LibTmux\Server::pane()`](#libtmux-server-pane).
+
+[Declaring type](#libtmux-model-pane) · [`LibTmux\Model\PaneRef`](#libtmux-model-paneref) · [Source](../src/Model/Pane.php#L18)
 
 <a id="libtmux-model-pane-property-title"></a>
 
@@ -1127,7 +1293,9 @@ public PaneRef $ref
 public string $title
 ```
 
-[Declaring type](#libtmux-model-pane) · [Source](../src/Model/Pane.php#L20)
+The pane's title. The program in the pane can change it.
+
+[Declaring type](#libtmux-model-pane) · [Source](../src/Model/Pane.php#L28)
 
 <a id="libtmux-model-pane-property-width"></a>
 
@@ -1137,7 +1305,9 @@ public string $title
 public int $width
 ```
 
-[Declaring type](#libtmux-model-pane) · [Source](../src/Model/Pane.php#L16)
+The width of the pane in columns.
+
+[Declaring type](#libtmux-model-pane) · [Source](../src/Model/Pane.php#L20)
 
 <a id="libtmux-model-pane-property-windowid"></a>
 
@@ -1147,7 +1317,9 @@ public int $width
 public WindowId $windowId
 ```
 
-[Declaring type](#libtmux-model-pane) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [Source](../src/Model/Pane.php#L14)
+The ID of the window that holds the pane.
+
+[Declaring type](#libtmux-model-pane) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [Source](../src/Model/Pane.php#L16)
 
 <a id="libtmux-model-pane-placementkind"></a>
 
@@ -1157,7 +1329,9 @@ public WindowId $windowId
 public function placementKind(): PlacementKind
 ```
 
-[Declaring type](#libtmux-model-pane) · [`LibTmux\Model\PlacementKind`](#libtmux-model-placementkind) · [Source](../src/Model/Pane.php#L46)
+Return whether the pane is tiled or floating.
+
+[Declaring type](#libtmux-model-pane) · [`LibTmux\Model\PlacementKind`](#libtmux-model-placementkind) · [Source](../src/Model/Pane.php#L57)
 
 <a id="libtmux-model-pane-window"></a>
 
@@ -1171,7 +1345,7 @@ Look up this pane's physical window in the same snapshot.
 
 See [`Snapshot::windowById()`](#libtmux-snapshot-windowbyid).
 
-[Declaring type](#libtmux-model-pane) · [`LibTmux\Model\Window`](#libtmux-model-window) · [Source](../src/Model/Pane.php#L56)
+[Declaring type](#libtmux-model-pane) · [`LibTmux\Model\Window`](#libtmux-model-window) · [Source](../src/Model/Pane.php#L67)
 
 <a id="libtmux-model-paneid"></a>
 
@@ -1205,7 +1379,9 @@ A pane observed on a tmux endpoint. It is rejected after another daemon takes ov
 public string $generation
 ```
 
-[Declaring type](#libtmux-model-paneref) · [Source](../src/Model/PaneRef.php#L10)
+Identifies the tmux daemon that was observed. A replacement daemon has another value.
+
+[Declaring type](#libtmux-model-paneref) · [Source](../src/Model/PaneRef.php#L20)
 
 <a id="libtmux-model-paneref-property-id"></a>
 
@@ -1215,7 +1391,9 @@ public string $generation
 public PaneId $id
 ```
 
-[Declaring type](#libtmux-model-paneref) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/Model/PaneRef.php#L10)
+The ID of the observed pane.
+
+[Declaring type](#libtmux-model-paneref) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/Model/PaneRef.php#L20)
 
 <a id="libtmux-model-paneref-property-leaseid"></a>
 
@@ -1225,7 +1403,9 @@ public PaneId $id
 public ?string $leaseId = null
 ```
 
-[Declaring type](#libtmux-model-paneref) · [Source](../src/Model/PaneRef.php#L10)
+Identifies the pinned socket, or null when it could not be pinned. Without it, the server refuses the reference.
+
+[Declaring type](#libtmux-model-paneref) · [Source](../src/Model/PaneRef.php#L20)
 
 <a id="libtmux-model-paneref-property-origin"></a>
 
@@ -1235,7 +1415,9 @@ public ?string $leaseId = null
 public string $origin
 ```
 
-[Declaring type](#libtmux-model-paneref) · [Source](../src/Model/PaneRef.php#L10)
+A hash of how the server selected its socket. A server that selects another one refuses the reference.
+
+[Declaring type](#libtmux-model-paneref) · [Source](../src/Model/PaneRef.php#L20)
 
 <a id="libtmux-model-paneref-construct"></a>
 
@@ -1245,7 +1427,20 @@ public string $origin
 public function __construct(public PaneId $id, public string $origin, public string $generation, public ?string $leaseId = null)
 ```
 
-[Declaring type](#libtmux-model-paneref) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/Model/PaneRef.php#L10)
+Created by the library. Read it from [`Pane::$ref`](#libtmux-model-pane-property-ref).
+
+```php
+/**
+ * @param PaneId $id The ID of the observed pane.
+ * @param string $origin A hash of how the server selected its socket. A server that selects another one refuses the
+ *     reference.
+ * @param string $generation Identifies the tmux daemon that was observed. A replacement daemon has another value.
+ * @param ?string $leaseId Identifies the pinned socket, or null when it could not be pinned. Without it, the server
+ *     refuses the reference.
+ */
+```
+
+[Declaring type](#libtmux-model-paneref) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/Model/PaneRef.php#L20)
 
 <a id="libtmux-model-panerow"></a>
 
@@ -1267,7 +1462,9 @@ A pane where it appears in a session. A pane in a window linked twice has two ro
 public WindowLink $link
 ```
 
-[Declaring type](#libtmux-model-panerow) · [`LibTmux\Model\WindowLink`](#libtmux-model-windowlink) · [Source](../src/Model/PaneRow.php#L10)
+The session and index at which the pane appears.
+
+[Declaring type](#libtmux-model-panerow) · [`LibTmux\Model\WindowLink`](#libtmux-model-windowlink) · [Source](../src/Model/PaneRow.php#L16)
 
 <a id="libtmux-model-panerow-property-pane"></a>
 
@@ -1277,7 +1474,9 @@ public WindowLink $link
 public Pane $pane
 ```
 
-[Declaring type](#libtmux-model-panerow) · [`LibTmux\Model\Pane`](#libtmux-model-pane) · [Source](../src/Model/PaneRow.php#L10)
+The pane. All rows of one pane hold the same object.
+
+[Declaring type](#libtmux-model-panerow) · [`LibTmux\Model\Pane`](#libtmux-model-pane) · [Source](../src/Model/PaneRow.php#L16)
 
 <a id="libtmux-model-panerow-construct"></a>
 
@@ -1287,7 +1486,16 @@ public Pane $pane
 public function __construct(public WindowLink $link, public Pane $pane)
 ```
 
-[Declaring type](#libtmux-model-panerow) · [`LibTmux\Model\WindowLink`](#libtmux-model-windowlink) · [`LibTmux\Model\Pane`](#libtmux-model-pane) · [Source](../src/Model/PaneRow.php#L10)
+Created by [`\LibTmux\Server::snapshot()`](#libtmux-server-snapshot).
+
+```php
+/**
+ * @param WindowLink $link The session and index at which the pane appears.
+ * @param Pane $pane The pane. All rows of one pane hold the same object.
+ */
+```
+
+[Declaring type](#libtmux-model-panerow) · [`LibTmux\Model\WindowLink`](#libtmux-model-windowlink) · [`LibTmux\Model\Pane`](#libtmux-model-pane) · [Source](../src/Model/PaneRow.php#L16)
 
 <a id="libtmux-model-placementkind"></a>
 
@@ -1309,7 +1517,9 @@ Whether a pane is tiled or floating.
 case Floating = 'floating'
 ```
 
-[Declaring type](#libtmux-model-placementkind) · [Source](../src/Model/PlacementKind.php#L11)
+The pane lies on top of the tiled panes. Requires tmux 3.8.
+
+[Declaring type](#libtmux-model-placementkind) · [Source](../src/Model/PlacementKind.php#L13)
 
 <a id="libtmux-model-placementkind-tiled"></a>
 
@@ -1319,7 +1529,9 @@ case Floating = 'floating'
 case Tiled = 'tiled'
 ```
 
-[Declaring type](#libtmux-model-placementkind) · [Source](../src/Model/PlacementKind.php#L10)
+The pane shares the space of the window with the other tiled panes.
+
+[Declaring type](#libtmux-model-placementkind) · [Source](../src/Model/PlacementKind.php#L11)
 
 <a id="libtmux-model-session"></a>
 
@@ -1341,7 +1553,9 @@ A session, as one snapshot recorded it.
 public SessionId $id
 ```
 
-[Declaring type](#libtmux-model-session) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [Source](../src/Model/Session.php#L13)
+The session's ID. tmux keeps it for the life of the session.
+
+[Declaring type](#libtmux-model-session) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [Source](../src/Model/Session.php#L14)
 
 <a id="libtmux-model-session-property-name"></a>
 
@@ -1351,7 +1565,9 @@ public SessionId $id
 public string $name
 ```
 
-[Declaring type](#libtmux-model-session) · [Source](../src/Model/Session.php#L15)
+The session's name when the snapshot was taken.
+
+[Declaring type](#libtmux-model-session) · [Source](../src/Model/Session.php#L18)
 
 <a id="libtmux-model-session-property-ref"></a>
 
@@ -1361,7 +1577,9 @@ public string $name
 public SessionRef $ref
 ```
 
-[Declaring type](#libtmux-model-session) · [`LibTmux\Model\SessionRef`](#libtmux-model-sessionref) · [Source](../src/Model/Session.php#L14)
+A reference to this session on this tmux server, for [`\LibTmux\Server::linkObservedWindow()`](#libtmux-server-linkobservedwindow).
+
+[Declaring type](#libtmux-model-session) · [`LibTmux\Model\SessionRef`](#libtmux-model-sessionref) · [Source](../src/Model/Session.php#L16)
 
 <a id="libtmux-model-session-panerows"></a>
 
@@ -1381,7 +1599,7 @@ See [`Snapshot::paneRows()`](#libtmux-snapshot-panerows).
  */
 ```
 
-[Declaring type](#libtmux-model-session) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Model/Session.php#L35)
+[Declaring type](#libtmux-model-session) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Model/Session.php#L38)
 
 <a id="libtmux-model-session-windowlinks"></a>
 
@@ -1401,7 +1619,7 @@ See [`Snapshot::windowLinks()`](#libtmux-snapshot-windowlinks).
  */
 ```
 
-[Declaring type](#libtmux-model-session) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Model/Session.php#L46)
+[Declaring type](#libtmux-model-session) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Model/Session.php#L49)
 
 <a id="libtmux-model-sessionid"></a>
 
@@ -1435,7 +1653,9 @@ A session observed on a tmux endpoint. It is rejected after another daemon takes
 public string $generation
 ```
 
-[Declaring type](#libtmux-model-sessionref) · [Source](../src/Model/SessionRef.php#L10)
+Identifies the tmux daemon that was observed. A replacement daemon has another value.
+
+[Declaring type](#libtmux-model-sessionref) · [Source](../src/Model/SessionRef.php#L20)
 
 <a id="libtmux-model-sessionref-property-id"></a>
 
@@ -1445,7 +1665,9 @@ public string $generation
 public SessionId $id
 ```
 
-[Declaring type](#libtmux-model-sessionref) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [Source](../src/Model/SessionRef.php#L10)
+The ID of the observed session.
+
+[Declaring type](#libtmux-model-sessionref) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [Source](../src/Model/SessionRef.php#L20)
 
 <a id="libtmux-model-sessionref-property-leaseid"></a>
 
@@ -1455,7 +1677,9 @@ public SessionId $id
 public ?string $leaseId = null
 ```
 
-[Declaring type](#libtmux-model-sessionref) · [Source](../src/Model/SessionRef.php#L10)
+Identifies the pinned socket, or null when it could not be pinned. Without it, the server refuses the reference.
+
+[Declaring type](#libtmux-model-sessionref) · [Source](../src/Model/SessionRef.php#L20)
 
 <a id="libtmux-model-sessionref-property-origin"></a>
 
@@ -1465,7 +1689,9 @@ public ?string $leaseId = null
 public string $origin
 ```
 
-[Declaring type](#libtmux-model-sessionref) · [Source](../src/Model/SessionRef.php#L10)
+A hash of how the server selected its socket. A server that selects another one refuses the reference.
+
+[Declaring type](#libtmux-model-sessionref) · [Source](../src/Model/SessionRef.php#L20)
 
 <a id="libtmux-model-sessionref-construct"></a>
 
@@ -1475,7 +1701,20 @@ public string $origin
 public function __construct(public SessionId $id, public string $origin, public string $generation, public ?string $leaseId = null)
 ```
 
-[Declaring type](#libtmux-model-sessionref) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [Source](../src/Model/SessionRef.php#L10)
+Created by the library. Read it from [`Session::$ref`](#libtmux-model-session-property-ref).
+
+```php
+/**
+ * @param SessionId $id The ID of the observed session.
+ * @param string $origin A hash of how the server selected its socket. A server that selects another one refuses the
+ *     reference.
+ * @param string $generation Identifies the tmux daemon that was observed. A replacement daemon has another value.
+ * @param ?string $leaseId Identifies the pinned socket, or null when it could not be pinned. Without it, the server
+ *     refuses the reference.
+ */
+```
+
+[Declaring type](#libtmux-model-sessionref) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [Source](../src/Model/SessionRef.php#L20)
 
 <a id="libtmux-model-tiledplacement"></a>
 
@@ -1497,7 +1736,9 @@ The position of a tiled pane in its window.
 public Geometry $geometry
 ```
 
-[Declaring type](#libtmux-model-tiledplacement) · [`LibTmux\Model\Geometry`](#libtmux-model-geometry) · [Source](../src/Model/TiledPlacement.php#L10)
+The size of the pane and its position in the window.
+
+[Declaring type](#libtmux-model-tiledplacement) · [`LibTmux\Model\Geometry`](#libtmux-model-geometry) · [Source](../src/Model/TiledPlacement.php#L15)
 
 <a id="libtmux-model-tiledplacement-construct"></a>
 
@@ -1507,7 +1748,15 @@ public Geometry $geometry
 public function __construct(public Geometry $geometry)
 ```
 
-[Declaring type](#libtmux-model-tiledplacement) · [`LibTmux\Model\Geometry`](#libtmux-model-geometry) · [Source](../src/Model/TiledPlacement.php#L10)
+Created by [`\LibTmux\Server::snapshot()`](#libtmux-server-snapshot) for each tiled pane.
+
+```php
+/**
+ * @param Geometry $geometry The size of the pane and its position in the window.
+ */
+```
+
+[Declaring type](#libtmux-model-tiledplacement) · [`LibTmux\Model\Geometry`](#libtmux-model-geometry) · [Source](../src/Model/TiledPlacement.php#L15)
 
 <a id="libtmux-model-window"></a>
 
@@ -1529,7 +1778,9 @@ A physical window, as one snapshot recorded it. Several sessions can show it thr
 public WindowId $id
 ```
 
-[Declaring type](#libtmux-model-window) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [Source](../src/Model/Window.php#L14)
+The window's ID. tmux keeps it for the life of the window.
+
+[Declaring type](#libtmux-model-window) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [Source](../src/Model/Window.php#L15)
 
 <a id="libtmux-model-window-property-layout"></a>
 
@@ -1539,7 +1790,9 @@ public WindowId $id
 public Layout $layout
 ```
 
-[Declaring type](#libtmux-model-window) · [`LibTmux\Model\Layout`](#libtmux-model-layout) · [Source](../src/Model/Window.php#L18)
+How the window is split when no pane is zoomed. See [`self::visibleLayout()`](#libtmux-model-window-visiblelayout) for what is on screen.
+
+[Declaring type](#libtmux-model-window) · [`LibTmux\Model\Layout`](#libtmux-model-layout) · [Source](../src/Model/Window.php#L25)
 
 <a id="libtmux-model-window-property-name"></a>
 
@@ -1549,7 +1802,9 @@ public Layout $layout
 public string $name
 ```
 
-[Declaring type](#libtmux-model-window) · [Source](../src/Model/Window.php#L17)
+The window's name when the snapshot was taken.
+
+[Declaring type](#libtmux-model-window) · [Source](../src/Model/Window.php#L23)
 
 <a id="libtmux-model-window-property-ref"></a>
 
@@ -1559,9 +1814,11 @@ public string $name
 public WindowRef $ref
 ```
 
+A reference to this window on this tmux server.
+
 See [`\LibTmux\Server::linkObservedWindow()`](#libtmux-server-linkobservedwindow).
 
-[Declaring type](#libtmux-model-window) · [`LibTmux\Model\WindowRef`](#libtmux-model-windowref) · [Source](../src/Model/Window.php#L16)
+[Declaring type](#libtmux-model-window) · [`LibTmux\Model\WindowRef`](#libtmux-model-windowref) · [Source](../src/Model/Window.php#L21)
 
 <a id="libtmux-model-window-panes"></a>
 
@@ -1581,7 +1838,7 @@ See [`Snapshot::panes()`](#libtmux-snapshot-panes).
  */
 ```
 
-[Declaring type](#libtmux-model-window) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Model/Window.php#L51)
+[Declaring type](#libtmux-model-window) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Model/Window.php#L58)
 
 <a id="libtmux-model-window-visiblelayout"></a>
 
@@ -1593,7 +1850,7 @@ public function visibleLayout(): Layout
 
 Read the displayed layout, including the effect of a zoomed pane.
 
-[Declaring type](#libtmux-model-window) · [`LibTmux\Model\Layout`](#libtmux-model-layout) · [Source](../src/Model/Window.php#L40)
+[Declaring type](#libtmux-model-window) · [`LibTmux\Model\Layout`](#libtmux-model-layout) · [Source](../src/Model/Window.php#L47)
 
 <a id="libtmux-model-window-zoomed"></a>
 
@@ -1605,7 +1862,7 @@ public function zoomed(): bool
 
 Whether tmux zoomed a pane when the snapshot was taken.
 
-[Declaring type](#libtmux-model-window) · [Source](../src/Model/Window.php#L34)
+[Declaring type](#libtmux-model-window) · [Source](../src/Model/Window.php#L41)
 
 <a id="libtmux-model-windowid"></a>
 
@@ -1639,7 +1896,9 @@ A window at one index of one session. A window linked to two sessions has two li
 public bool $active
 ```
 
-[Declaring type](#libtmux-model-windowlink) · [Source](../src/Model/WindowLink.php#L15)
+Whether the window is the current window of the session.
+
+[Declaring type](#libtmux-model-windowlink) · [Source](../src/Model/WindowLink.php#L19)
 
 <a id="libtmux-model-windowlink-property-index"></a>
 
@@ -1649,7 +1908,9 @@ public bool $active
 public int $index
 ```
 
-[Declaring type](#libtmux-model-windowlink) · [Source](../src/Model/WindowLink.php#L14)
+The index of the window in the session.
+
+[Declaring type](#libtmux-model-windowlink) · [Source](../src/Model/WindowLink.php#L17)
 
 <a id="libtmux-model-windowlink-property-sessionid"></a>
 
@@ -1659,7 +1920,9 @@ public int $index
 public SessionId $sessionId
 ```
 
-[Declaring type](#libtmux-model-windowlink) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [Source](../src/Model/WindowLink.php#L13)
+The ID of the session that shows the window.
+
+[Declaring type](#libtmux-model-windowlink) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [Source](../src/Model/WindowLink.php#L15)
 
 <a id="libtmux-model-windowlink-property-windowid"></a>
 
@@ -1669,7 +1932,9 @@ public SessionId $sessionId
 public WindowId $windowId
 ```
 
-[Declaring type](#libtmux-model-windowlink) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [Source](../src/Model/WindowLink.php#L12)
+The ID of the linked window.
+
+[Declaring type](#libtmux-model-windowlink) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [Source](../src/Model/WindowLink.php#L13)
 
 <a id="libtmux-model-windowlink-session"></a>
 
@@ -1679,7 +1944,9 @@ public WindowId $windowId
 public function session(): Session
 ```
 
-[Declaring type](#libtmux-model-windowlink) · [`LibTmux\Model\Session`](#libtmux-model-session) · [Source](../src/Model/WindowLink.php#L35)
+Look up the session of this link in the same snapshot.
+
+[Declaring type](#libtmux-model-windowlink) · [`LibTmux\Model\Session`](#libtmux-model-session) · [Source](../src/Model/WindowLink.php#L41)
 
 <a id="libtmux-model-windowlink-window"></a>
 
@@ -1689,7 +1956,9 @@ public function session(): Session
 public function window(): Window
 ```
 
-[Declaring type](#libtmux-model-windowlink) · [`LibTmux\Model\Window`](#libtmux-model-window) · [Source](../src/Model/WindowLink.php#L30)
+Look up the linked window in the same snapshot.
+
+[Declaring type](#libtmux-model-windowlink) · [`LibTmux\Model\Window`](#libtmux-model-window) · [Source](../src/Model/WindowLink.php#L35)
 
 <a id="libtmux-model-windowref"></a>
 
@@ -1711,7 +1980,9 @@ A physical window observed on a tmux endpoint.
 public string $generation
 ```
 
-[Declaring type](#libtmux-model-windowref) · [Source](../src/Model/WindowRef.php#L10)
+Identifies the tmux daemon that was observed. A replacement daemon has another value.
+
+[Declaring type](#libtmux-model-windowref) · [Source](../src/Model/WindowRef.php#L20)
 
 <a id="libtmux-model-windowref-property-id"></a>
 
@@ -1721,7 +1992,9 @@ public string $generation
 public WindowId $id
 ```
 
-[Declaring type](#libtmux-model-windowref) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [Source](../src/Model/WindowRef.php#L10)
+The ID of the observed window.
+
+[Declaring type](#libtmux-model-windowref) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [Source](../src/Model/WindowRef.php#L20)
 
 <a id="libtmux-model-windowref-property-leaseid"></a>
 
@@ -1731,7 +2004,9 @@ public WindowId $id
 public ?string $leaseId = null
 ```
 
-[Declaring type](#libtmux-model-windowref) · [Source](../src/Model/WindowRef.php#L10)
+Identifies the pinned socket, or null when it could not be pinned. Without it, the server refuses the reference.
+
+[Declaring type](#libtmux-model-windowref) · [Source](../src/Model/WindowRef.php#L20)
 
 <a id="libtmux-model-windowref-property-origin"></a>
 
@@ -1741,7 +2016,9 @@ public ?string $leaseId = null
 public string $origin
 ```
 
-[Declaring type](#libtmux-model-windowref) · [Source](../src/Model/WindowRef.php#L10)
+A hash of how the server selected its socket. A server that selects another one refuses the reference.
+
+[Declaring type](#libtmux-model-windowref) · [Source](../src/Model/WindowRef.php#L20)
 
 <a id="libtmux-model-windowref-construct"></a>
 
@@ -1751,7 +2028,20 @@ public string $origin
 public function __construct(public WindowId $id, public string $origin, public string $generation, public ?string $leaseId = null)
 ```
 
-[Declaring type](#libtmux-model-windowref) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [Source](../src/Model/WindowRef.php#L10)
+Created by the library. Read it from [`Window::$ref`](#libtmux-model-window-property-ref).
+
+```php
+/**
+ * @param WindowId $id The ID of the observed window.
+ * @param string $origin A hash of how the server selected its socket. A server that selects another one refuses the
+ *     reference.
+ * @param string $generation Identifies the tmux daemon that was observed. A replacement daemon has another value.
+ * @param ?string $leaseId Identifies the pinned socket, or null when it could not be pinned. Without it, the server
+ *     refuses the reference.
+ */
+```
+
+[Declaring type](#libtmux-model-windowref) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [Source](../src/Model/WindowRef.php#L20)
 
 <a id="libtmux-outputchunk"></a>
 
@@ -1773,7 +2063,9 @@ A binary fragment from one pane on the current control attachment.
 public string $bytes
 ```
 
-[Declaring type](#libtmux-outputchunk) · [Source](../src/OutputChunk.php#L12)
+The output as raw bytes. A line can continue in the next chunk of the same pane.
+
+[Declaring type](#libtmux-outputchunk) · [Source](../src/OutputChunk.php#L18)
 
 <a id="libtmux-outputchunk-property-paneid"></a>
 
@@ -1783,7 +2075,9 @@ public string $bytes
 public PaneId $paneId
 ```
 
-[Declaring type](#libtmux-outputchunk) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/OutputChunk.php#L12)
+The pane that wrote the output.
+
+[Declaring type](#libtmux-outputchunk) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/OutputChunk.php#L18)
 
 <a id="libtmux-outputchunk-construct"></a>
 
@@ -1793,7 +2087,16 @@ public PaneId $paneId
 public function __construct(public PaneId $paneId, public string $bytes)
 ```
 
-[Declaring type](#libtmux-outputchunk) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/OutputChunk.php#L12)
+Created by the library. Read chunks with [`OutputSubscription::next()`](#libtmux-outputsubscription-next).
+
+```php
+/**
+ * @param PaneId $paneId The pane that wrote the output.
+ * @param string $bytes The output as raw bytes. A line can continue in the next chunk of the same pane.
+ */
+```
+
+[Declaring type](#libtmux-outputchunk) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/OutputChunk.php#L18)
 
 <a id="libtmux-outputsubscription"></a>
 
@@ -1828,7 +2131,9 @@ throws [`\LibTmux\Exception\OutputLimitExceeded`](#libtmux-exception-outputlimit
 public function __destruct()
 ```
 
-[Declaring type](#libtmux-outputsubscription) · [Source](../src/OutputSubscription.php#L214)
+End the subscription if it is still open.
+
+[Declaring type](#libtmux-outputsubscription) · [Source](../src/OutputSubscription.php#L215)
 
 <a id="libtmux-outputsubscription-close"></a>
 
@@ -1892,7 +2197,9 @@ A pane selected for an explicit operation on a server.
 public PaneId $id
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/PaneTarget.php#L25)
+The ID of the pane.
+
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [Source](../src/PaneTarget.php#L26)
 
 <a id="libtmux-panetarget-property-target"></a>
 
@@ -1902,7 +2209,9 @@ public PaneId $id
 public PaneId|PaneRef $target
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [`LibTmux\Model\PaneRef`](#libtmux-model-paneref) · [Source](../src/PaneTarget.php#L33)
+The ID or observed reference that selects the pane. A reference is checked before each operation.
+
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Model\PaneId`](#libtmux-model-paneid) · [`LibTmux\Model\PaneRef`](#libtmux-model-paneref) · [Source](../src/PaneTarget.php#L36)
 
 <a id="libtmux-panetarget-capture"></a>
 
@@ -1935,7 +2244,7 @@ Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L54)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L57)
 
 <a id="libtmux-panetarget-sendkeys"></a>
 
@@ -1957,7 +2266,7 @@ See [`send-keys`](https://libtmux.org/tmux/latest/manual/send-keys/).
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Key`](#libtmux-transport-key) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L90)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Key`](#libtmux-transport-key) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L93)
 
 <a id="libtmux-panetarget-sendtext"></a>
 
@@ -1978,7 +2287,7 @@ See [`send-keys`](https://libtmux.org/tmux/latest/manual/send-keys/).
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L68)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L71)
 
 <a id="libtmux-panetarget-splithorizontal"></a>
 
@@ -2003,7 +2312,7 @@ Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/PaneTarget.php#L109)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/PaneTarget.php#L112)
 
 <a id="libtmux-panetarget-waitfortext"></a>
 
@@ -2030,7 +2339,7 @@ Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L135)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L138)
 
 <a id="libtmux-programjob"></a>
 
@@ -2053,7 +2362,9 @@ Sending input after the program exits throws [`\LibTmux\Exception\PaneDied`](#li
 public PaneTarget $pane
 ```
 
-[Declaring type](#libtmux-programjob) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/ProgramJob.php#L17)
+The pane that runs the program. Use it to send input or read the screen.
+
+[Declaring type](#libtmux-programjob) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/ProgramJob.php#L20)
 
 <a id="libtmux-programjob-close"></a>
 
@@ -2069,7 +2380,7 @@ Throws [`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). An outstand
 
 Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). The pane, window links or session topology changed. Inspect the surviving session.
 
-[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L41)
+[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L44)
 
 <a id="libtmux-programjob-wait"></a>
 
@@ -2098,7 +2409,7 @@ Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference).
  */
 ```
 
-[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L30)
+[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L33)
 
 <a id="libtmux-programresult"></a>
 
@@ -2109,15 +2420,18 @@ final readonly class ProgramResult
 ```
 
 The final rendered terminal and status of one released launch attempt.
+
 The capture includes up to 200 physical history rows and 1 MiB of the newest terminal rows. An oversized row is omitted.
 Clearing or evicting history can remove the beginning of a wrapped line. An unverified first line stays out of [`self::completeLines()`](#libtmux-programresult-completelines).
+
 On tmux without history counters, the launcher can place one styled blank cell in a pristine pane's scrollback.
 The native history gains one row and can reach its limit one row earlier. The public capture and its budgets exclude that row.
 A small or disabled history, disabled scroll-on-clear, owner staging hooks, or a missing mark can leave the first line unverified.
+
 tmux can restore the main screen when a program exits the alternate screen and can draw a dead-pane banner.
 Exit codes 126 and 127 can come from the launcher or the program. The status alone cannot identify which ran.
 
-[Source](../src/ProgramResult.php#L19)
+[Source](../src/ProgramResult.php#L22)
 
 <a id="libtmux-programresult-property-clipped"></a>
 
@@ -2127,7 +2441,9 @@ Exit codes 126 and 127 can come from the launcher or the program. The status alo
 public bool $clipped
 ```
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L30)
+Whether earlier output is missing or may be missing.
+
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L39)
 
 <a id="libtmux-programresult-property-exitcode"></a>
 
@@ -2137,7 +2453,9 @@ public bool $clipped
 public ?int $exitCode
 ```
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L26)
+The exit code, or null when a signal ended the program.
+
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L35)
 
 <a id="libtmux-programresult-property-firstlinecomplete"></a>
 
@@ -2147,7 +2465,9 @@ public ?int $exitCode
 public bool $firstLineComplete
 ```
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L31)
+Whether the first captured line is known to be whole.
+
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L40)
 
 <a id="libtmux-programresult-property-history"></a>
 
@@ -2157,7 +2477,9 @@ public bool $firstLineComplete
 public array $history
 ```
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L29)
+Logical rows above the viewport. A row can continue into the viewport.
+
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L38)
 
 <a id="libtmux-programresult-property-lastlinecomplete"></a>
 
@@ -2167,7 +2489,9 @@ public array $history
 public bool $lastLineComplete
 ```
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L32)
+Whether the last captured line ends with a line break.
+
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L41)
 
 <a id="libtmux-programresult-property-terminationsignal"></a>
 
@@ -2177,7 +2501,9 @@ public bool $lastLineComplete
 public ?int $terminationSignal
 ```
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L27)
+The number of the signal that ended the program, or null when it exited.
+
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L36)
 
 <a id="libtmux-programresult-property-visiblescreen"></a>
 
@@ -2187,7 +2513,9 @@ public ?int $terminationSignal
 public string $visibleScreen
 ```
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L28)
+The text of the final screen. Wrapped rows are joined and trailing spaces are kept.
+
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L37)
 
 <a id="libtmux-programresult-completelines"></a>
 
@@ -2205,7 +2533,7 @@ Read complete rendered rows with native soft wraps joined across the viewport bo
  */
 ```
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L45)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L54)
 
 <a id="libtmux-query-boolfield"></a>
 
@@ -2234,13 +2562,15 @@ A field that is true or false.
 public function eq(bool $value): Filter
 ```
 
+Match when the field has this value.
+
 ```php
 /**
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-boolfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/BoolField.php#L18)
+[Declaring type](#libtmux-query-boolfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/BoolField.php#L22)
 
 <a id="libtmux-query-boolfield-in"></a>
 
@@ -2250,13 +2580,15 @@ public function eq(bool $value): Filter
 public function in(bool ...$values): Filter
 ```
 
+Match when the field has one of these values. With no values, nothing matches.
+
 ```php
 /**
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-boolfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/BoolField.php#L24)
+[Declaring type](#libtmux-query-boolfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/BoolField.php#L32)
 
 <a id="libtmux-query-clientfields"></a>
 
@@ -2266,9 +2598,9 @@ public function in(bool ...$values): Filter
 final class ClientFields
 ```
 
-The fields of a client that a filter can compare. Generated by scripts/generate-fields.php.
+The fields of a client that a filter can compare.
 
-[Source](../src/Query/ClientFields.php#L12)
+[Source](../src/Query/ClientFields.php#L13)
 
 <a id="libtmux-query-clientfields-created"></a>
 
@@ -2278,13 +2610,15 @@ The fields of a client that a filter can compare. Generated by scripts/generate-
 public static function created(): IntField
 ```
 
+Compare the tmux format `client_created`.
+
 ```php
 /**
  * @return IntField<Client>
  */
 ```
 
-[Declaring type](#libtmux-query-clientfields) · [`LibTmux\Query\ClientFields`](#libtmux-query-clientfields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-client-created) · [Source](../src/Query/ClientFields.php#L33)
+[Declaring type](#libtmux-query-clientfields) · [`LibTmux\Query\ClientFields`](#libtmux-query-clientfields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-client-created) · [Source](../src/Query/ClientFields.php#L50)
 
 <a id="libtmux-query-clientfields-name"></a>
 
@@ -2294,13 +2628,15 @@ public static function created(): IntField
 public static function name(): TextField
 ```
 
+Compare the tmux format `client_name`.
+
 ```php
 /**
  * @return TextField<Client>
  */
 ```
 
-[Declaring type](#libtmux-query-clientfields) · [`LibTmux\Query\ClientFields`](#libtmux-query-clientfields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-client-name) · [Source](../src/Query/ClientFields.php#L15)
+[Declaring type](#libtmux-query-clientfields) · [`LibTmux\Query\ClientFields`](#libtmux-query-clientfields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-client-name) · [Source](../src/Query/ClientFields.php#L20)
 
 <a id="libtmux-query-clientfields-pid"></a>
 
@@ -2310,13 +2646,15 @@ public static function name(): TextField
 public static function pid(): IntField
 ```
 
+Compare the tmux format `client_pid`.
+
 ```php
 /**
  * @return IntField<Client>
  */
 ```
 
-[Declaring type](#libtmux-query-clientfields) · [`LibTmux\Query\ClientFields`](#libtmux-query-clientfields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-client-pid) · [Source](../src/Query/ClientFields.php#L27)
+[Declaring type](#libtmux-query-clientfields) · [`LibTmux\Query\ClientFields`](#libtmux-query-clientfields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-client-pid) · [Source](../src/Query/ClientFields.php#L40)
 
 <a id="libtmux-query-clientfields-session"></a>
 
@@ -2326,13 +2664,15 @@ public static function pid(): IntField
 public static function session(): OneField
 ```
 
+Test the client's session with a filter for sessions.
+
 ```php
 /**
  * @return OneField<Client, Session>
  */
 ```
 
-[Declaring type](#libtmux-query-clientfields) · [`LibTmux\Query\ClientFields`](#libtmux-query-clientfields) · [`LibTmux\Query\OneField`](#libtmux-query-onefield) · [Observation field](fields.md#field-client-session) · [Source](../src/Query/ClientFields.php#L45)
+[Declaring type](#libtmux-query-clientfields) · [`LibTmux\Query\ClientFields`](#libtmux-query-clientfields) · [`LibTmux\Query\OneField`](#libtmux-query-onefield) · [Observation field](fields.md#field-client-session) · [Source](../src/Query/ClientFields.php#L70)
 
 <a id="libtmux-query-clientfields-sessionid"></a>
 
@@ -2342,13 +2682,15 @@ public static function session(): OneField
 public static function sessionId(): OptionalIdField
 ```
 
+Compare the tmux format `session_id`, which can be empty.
+
 ```php
 /**
  * @return OptionalIdField<Client, SessionId>
  */
 ```
 
-[Declaring type](#libtmux-query-clientfields) · [`LibTmux\Query\ClientFields`](#libtmux-query-clientfields) · [`LibTmux\Query\OptionalIdField`](#libtmux-query-optionalidfield) · [Observation field](fields.md#field-client-sessionid) · [Source](../src/Query/ClientFields.php#L39)
+[Declaring type](#libtmux-query-clientfields) · [`LibTmux\Query\ClientFields`](#libtmux-query-clientfields) · [`LibTmux\Query\OptionalIdField`](#libtmux-query-optionalidfield) · [Observation field](fields.md#field-client-sessionid) · [Source](../src/Query/ClientFields.php#L60)
 
 <a id="libtmux-query-clientfields-tty"></a>
 
@@ -2358,13 +2700,15 @@ public static function sessionId(): OptionalIdField
 public static function tty(): TextField
 ```
 
+Compare the tmux format `client_tty`.
+
 ```php
 /**
  * @return TextField<Client>
  */
 ```
 
-[Declaring type](#libtmux-query-clientfields) · [`LibTmux\Query\ClientFields`](#libtmux-query-clientfields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-client-tty) · [Source](../src/Query/ClientFields.php#L21)
+[Declaring type](#libtmux-query-clientfields) · [`LibTmux\Query\ClientFields`](#libtmux-query-clientfields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-client-tty) · [Source](../src/Query/ClientFields.php#L30)
 
 <a id="libtmux-query-field"></a>
 
@@ -2392,13 +2736,15 @@ The base of the fields that a filter compares.
 public function __construct(protected string $model, protected string $token)
 ```
 
+Created by the field catalogues, such as [`PaneFields`](#libtmux-query-panefields).
+
 ```php
 /**
  * @param class-string<T> $model
  */
 ```
 
-[Declaring type](#libtmux-query-field) · [Source](../src/Query/Field.php#L17)
+[Declaring type](#libtmux-query-field) · [Source](../src/Query/Field.php#L21)
 
 <a id="libtmux-query-filter"></a>
 
@@ -2427,7 +2773,9 @@ A reusable condition on one kind of snapshot object. Combine conditions with [`s
 public Expression $expression
 ```
 
-[Declaring type](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L23)
+The condition that [`self::matches()`](#libtmux-query-filter-matches) evaluates and [`FilterCodec`](#libtmux-query-filtercodec) saves.
+
+[Declaring type](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L24)
 
 <a id="libtmux-query-filter-property-model"></a>
 
@@ -2437,7 +2785,9 @@ public Expression $expression
 public string $model
 ```
 
-[Declaring type](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L23)
+The class of the objects that the filter tests.
+
+[Declaring type](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L24)
 
 <a id="libtmux-query-filter-allof"></a>
 
@@ -2447,6 +2797,8 @@ public string $model
 public static function allOf(string $model, self ...$filters): self
 ```
 
+Match when every filter matches. With no filters, every object of the model matches.
+
 ```php
 /**
  * @template M of Observation
@@ -2456,7 +2808,7 @@ public static function allOf(string $model, self ...$filters): self
  */
 ```
 
-[Declaring type](#libtmux-query-filter) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L36)
+[Declaring type](#libtmux-query-filter) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L39)
 
 <a id="libtmux-query-filter-and"></a>
 
@@ -2466,6 +2818,8 @@ public static function allOf(string $model, self ...$filters): self
 public function and(self ...$others): self
 ```
 
+Match when this filter and all the others match.
+
 ```php
 /**
  * @param self<T> ...$others
@@ -2473,7 +2827,7 @@ public function and(self ...$others): self
  */
 ```
 
-[Declaring type](#libtmux-query-filter) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L60)
+[Declaring type](#libtmux-query-filter) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L67)
 
 <a id="libtmux-query-filter-anyof"></a>
 
@@ -2482,6 +2836,8 @@ public function and(self ...$others): self
 ```php
 public static function anyOf(string $model, self ...$filters): self
 ```
+
+Match when at least one filter matches. With no filters, nothing matches.
 
 ```php
 /**
@@ -2492,7 +2848,7 @@ public static function anyOf(string $model, self ...$filters): self
  */
 ```
 
-[Declaring type](#libtmux-query-filter) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L49)
+[Declaring type](#libtmux-query-filter) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L54)
 
 <a id="libtmux-query-filter-matches"></a>
 
@@ -2502,13 +2858,15 @@ public static function anyOf(string $model, self ...$filters): self
 public function matches(object $row): bool
 ```
 
+Return whether the object matches. An object of another class throws `InvalidArgumentException`.
+
 ```php
 /**
  * @param T $row
  */
 ```
 
-[Declaring type](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L95)
+[Declaring type](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L112)
 
 <a id="libtmux-query-filter-not"></a>
 
@@ -2518,13 +2876,15 @@ public function matches(object $row): bool
 public function not(): self
 ```
 
+Match the objects that this filter rejects.
+
 ```php
 /**
  * @return self<T>
  */
 ```
 
-[Declaring type](#libtmux-query-filter) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L75)
+[Declaring type](#libtmux-query-filter) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L88)
 
 <a id="libtmux-query-filter-or"></a>
 
@@ -2534,6 +2894,8 @@ public function not(): self
 public function or(self ...$others): self
 ```
 
+Match when this filter or any of the others matches.
+
 ```php
 /**
  * @param self<T> ...$others
@@ -2541,7 +2903,7 @@ public function or(self ...$others): self
  */
 ```
 
-[Declaring type](#libtmux-query-filter) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L69)
+[Declaring type](#libtmux-query-filter) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/Filter.php#L78)
 
 <a id="libtmux-query-filtercodec"></a>
 
@@ -2568,7 +2930,9 @@ public const array FIELDS = [
     ]
 ```
 
-[Declaring type](#libtmux-query-filtercodec) · [`LibTmux\Model\Pane`](#libtmux-model-pane) · [`LibTmux\Model\Session`](#libtmux-model-session) · [`LibTmux\Model\Window`](#libtmux-model-window) · [`LibTmux\Model\Client`](#libtmux-model-client) · [Source](../src/Query/FilterCodec.php#L25)
+The tmux formats that a [`WireProfile::RustV1`](#libtmux-query-wireprofile-rustv1) document can compare, by model.
+
+[Declaring type](#libtmux-query-filtercodec) · [`LibTmux\Model\Pane`](#libtmux-model-pane) · [`LibTmux\Model\Session`](#libtmux-model-session) · [`LibTmux\Model\Window`](#libtmux-model-window) · [`LibTmux\Model\Client`](#libtmux-model-client) · [Source](../src/Query/FilterCodec.php#L26)
 
 <a id="libtmux-query-filtercodec-targets"></a>
 
@@ -2605,7 +2969,7 @@ Example [`examples/filter-exchange.php`](../examples/filter-exchange.php).
  */
 ```
 
-[Declaring type](#libtmux-query-filtercodec) · [`LibTmux\Query\FilterCodec`](#libtmux-query-filtercodec) · [`LibTmux\Query\WireProfile`](#libtmux-query-wireprofile) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/FilterCodec.php#L46)
+[Declaring type](#libtmux-query-filtercodec) · [`LibTmux\Query\FilterCodec`](#libtmux-query-filtercodec) · [`LibTmux\Query\WireProfile`](#libtmux-query-wireprofile) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/FilterCodec.php#L47)
 
 <a id="libtmux-query-filtercodec-encode"></a>
 
@@ -2630,7 +2994,7 @@ Example [`examples/filter-exchange.php`](../examples/filter-exchange.php).
  */
 ```
 
-[Declaring type](#libtmux-query-filtercodec) · [`LibTmux\Query\FilterCodec`](#libtmux-query-filtercodec) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [`LibTmux\Query\WireProfile`](#libtmux-query-wireprofile) · [Source](../src/Query/FilterCodec.php#L116)
+[Declaring type](#libtmux-query-filtercodec) · [`LibTmux\Query\FilterCodec`](#libtmux-query-filtercodec) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [`LibTmux\Query\WireProfile`](#libtmux-query-wireprofile) · [Source](../src/Query/FilterCodec.php#L117)
 
 <a id="libtmux-query-filtercodec-toarray"></a>
 
@@ -2654,7 +3018,7 @@ See [`self::encode()`](#libtmux-query-filtercodec-encode).
  */
 ```
 
-[Declaring type](#libtmux-query-filtercodec) · [`LibTmux\Query\FilterCodec`](#libtmux-query-filtercodec) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [`LibTmux\Query\WireProfile`](#libtmux-query-wireprofile) · [Source](../src/Query/FilterCodec.php#L87)
+[Declaring type](#libtmux-query-filtercodec) · [`LibTmux\Query\FilterCodec`](#libtmux-query-filtercodec) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [`LibTmux\Query\WireProfile`](#libtmux-query-wireprofile) · [Source](../src/Query/FilterCodec.php#L88)
 
 <a id="libtmux-query-idfield"></a>
 
@@ -2684,6 +3048,8 @@ A field that holds a tmux ID.
 public function __construct(string $model, string $token, private string $idType)
 ```
 
+Created by the field catalogues, such as [`PaneFields`](#libtmux-query-panefields).
+
 ```php
 /**
  * @param class-string<T> $model
@@ -2691,7 +3057,7 @@ public function __construct(string $model, string $token, private string $idType
  */
 ```
 
-[Declaring type](#libtmux-query-idfield) · [Source](../src/Query/IdField.php#L24)
+[Declaring type](#libtmux-query-idfield) · [Source](../src/Query/IdField.php#L26)
 
 <a id="libtmux-query-idfield-eq"></a>
 
@@ -2701,6 +3067,8 @@ public function __construct(string $model, string $token, private string $idType
 public function eq(Id $id): Filter
 ```
 
+Match when the field holds this ID. An ID of another kind throws `InvalidArgumentException`.
+
 ```php
 /**
  * @param I $id
@@ -2708,7 +3076,7 @@ public function eq(Id $id): Filter
  */
 ```
 
-[Declaring type](#libtmux-query-idfield) · [`LibTmux\Model\Id`](#libtmux-model-id) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IdField.php#L33)
+[Declaring type](#libtmux-query-idfield) · [`LibTmux\Model\Id`](#libtmux-model-id) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IdField.php#L37)
 
 <a id="libtmux-query-idfield-in"></a>
 
@@ -2718,6 +3086,9 @@ public function eq(Id $id): Filter
 public function in(Id ...$ids): Filter
 ```
 
+Match when the field holds one of these IDs. With no IDs, nothing matches.
+An ID of another kind throws `InvalidArgumentException`.
+
 ```php
 /**
  * @param I ...$ids
@@ -2725,7 +3096,7 @@ public function in(Id ...$ids): Filter
  */
 ```
 
-[Declaring type](#libtmux-query-idfield) · [`LibTmux\Model\Id`](#libtmux-model-id) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IdField.php#L42)
+[Declaring type](#libtmux-query-idfield) · [`LibTmux\Model\Id`](#libtmux-model-id) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IdField.php#L49)
 
 <a id="libtmux-query-intfield"></a>
 
@@ -2762,7 +3133,7 @@ Match the inclusive lower and upper bounds. Rust V1 saves the two comparisons in
  */
 ```
 
-[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L58)
+[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L82)
 
 <a id="libtmux-query-intfield-eq"></a>
 
@@ -2772,13 +3143,15 @@ Match the inclusive lower and upper bounds. Rust V1 saves the two comparisons in
 public function eq(int $value): Filter
 ```
 
+Match when the number is equal to this value.
+
 ```php
 /**
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L18)
+[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L22)
 
 <a id="libtmux-query-intfield-gt"></a>
 
@@ -2788,53 +3161,7 @@ public function eq(int $value): Filter
 public function gt(int $value): Filter
 ```
 
-```php
-/**
- * @return Filter<T>
- */
-```
-
-[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L30)
-
-<a id="libtmux-query-intfield-gte"></a>
-
-### `LibTmux\Query\IntField::gte`
-
-```php
-public function gte(int $value): Filter
-```
-
-```php
-/**
- * @return Filter<T>
- */
-```
-
-[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L36)
-
-<a id="libtmux-query-intfield-in"></a>
-
-### `LibTmux\Query\IntField::in`
-
-```php
-public function in(int ...$values): Filter
-```
-
-```php
-/**
- * @return Filter<T>
- */
-```
-
-[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L24)
-
-<a id="libtmux-query-intfield-lt"></a>
-
-### `LibTmux\Query\IntField::lt`
-
-```php
-public function lt(int $value): Filter
-```
+Match when the number is greater than this value.
 
 ```php
 /**
@@ -2844,6 +3171,60 @@ public function lt(int $value): Filter
 
 [Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L42)
 
+<a id="libtmux-query-intfield-gte"></a>
+
+### `LibTmux\Query\IntField::gte`
+
+```php
+public function gte(int $value): Filter
+```
+
+Match when the number is greater than or equal to this value.
+
+```php
+/**
+ * @return Filter<T>
+ */
+```
+
+[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L52)
+
+<a id="libtmux-query-intfield-in"></a>
+
+### `LibTmux\Query\IntField::in`
+
+```php
+public function in(int ...$values): Filter
+```
+
+Match when the number is one of these values. With no values, nothing matches.
+
+```php
+/**
+ * @return Filter<T>
+ */
+```
+
+[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L32)
+
+<a id="libtmux-query-intfield-lt"></a>
+
+### `LibTmux\Query\IntField::lt`
+
+```php
+public function lt(int $value): Filter
+```
+
+Match when the number is less than this value.
+
+```php
+/**
+ * @return Filter<T>
+ */
+```
+
+[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L62)
+
 <a id="libtmux-query-intfield-lte"></a>
 
 ### `LibTmux\Query\IntField::lte`
@@ -2852,13 +3233,15 @@ public function lt(int $value): Filter
 public function lte(int $value): Filter
 ```
 
+Match when the number is less than or equal to this value.
+
 ```php
 /**
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L48)
+[Declaring type](#libtmux-query-intfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/IntField.php#L72)
 
 <a id="libtmux-query-manyfield"></a>
 
@@ -2887,7 +3270,9 @@ A relation to several objects, such as the panes of a window. Test whether any, 
 public string $related
 ```
 
-[Declaring type](#libtmux-query-manyfield) · [Source](../src/Query/ManyField.php#L21)
+The class of the related objects, which the filter must be for.
+
+[Declaring type](#libtmux-query-manyfield) · [Source](../src/Query/ManyField.php#L23)
 
 <a id="libtmux-query-manyfield-construct"></a>
 
@@ -2897,14 +3282,16 @@ public string $related
 public function __construct(private string $model, private string $token, public string $related)
 ```
 
+Created by the field catalogues, such as [`PaneFields`](#libtmux-query-panefields).
+
 ```php
 /**
  * @param class-string<T> $model
- * @param class-string<C> $related
+ * @param class-string<C> $related The class of the related objects, which the filter must be for.
  */
 ```
 
-[Declaring type](#libtmux-query-manyfield) · [Source](../src/Query/ManyField.php#L21)
+[Declaring type](#libtmux-query-manyfield) · [Source](../src/Query/ManyField.php#L23)
 
 <a id="libtmux-query-manyfield-all"></a>
 
@@ -2914,6 +3301,8 @@ public function __construct(private string $model, private string $token, public
 public function all(Filter $predicate): Filter
 ```
 
+Match when every related object matches the filter. It also matches when there are none.
+
 ```php
 /**
  * @param Filter<C> $predicate
@@ -2921,7 +3310,7 @@ public function all(Filter $predicate): Filter
  */
 ```
 
-[Declaring type](#libtmux-query-manyfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/ManyField.php#L36)
+[Declaring type](#libtmux-query-manyfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/ManyField.php#L42)
 
 <a id="libtmux-query-manyfield-any"></a>
 
@@ -2931,6 +3320,8 @@ public function all(Filter $predicate): Filter
 public function any(Filter $predicate): Filter
 ```
 
+Match when at least one related object matches the filter.
+
 ```php
 /**
  * @param Filter<C> $predicate
@@ -2938,7 +3329,7 @@ public function any(Filter $predicate): Filter
  */
 ```
 
-[Declaring type](#libtmux-query-manyfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/ManyField.php#L27)
+[Declaring type](#libtmux-query-manyfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/ManyField.php#L31)
 
 <a id="libtmux-query-manyfield-none"></a>
 
@@ -2948,6 +3339,8 @@ public function any(Filter $predicate): Filter
 public function none(Filter $predicate): Filter
 ```
 
+Match when no related object matches the filter. It also matches when there are none.
+
 ```php
 /**
  * @param Filter<C> $predicate
@@ -2955,7 +3348,7 @@ public function none(Filter $predicate): Filter
  */
 ```
 
-[Declaring type](#libtmux-query-manyfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/ManyField.php#L45)
+[Declaring type](#libtmux-query-manyfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/ManyField.php#L53)
 
 <a id="libtmux-query-onefield"></a>
 
@@ -2984,7 +3377,9 @@ A relation to one object, such as the window of a pane. Test whether it matches 
 public string $related
 ```
 
-[Declaring type](#libtmux-query-onefield) · [Source](../src/Query/OneField.php#L21)
+The class of the related object, which the filter must be for.
+
+[Declaring type](#libtmux-query-onefield) · [Source](../src/Query/OneField.php#L23)
 
 <a id="libtmux-query-onefield-construct"></a>
 
@@ -2994,14 +3389,16 @@ public string $related
 public function __construct(private string $model, private string $token, public string $related)
 ```
 
+Created by the field catalogues, such as [`PaneFields`](#libtmux-query-panefields).
+
 ```php
 /**
  * @param class-string<T> $model
- * @param class-string<C> $related
+ * @param class-string<C> $related The class of the related object, which the filter must be for.
  */
 ```
 
-[Declaring type](#libtmux-query-onefield) · [Source](../src/Query/OneField.php#L21)
+[Declaring type](#libtmux-query-onefield) · [Source](../src/Query/OneField.php#L23)
 
 <a id="libtmux-query-onefield-is"></a>
 
@@ -3011,6 +3408,8 @@ public function __construct(private string $model, private string $token, public
 public function is(Filter $predicate): Filter
 ```
 
+Match when the related object matches the filter. An absent object never matches.
+
 ```php
 /**
  * @param Filter<C> $predicate
@@ -3018,7 +3417,7 @@ public function is(Filter $predicate): Filter
  */
 ```
 
-[Declaring type](#libtmux-query-onefield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/OneField.php#L27)
+[Declaring type](#libtmux-query-onefield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/OneField.php#L31)
 
 <a id="libtmux-query-onefield-isnot"></a>
 
@@ -3028,6 +3427,8 @@ public function is(Filter $predicate): Filter
 public function isNot(Filter $predicate): Filter
 ```
 
+Match when the related object does not match the filter, or is absent.
+
 ```php
 /**
  * @param Filter<C> $predicate
@@ -3035,7 +3436,7 @@ public function isNot(Filter $predicate): Filter
  */
 ```
 
-[Declaring type](#libtmux-query-onefield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/OneField.php#L36)
+[Declaring type](#libtmux-query-onefield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/OneField.php#L42)
 
 <a id="libtmux-query-optionalidfield"></a>
 
@@ -3065,13 +3466,15 @@ A tmux ID that can be absent, such as the session of a client.
 public function isNull(): Filter
 ```
 
+Match when tmux reported no ID. The other comparisons never match an absent ID.
+
 ```php
 /**
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-optionalidfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/OptionalIdField.php#L20)
+[Declaring type](#libtmux-query-optionalidfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/OptionalIdField.php#L24)
 
 <a id="libtmux-query-optionalintfield"></a>
 
@@ -3100,13 +3503,15 @@ A whole number that can be absent, such as the exit status of a pane.
 public function isNull(): Filter
 ```
 
+Match when tmux reported no number. The other comparisons never match an absent number.
+
 ```php
 /**
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-optionalintfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/OptionalIntField.php#L18)
+[Declaring type](#libtmux-query-optionalintfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/OptionalIntField.php#L22)
 
 <a id="libtmux-query-panefields"></a>
 
@@ -3116,9 +3521,9 @@ public function isNull(): Filter
 final class PaneFields
 ```
 
-The fields of a pane that a filter can compare. Generated by scripts/generate-fields.php.
+The fields of a pane that a filter can compare.
 
-[Source](../src/Query/PaneFields.php#L13)
+[Source](../src/Query/PaneFields.php#L14)
 
 <a id="libtmux-query-panefields-active"></a>
 
@@ -3128,13 +3533,15 @@ The fields of a pane that a filter can compare. Generated by scripts/generate-fi
 public static function active(): BoolField
 ```
 
+Compare the tmux format `pane_active`.
+
 ```php
 /**
  * @return BoolField<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\BoolField`](#libtmux-query-boolfield) · [Observation field](fields.md#field-pane-active) · [Source](../src/Query/PaneFields.php#L40)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\BoolField`](#libtmux-query-boolfield) · [Observation field](fields.md#field-pane-active) · [Source](../src/Query/PaneFields.php#L61)
 
 <a id="libtmux-query-panefields-currentcommand"></a>
 
@@ -3144,13 +3551,15 @@ public static function active(): BoolField
 public static function currentCommand(): TextField
 ```
 
+Compare the tmux format `pane_current_command`.
+
 ```php
 /**
  * @return TextField<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-pane-currentcommand) · [Source](../src/Query/PaneFields.php#L52)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-pane-currentcommand) · [Source](../src/Query/PaneFields.php#L81)
 
 <a id="libtmux-query-panefields-dead"></a>
 
@@ -3160,13 +3569,15 @@ public static function currentCommand(): TextField
 public static function dead(): BoolField
 ```
 
+Compare the tmux format `pane_dead`.
+
 ```php
 /**
  * @return BoolField<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\BoolField`](#libtmux-query-boolfield) · [Observation field](fields.md#field-pane-dead) · [Source](../src/Query/PaneFields.php#L58)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\BoolField`](#libtmux-query-boolfield) · [Observation field](fields.md#field-pane-dead) · [Source](../src/Query/PaneFields.php#L91)
 
 <a id="libtmux-query-panefields-exitstatus"></a>
 
@@ -3176,13 +3587,15 @@ public static function dead(): BoolField
 public static function exitStatus(): OptionalIntField
 ```
 
+Compare the tmux format `pane_dead_status`, which can be empty.
+
 ```php
 /**
  * @return OptionalIntField<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\OptionalIntField`](#libtmux-query-optionalintfield) · [Observation field](fields.md#field-pane-exitstatus) · [Source](../src/Query/PaneFields.php#L64)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\OptionalIntField`](#libtmux-query-optionalintfield) · [Observation field](fields.md#field-pane-exitstatus) · [Source](../src/Query/PaneFields.php#L101)
 
 <a id="libtmux-query-panefields-floating"></a>
 
@@ -3192,13 +3605,15 @@ public static function exitStatus(): OptionalIntField
 public static function floating(): BoolField
 ```
 
+Compare the tmux format `pane_floating_flag`. Requires tmux 3.8.
+
 ```php
 /**
  * @return BoolField<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\BoolField`](#libtmux-query-boolfield) · [Observation field](fields.md#field-pane-floating) · [Source](../src/Query/PaneFields.php#L82)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\BoolField`](#libtmux-query-boolfield) · [Observation field](fields.md#field-pane-floating) · [Source](../src/Query/PaneFields.php#L131)
 
 <a id="libtmux-query-panefields-height"></a>
 
@@ -3208,13 +3623,15 @@ public static function floating(): BoolField
 public static function height(): IntField
 ```
 
+Compare the tmux format `pane_height`.
+
 ```php
 /**
  * @return IntField<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-pane-height) · [Source](../src/Query/PaneFields.php#L34)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-pane-height) · [Source](../src/Query/PaneFields.php#L51)
 
 <a id="libtmux-query-panefields-id"></a>
 
@@ -3224,13 +3641,15 @@ public static function height(): IntField
 public static function id(): IdField
 ```
 
+Compare the tmux format `pane_id`.
+
 ```php
 /**
  * @return IdField<Pane, PaneId>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\IdField`](#libtmux-query-idfield) · [Observation field](fields.md#field-pane-id) · [Source](../src/Query/PaneFields.php#L16)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\IdField`](#libtmux-query-idfield) · [Observation field](fields.md#field-pane-id) · [Source](../src/Query/PaneFields.php#L21)
 
 <a id="libtmux-query-panefields-left"></a>
 
@@ -3240,13 +3659,15 @@ public static function id(): IdField
 public static function left(): IntField
 ```
 
+Compare the tmux format `pane_left`.
+
 ```php
 /**
  * @return IntField<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-pane-left) · [Source](../src/Query/PaneFields.php#L70)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-pane-left) · [Source](../src/Query/PaneFields.php#L111)
 
 <a id="libtmux-query-panefields-modal"></a>
 
@@ -3256,13 +3677,15 @@ public static function left(): IntField
 public static function modal(): BoolField
 ```
 
+Compare the tmux format `pane_modal_flag`. Requires tmux 3.8.
+
 ```php
 /**
  * @return BoolField<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\BoolField`](#libtmux-query-boolfield) · [Observation field](fields.md#field-pane-modal) · [Source](../src/Query/PaneFields.php#L88)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\BoolField`](#libtmux-query-boolfield) · [Observation field](fields.md#field-pane-modal) · [Source](../src/Query/PaneFields.php#L141)
 
 <a id="libtmux-query-panefields-placementkind"></a>
 
@@ -3272,13 +3695,15 @@ public static function modal(): BoolField
 public static function placementKind(): PlacementField
 ```
 
+Compare `placement_kind`, which the library derives from other tmux formats.
+
 ```php
 /**
  * @return PlacementField
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\PlacementField`](#libtmux-query-placementfield) · [Observation field](fields.md#field-pane-placementkind) · [Source](../src/Query/PaneFields.php#L100)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\PlacementField`](#libtmux-query-placementfield) · [Observation field](fields.md#field-pane-placementkind) · [Source](../src/Query/PaneFields.php#L161)
 
 <a id="libtmux-query-panefields-title"></a>
 
@@ -3288,13 +3713,15 @@ public static function placementKind(): PlacementField
 public static function title(): TextField
 ```
 
+Compare the tmux format `pane_title`.
+
 ```php
 /**
  * @return TextField<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-pane-title) · [Source](../src/Query/PaneFields.php#L46)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-pane-title) · [Source](../src/Query/PaneFields.php#L71)
 
 <a id="libtmux-query-panefields-top"></a>
 
@@ -3304,13 +3731,15 @@ public static function title(): TextField
 public static function top(): IntField
 ```
 
+Compare the tmux format `pane_top`.
+
 ```php
 /**
  * @return IntField<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-pane-top) · [Source](../src/Query/PaneFields.php#L76)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-pane-top) · [Source](../src/Query/PaneFields.php#L121)
 
 <a id="libtmux-query-panefields-width"></a>
 
@@ -3320,13 +3749,15 @@ public static function top(): IntField
 public static function width(): IntField
 ```
 
+Compare the tmux format `pane_width`.
+
 ```php
 /**
  * @return IntField<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-pane-width) · [Source](../src/Query/PaneFields.php#L28)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-pane-width) · [Source](../src/Query/PaneFields.php#L41)
 
 <a id="libtmux-query-panefields-window"></a>
 
@@ -3336,13 +3767,15 @@ public static function width(): IntField
 public static function window(): OneField
 ```
 
+Test the pane's window with a filter for windows.
+
 ```php
 /**
  * @return OneField<Pane, Window>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\OneField`](#libtmux-query-onefield) · [Observation field](fields.md#field-pane-window) · [Source](../src/Query/PaneFields.php#L106)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\OneField`](#libtmux-query-onefield) · [Observation field](fields.md#field-pane-window) · [Source](../src/Query/PaneFields.php#L171)
 
 <a id="libtmux-query-panefields-windowid"></a>
 
@@ -3352,13 +3785,15 @@ public static function window(): OneField
 public static function windowId(): IdField
 ```
 
+Compare the tmux format `window_id`.
+
 ```php
 /**
  * @return IdField<Pane, WindowId>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\IdField`](#libtmux-query-idfield) · [Observation field](fields.md#field-pane-windowid) · [Source](../src/Query/PaneFields.php#L22)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\IdField`](#libtmux-query-idfield) · [Observation field](fields.md#field-pane-windowid) · [Source](../src/Query/PaneFields.php#L31)
 
 <a id="libtmux-query-panefields-z"></a>
 
@@ -3368,13 +3803,15 @@ public static function windowId(): IdField
 public static function z(): OptionalIntField
 ```
 
+Compare the tmux format `pane_z`, which can be empty. Requires tmux 3.8.
+
 ```php
 /**
  * @return OptionalIntField<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\OptionalIntField`](#libtmux-query-optionalintfield) · [Observation field](fields.md#field-pane-z) · [Source](../src/Query/PaneFields.php#L94)
+[Declaring type](#libtmux-query-panefields) · [`LibTmux\Query\PaneFields`](#libtmux-query-panefields) · [`LibTmux\Query\OptionalIntField`](#libtmux-query-optionalintfield) · [Observation field](fields.md#field-pane-z) · [Source](../src/Query/PaneFields.php#L151)
 
 <a id="libtmux-query-panequery"></a>
 
@@ -3472,7 +3909,9 @@ A PCRE pattern with its delimiters, checked when you create it.
 public string $pattern
 ```
 
-[Declaring type](#libtmux-query-pcrepattern) · [Source](../src/Query/PcrePattern.php#L13)
+The pattern with its delimiters and modifiers, such as `/^vim$/i`.
+
+[Declaring type](#libtmux-query-pcrepattern) · [Source](../src/Query/PcrePattern.php#L18)
 
 <a id="libtmux-query-pcrepattern-construct"></a>
 
@@ -3482,7 +3921,15 @@ public string $pattern
 public function __construct(public string $pattern)
 ```
 
-[Declaring type](#libtmux-query-pcrepattern) · [Source](../src/Query/PcrePattern.php#L13)
+Check the pattern. An invalid one throws `InvalidArgumentException`.
+
+```php
+/**
+ * @param string $pattern The pattern with its delimiters and modifiers, such as `/^vim$/i`.
+ */
+```
+
+[Declaring type](#libtmux-query-pcrepattern) · [Source](../src/Query/PcrePattern.php#L18)
 
 <a id="libtmux-query-pcrepattern-matches"></a>
 
@@ -3492,7 +3939,10 @@ public function __construct(public string $pattern)
 public function matches(string $bytes): bool
 ```
 
-[Declaring type](#libtmux-query-pcrepattern) · [Source](../src/Query/PcrePattern.php#L20)
+Return whether the pattern matches the bytes. It throws `RuntimeException` when PCRE cannot evaluate them, such
+as invalid UTF-8 with the `u` modifier.
+
+[Declaring type](#libtmux-query-pcrepattern) · [Source](../src/Query/PcrePattern.php#L29)
 
 <a id="libtmux-query-placementfield"></a>
 
@@ -3520,13 +3970,15 @@ The placement of a pane: tiled or floating.
 public function eq(PlacementKind $kind): Filter
 ```
 
+Match panes with this placement.
+
 ```php
 /**
  * @return Filter<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-placementfield) · [`LibTmux\Model\PlacementKind`](#libtmux-model-placementkind) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/PlacementField.php#L18)
+[Declaring type](#libtmux-query-placementfield) · [`LibTmux\Model\PlacementKind`](#libtmux-model-placementkind) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/PlacementField.php#L22)
 
 <a id="libtmux-query-placementfield-in"></a>
 
@@ -3536,13 +3988,15 @@ public function eq(PlacementKind $kind): Filter
 public function in(PlacementKind ...$kinds): Filter
 ```
 
+Match panes with one of these placements. With no placements, nothing matches.
+
 ```php
 /**
  * @return Filter<Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-placementfield) · [`LibTmux\Model\PlacementKind`](#libtmux-model-placementkind) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/PlacementField.php#L24)
+[Declaring type](#libtmux-query-placementfield) · [`LibTmux\Model\PlacementKind`](#libtmux-model-placementkind) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/PlacementField.php#L32)
 
 <a id="libtmux-query-pushdown"></a>
 
@@ -3565,7 +4019,9 @@ and `Require` throws unless tmux can evaluate the whole filter.
 case Auto
 ```
 
-[Declaring type](#libtmux-query-pushdown) · [Source](../src/Query/Pushdown.php#L14)
+tmux evaluates the filter, or the first conditions of an `and` that it supports. PHP evaluates the rest.
+
+[Declaring type](#libtmux-query-pushdown) · [Source](../src/Query/Pushdown.php#L16)
 
 <a id="libtmux-query-pushdown-never"></a>
 
@@ -3575,7 +4031,9 @@ case Auto
 case Never
 ```
 
-[Declaring type](#libtmux-query-pushdown) · [Source](../src/Query/Pushdown.php#L13)
+PHP evaluates the whole filter.
+
+[Declaring type](#libtmux-query-pushdown) · [Source](../src/Query/Pushdown.php#L14)
 
 <a id="libtmux-query-pushdown-require"></a>
 
@@ -3585,7 +4043,9 @@ case Never
 case Require
 ```
 
-[Declaring type](#libtmux-query-pushdown) · [Source](../src/Query/Pushdown.php#L15)
+tmux evaluates the whole filter. If it cannot, the query throws `UnsupportedPushdown` before it contacts tmux.
+
+[Declaring type](#libtmux-query-pushdown) · [Source](../src/Query/Pushdown.php#L20)
 
 <a id="libtmux-query-queryplan"></a>
 
@@ -3607,7 +4067,9 @@ How a pane query will run: the condition tmux evaluates, and the condition left 
 public string $assumption = 'tmux 3.3a or later with checked pane fields'
 ```
 
-[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L29)
+What the plan expects of the tmux server, in words.
+
+[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L38)
 
 <a id="libtmux-query-queryplan-property-eligible"></a>
 
@@ -3617,7 +4079,9 @@ public string $assumption = 'tmux 3.3a or later with checked pane fields'
 public bool $eligible
 ```
 
-[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L23)
+Whether PHP has nothing left to evaluate, as [`Pushdown::Require`](#libtmux-query-pushdown-require) demands.
+
+[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L32)
 
 <a id="libtmux-query-queryplan-property-identity"></a>
 
@@ -3627,7 +4091,9 @@ public bool $eligible
 public string $identity = 'physical pane ID in first-observed order'
 ```
 
-[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L28)
+How the query tells panes apart and orders them, in words.
+
+[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L37)
 
 <a id="libtmux-query-queryplan-property-localremainder"></a>
 
@@ -3637,7 +4103,9 @@ public string $identity = 'physical pane ID in first-observed order'
 public ?Expression $localRemainder
 ```
 
-[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L22)
+The part of the filter that PHP evaluates, or null when there is none.
+
+[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L31)
 
 <a id="libtmux-query-queryplan-property-nativeexpression"></a>
 
@@ -3647,7 +4115,9 @@ public ?Expression $localRemainder
 public ?Expression $nativeExpression
 ```
 
-[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L21)
+The part of the filter that tmux evaluates, or null when there is none.
+
+[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L30)
 
 <a id="libtmux-query-queryplan-property-nativepredicate"></a>
 
@@ -3657,7 +4127,9 @@ public ?Expression $nativeExpression
 public ?string $nativePredicate
 ```
 
-[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L20)
+The tmux format that selects candidate panes, or null when there is none.
+
+[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L29)
 
 <a id="libtmux-query-queryplan-property-policy"></a>
 
@@ -3667,7 +4139,9 @@ public ?string $nativePredicate
 public Pushdown $policy
 ```
 
-[Declaring type](#libtmux-query-queryplan) · [`LibTmux\Query\Pushdown`](#libtmux-query-pushdown) · [Source](../src/Query/QueryPlan.php#L19)
+The policy that the plan was made for.
+
+[Declaring type](#libtmux-query-queryplan) · [`LibTmux\Query\Pushdown`](#libtmux-query-pushdown) · [Source](../src/Query/QueryPlan.php#L28)
 
 <a id="libtmux-query-queryplan-property-projection"></a>
 
@@ -3677,7 +4151,9 @@ public Pushdown $policy
 public array $projection
 ```
 
-[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L26)
+The tmux formats that the query reads for each pane. An older tmux leaves out those that it does not have.
+
+[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L35)
 
 <a id="libtmux-query-queryplan-property-reasons"></a>
 
@@ -3687,7 +4163,9 @@ public array $projection
 public array $reasons
 ```
 
-[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L25)
+Why PHP evaluates part of the filter. Empty when it evaluates none.
+
+[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L34)
 
 <a id="libtmux-query-queryplan-property-relationloads"></a>
 
@@ -3697,7 +4175,9 @@ public array $reasons
 public array $relationLoads
 ```
 
-[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L24)
+The relations that the filter follows, such as `LibTmux\Model\Pane::window`.
+
+[Declaring type](#libtmux-query-queryplan) · [Source](../src/Query/QueryPlan.php#L33)
 
 <a id="libtmux-query-queryplan-property-target"></a>
 
@@ -3707,7 +4187,9 @@ public array $relationLoads
 public string $target = Pane::class
 ```
 
-[Declaring type](#libtmux-query-queryplan) · [`LibTmux\Model\Pane`](#libtmux-model-pane) · [Source](../src/Query/QueryPlan.php#L27)
+The class of the objects that the query returns.
+
+[Declaring type](#libtmux-query-queryplan) · [`LibTmux\Model\Pane`](#libtmux-model-pane) · [Source](../src/Query/QueryPlan.php#L36)
 
 <a id="libtmux-query-queryplan-forpanes"></a>
 
@@ -3717,13 +4199,16 @@ public string $target = Pane::class
 public static function forPanes(?Filter $filter, Pushdown $policy): self
 ```
 
+Plan a pane query without contacting tmux. Without a filter, the query returns every pane.
+[`PaneQuery::explain()`](#libtmux-query-panequery-explain) calls this for its own filter.
+
 ```php
 /**
  * @param Filter<Pane>|null $filter
  */
 ```
 
-[Declaring type](#libtmux-query-queryplan) · [`LibTmux\Query\QueryPlan`](#libtmux-query-queryplan) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [`LibTmux\Query\Pushdown`](#libtmux-query-pushdown) · [Source](../src/Query/QueryPlan.php#L33)
+[Declaring type](#libtmux-query-queryplan) · [`LibTmux\Query\QueryPlan`](#libtmux-query-queryplan) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [`LibTmux\Query\Pushdown`](#libtmux-query-pushdown) · [Source](../src/Query/QueryPlan.php#L47)
 
 <a id="libtmux-query-selection"></a>
 
@@ -3752,7 +4237,9 @@ A typed list of snapshot objects, in the order they were observed. Narrow it, th
 public string $model
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L31)
+The class or interface of the selected objects.
+
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L33)
 
 <a id="libtmux-query-selection-construct"></a>
 
@@ -3762,14 +4249,16 @@ public string $model
 public function __construct(public string $model, iterable $items)
 ```
 
+Keep the items in their order. An item of another class throws `InvalidArgumentException`.
+
 ```php
 /**
- * @param class-string<T> $model
+ * @param class-string<T> $model The class or interface of the selected objects.
  * @param iterable<T> $items
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L31)
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L33)
 
 <a id="libtmux-query-selection-count"></a>
 
@@ -3779,7 +4268,9 @@ public function __construct(public string $model, iterable $items)
 public function count(): int
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L146)
+Return the number of selected objects.
+
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L154)
 
 <a id="libtmux-query-selection-exists"></a>
 
@@ -3789,7 +4280,9 @@ public function count(): int
 public function exists(): bool
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L141)
+Return whether the selection holds at least one object.
+
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L148)
 
 <a id="libtmux-query-selection-filter"></a>
 
@@ -3808,7 +4301,7 @@ Keep the rows for which the predicate returns true, in their observed order.
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L58)
+[Declaring type](#libtmux-query-selection) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L64)
 
 <a id="libtmux-query-selection-first"></a>
 
@@ -3826,7 +4319,7 @@ Return the first observed row, or null for an empty selection.
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L100)
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L106)
 
 <a id="libtmux-query-selection-getiterator"></a>
 
@@ -3836,13 +4329,15 @@ Return the first observed row, or null for an empty selection.
 public function getIterator(): Traversable
 ```
 
+Iterate over the selected objects in their observed order.
+
 ```php
 /**
  * @return Traversable<int, T>
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L47)
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L53)
 
 <a id="libtmux-query-selection-map"></a>
 
@@ -3862,7 +4357,7 @@ Transform the selected rows in their observed order.
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L164)
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L176)
 
 <a id="libtmux-query-selection-matching"></a>
 
@@ -3883,7 +4378,7 @@ Example [`examples/filter-exchange.php`](../examples/filter-exchange.php).
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L86)
+[Declaring type](#libtmux-query-selection) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L92)
 
 <a id="libtmux-query-selection-one"></a>
 
@@ -3907,7 +4402,7 @@ Example [`examples/select-pane.php`](../examples/select-pane.php).
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L113)
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L119)
 
 <a id="libtmux-query-selection-oneornull"></a>
 
@@ -3927,7 +4422,7 @@ Throws [`MultipleMatchesException`](#libtmux-exception-multiplematchesexception)
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L124)
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L130)
 
 <a id="libtmux-query-selection-toarray"></a>
 
@@ -3937,13 +4432,15 @@ Throws [`MultipleMatchesException`](#libtmux-exception-multiplematchesexception)
 public function toArray(): array
 ```
 
+Return the selected objects in their observed order.
+
 ```php
 /**
  * @return list<T>
  */
 ```
 
-[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L152)
+[Declaring type](#libtmux-query-selection) · [Source](../src/Query/Selection.php#L164)
 
 <a id="libtmux-query-sessionfields"></a>
 
@@ -3953,9 +4450,9 @@ public function toArray(): array
 final class SessionFields
 ```
 
-The fields of a session that a filter can compare. Generated by scripts/generate-fields.php.
+The fields of a session that a filter can compare.
 
-[Source](../src/Query/SessionFields.php#L12)
+[Source](../src/Query/SessionFields.php#L13)
 
 <a id="libtmux-query-sessionfields-id"></a>
 
@@ -3965,13 +4462,15 @@ The fields of a session that a filter can compare. Generated by scripts/generate
 public static function id(): IdField
 ```
 
+Compare the tmux format `session_id`.
+
 ```php
 /**
  * @return IdField<Session, SessionId>
  */
 ```
 
-[Declaring type](#libtmux-query-sessionfields) · [`LibTmux\Query\SessionFields`](#libtmux-query-sessionfields) · [`LibTmux\Query\IdField`](#libtmux-query-idfield) · [Observation field](fields.md#field-session-id) · [Source](../src/Query/SessionFields.php#L15)
+[Declaring type](#libtmux-query-sessionfields) · [`LibTmux\Query\SessionFields`](#libtmux-query-sessionfields) · [`LibTmux\Query\IdField`](#libtmux-query-idfield) · [Observation field](fields.md#field-session-id) · [Source](../src/Query/SessionFields.php#L20)
 
 <a id="libtmux-query-sessionfields-linkcount"></a>
 
@@ -3981,13 +4480,15 @@ public static function id(): IdField
 public static function linkCount(): IntField
 ```
 
+Compare the tmux format `session_windows`.
+
 ```php
 /**
  * @return IntField<Session>
  */
 ```
 
-[Declaring type](#libtmux-query-sessionfields) · [`LibTmux\Query\SessionFields`](#libtmux-query-sessionfields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-session-linkcount) · [Source](../src/Query/SessionFields.php#L27)
+[Declaring type](#libtmux-query-sessionfields) · [`LibTmux\Query\SessionFields`](#libtmux-query-sessionfields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-session-linkcount) · [Source](../src/Query/SessionFields.php#L40)
 
 <a id="libtmux-query-sessionfields-name"></a>
 
@@ -3997,13 +4498,15 @@ public static function linkCount(): IntField
 public static function name(): TextField
 ```
 
+Compare the tmux format `session_name`.
+
 ```php
 /**
  * @return TextField<Session>
  */
 ```
 
-[Declaring type](#libtmux-query-sessionfields) · [`LibTmux\Query\SessionFields`](#libtmux-query-sessionfields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-session-name) · [Source](../src/Query/SessionFields.php#L21)
+[Declaring type](#libtmux-query-sessionfields) · [`LibTmux\Query\SessionFields`](#libtmux-query-sessionfields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-session-name) · [Source](../src/Query/SessionFields.php#L30)
 
 <a id="libtmux-query-sessionfields-windowlinks"></a>
 
@@ -4013,13 +4516,15 @@ public static function name(): TextField
 public static function windowLinks(): ManyField
 ```
 
+Test the session's window links with a filter for window links.
+
 ```php
 /**
  * @return ManyField<Session, WindowLink>
  */
 ```
 
-[Declaring type](#libtmux-query-sessionfields) · [`LibTmux\Query\SessionFields`](#libtmux-query-sessionfields) · [`LibTmux\Query\ManyField`](#libtmux-query-manyfield) · [Observation field](fields.md#field-session-windowlinks) · [Source](../src/Query/SessionFields.php#L33)
+[Declaring type](#libtmux-query-sessionfields) · [`LibTmux\Query\SessionFields`](#libtmux-query-sessionfields) · [`LibTmux\Query\ManyField`](#libtmux-query-manyfield) · [Observation field](fields.md#field-session-windowlinks) · [Source](../src/Query/SessionFields.php#L50)
 
 <a id="libtmux-query-textfield"></a>
 
@@ -4048,13 +4553,15 @@ A field that holds text.
 public function contains(string $value): Filter
 ```
 
+Match when the text contains these bytes. A filter that uses it cannot be saved with [`FilterCodec`](#libtmux-query-filtercodec).
+
 ```php
 /**
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L30)
+[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L42)
 
 <a id="libtmux-query-textfield-endswith"></a>
 
@@ -4064,13 +4571,15 @@ public function contains(string $value): Filter
 public function endsWith(string $value): Filter
 ```
 
+Match when the text ends with these bytes. A filter that uses it cannot be saved with [`FilterCodec`](#libtmux-query-filtercodec).
+
 ```php
 /**
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L47)
+[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L63)
 
 <a id="libtmux-query-textfield-eq"></a>
 
@@ -4080,13 +4589,15 @@ public function endsWith(string $value): Filter
 public function eq(string $value): Filter
 ```
 
+Match when the text is exactly this value.
+
 ```php
 /**
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L18)
+[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L22)
 
 <a id="libtmux-query-textfield-in"></a>
 
@@ -4096,13 +4607,15 @@ public function eq(string $value): Filter
 public function in(string ...$values): Filter
 ```
 
+Match when the text is exactly one of these values. With no values, nothing matches.
+
 ```php
 /**
  * @return Filter<T>
  */
 ```
 
-[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L24)
+[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L32)
 
 <a id="libtmux-query-textfield-matches"></a>
 
@@ -4122,7 +4635,7 @@ See [`FilterCodec::encode()`](#libtmux-query-filtercodec-encode).
  */
 ```
 
-[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\PcrePattern`](#libtmux-query-pcrepattern) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L58)
+[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\PcrePattern`](#libtmux-query-pcrepattern) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L74)
 
 <a id="libtmux-query-textfield-startswith"></a>
 
@@ -4142,7 +4655,7 @@ See [`FilterCodec::encode()`](#libtmux-query-filtercodec-encode).
  */
 ```
 
-[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L41)
+[Declaring type](#libtmux-query-textfield) · [`LibTmux\Query\Filter`](#libtmux-query-filter) · [Source](../src/Query/TextField.php#L53)
 
 <a id="libtmux-query-windowfields"></a>
 
@@ -4152,9 +4665,9 @@ See [`FilterCodec::encode()`](#libtmux-query-filtercodec-encode).
 final class WindowFields
 ```
 
-The fields of a window that a filter can compare. Generated by scripts/generate-fields.php.
+The fields of a window that a filter can compare.
 
-[Source](../src/Query/WindowFields.php#L12)
+[Source](../src/Query/WindowFields.php#L13)
 
 <a id="libtmux-query-windowfields-height"></a>
 
@@ -4164,13 +4677,15 @@ The fields of a window that a filter can compare. Generated by scripts/generate-
 public static function height(): IntField
 ```
 
+Compare the tmux format `window_height`.
+
 ```php
 /**
  * @return IntField<Window>
  */
 ```
 
-[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-window-height) · [Source](../src/Query/WindowFields.php#L33)
+[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-window-height) · [Source](../src/Query/WindowFields.php#L50)
 
 <a id="libtmux-query-windowfields-id"></a>
 
@@ -4180,13 +4695,15 @@ public static function height(): IntField
 public static function id(): IdField
 ```
 
+Compare the tmux format `window_id`.
+
 ```php
 /**
  * @return IdField<Window, WindowId>
  */
 ```
 
-[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\IdField`](#libtmux-query-idfield) · [Observation field](fields.md#field-window-id) · [Source](../src/Query/WindowFields.php#L15)
+[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\IdField`](#libtmux-query-idfield) · [Observation field](fields.md#field-window-id) · [Source](../src/Query/WindowFields.php#L20)
 
 <a id="libtmux-query-windowfields-name"></a>
 
@@ -4196,13 +4713,15 @@ public static function id(): IdField
 public static function name(): TextField
 ```
 
+Compare the tmux format `window_name`.
+
 ```php
 /**
  * @return TextField<Window>
  */
 ```
 
-[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-window-name) · [Source](../src/Query/WindowFields.php#L21)
+[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-window-name) · [Source](../src/Query/WindowFields.php#L30)
 
 <a id="libtmux-query-windowfields-panecount"></a>
 
@@ -4212,13 +4731,15 @@ public static function name(): TextField
 public static function paneCount(): IntField
 ```
 
+Compare the tmux format `window_panes`.
+
 ```php
 /**
  * @return IntField<Window>
  */
 ```
 
-[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-window-panecount) · [Source](../src/Query/WindowFields.php#L39)
+[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-window-panecount) · [Source](../src/Query/WindowFields.php#L60)
 
 <a id="libtmux-query-windowfields-panes"></a>
 
@@ -4228,13 +4749,15 @@ public static function paneCount(): IntField
 public static function panes(): ManyField
 ```
 
+Test the window's panes with a filter for panes.
+
 ```php
 /**
  * @return ManyField<Window, Pane>
  */
 ```
 
-[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\ManyField`](#libtmux-query-manyfield) · [Observation field](fields.md#field-window-panes) · [Source](../src/Query/WindowFields.php#L63)
+[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\ManyField`](#libtmux-query-manyfield) · [Observation field](fields.md#field-window-panes) · [Source](../src/Query/WindowFields.php#L100)
 
 <a id="libtmux-query-windowfields-rawlayout"></a>
 
@@ -4244,13 +4767,15 @@ public static function panes(): ManyField
 public static function rawLayout(): TextField
 ```
 
+Compare the tmux format `window_layout`.
+
 ```php
 /**
  * @return TextField<Window>
  */
 ```
 
-[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-window-rawlayout) · [Source](../src/Query/WindowFields.php#L45)
+[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-window-rawlayout) · [Source](../src/Query/WindowFields.php#L70)
 
 <a id="libtmux-query-windowfields-rawvisiblelayout"></a>
 
@@ -4260,13 +4785,15 @@ public static function rawLayout(): TextField
 public static function rawVisibleLayout(): TextField
 ```
 
+Compare the tmux format `window_visible_layout`.
+
 ```php
 /**
  * @return TextField<Window>
  */
 ```
 
-[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-window-rawvisiblelayout) · [Source](../src/Query/WindowFields.php#L51)
+[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\TextField`](#libtmux-query-textfield) · [Observation field](fields.md#field-window-rawvisiblelayout) · [Source](../src/Query/WindowFields.php#L80)
 
 <a id="libtmux-query-windowfields-width"></a>
 
@@ -4276,13 +4803,15 @@ public static function rawVisibleLayout(): TextField
 public static function width(): IntField
 ```
 
+Compare the tmux format `window_width`.
+
 ```php
 /**
  * @return IntField<Window>
  */
 ```
 
-[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-window-width) · [Source](../src/Query/WindowFields.php#L27)
+[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-window-width) · [Source](../src/Query/WindowFields.php#L40)
 
 <a id="libtmux-query-windowfields-zoomed"></a>
 
@@ -4292,13 +4821,15 @@ public static function width(): IntField
 public static function zoomed(): BoolField
 ```
 
+Compare the tmux format `window_zoomed_flag`.
+
 ```php
 /**
  * @return BoolField<Window>
  */
 ```
 
-[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\BoolField`](#libtmux-query-boolfield) · [Observation field](fields.md#field-window-zoomed) · [Source](../src/Query/WindowFields.php#L57)
+[Declaring type](#libtmux-query-windowfields) · [`LibTmux\Query\WindowFields`](#libtmux-query-windowfields) · [`LibTmux\Query\BoolField`](#libtmux-query-boolfield) · [Observation field](fields.md#field-window-zoomed) · [Source](../src/Query/WindowFields.php#L90)
 
 <a id="libtmux-query-windowlinkfields"></a>
 
@@ -4308,9 +4839,9 @@ public static function zoomed(): BoolField
 final class WindowLinkFields
 ```
 
-The fields of a window link that a filter can compare. Generated by scripts/generate-fields.php.
+The fields of a window link that a filter can compare.
 
-[Source](../src/Query/WindowLinkFields.php#L14)
+[Source](../src/Query/WindowLinkFields.php#L15)
 
 <a id="libtmux-query-windowlinkfields-active"></a>
 
@@ -4320,13 +4851,15 @@ The fields of a window link that a filter can compare. Generated by scripts/gene
 public static function active(): BoolField
 ```
 
+Compare the tmux format `window_active`.
+
 ```php
 /**
  * @return BoolField<WindowLink>
  */
 ```
 
-[Declaring type](#libtmux-query-windowlinkfields) · [`LibTmux\Query\WindowLinkFields`](#libtmux-query-windowlinkfields) · [`LibTmux\Query\BoolField`](#libtmux-query-boolfield) · [Observation field](fields.md#field-windowlink-active) · [Source](../src/Query/WindowLinkFields.php#L35)
+[Declaring type](#libtmux-query-windowlinkfields) · [`LibTmux\Query\WindowLinkFields`](#libtmux-query-windowlinkfields) · [`LibTmux\Query\BoolField`](#libtmux-query-boolfield) · [Observation field](fields.md#field-windowlink-active) · [Source](../src/Query/WindowLinkFields.php#L52)
 
 <a id="libtmux-query-windowlinkfields-index"></a>
 
@@ -4336,13 +4869,15 @@ public static function active(): BoolField
 public static function index(): IntField
 ```
 
+Compare the tmux format `window_index`.
+
 ```php
 /**
  * @return IntField<WindowLink>
  */
 ```
 
-[Declaring type](#libtmux-query-windowlinkfields) · [`LibTmux\Query\WindowLinkFields`](#libtmux-query-windowlinkfields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-windowlink-index) · [Source](../src/Query/WindowLinkFields.php#L29)
+[Declaring type](#libtmux-query-windowlinkfields) · [`LibTmux\Query\WindowLinkFields`](#libtmux-query-windowlinkfields) · [`LibTmux\Query\IntField`](#libtmux-query-intfield) · [Observation field](fields.md#field-windowlink-index) · [Source](../src/Query/WindowLinkFields.php#L42)
 
 <a id="libtmux-query-windowlinkfields-session"></a>
 
@@ -4352,13 +4887,15 @@ public static function index(): IntField
 public static function session(): OneField
 ```
 
+Test the window link's session with a filter for sessions.
+
 ```php
 /**
  * @return OneField<WindowLink, Session>
  */
 ```
 
-[Declaring type](#libtmux-query-windowlinkfields) · [`LibTmux\Query\WindowLinkFields`](#libtmux-query-windowlinkfields) · [`LibTmux\Query\OneField`](#libtmux-query-onefield) · [Observation field](fields.md#field-windowlink-session) · [Source](../src/Query/WindowLinkFields.php#L47)
+[Declaring type](#libtmux-query-windowlinkfields) · [`LibTmux\Query\WindowLinkFields`](#libtmux-query-windowlinkfields) · [`LibTmux\Query\OneField`](#libtmux-query-onefield) · [Observation field](fields.md#field-windowlink-session) · [Source](../src/Query/WindowLinkFields.php#L72)
 
 <a id="libtmux-query-windowlinkfields-sessionid"></a>
 
@@ -4368,13 +4905,15 @@ public static function session(): OneField
 public static function sessionId(): IdField
 ```
 
+Compare the tmux format `session_id`.
+
 ```php
 /**
  * @return IdField<WindowLink, SessionId>
  */
 ```
 
-[Declaring type](#libtmux-query-windowlinkfields) · [`LibTmux\Query\WindowLinkFields`](#libtmux-query-windowlinkfields) · [`LibTmux\Query\IdField`](#libtmux-query-idfield) · [Observation field](fields.md#field-windowlink-sessionid) · [Source](../src/Query/WindowLinkFields.php#L23)
+[Declaring type](#libtmux-query-windowlinkfields) · [`LibTmux\Query\WindowLinkFields`](#libtmux-query-windowlinkfields) · [`LibTmux\Query\IdField`](#libtmux-query-idfield) · [Observation field](fields.md#field-windowlink-sessionid) · [Source](../src/Query/WindowLinkFields.php#L32)
 
 <a id="libtmux-query-windowlinkfields-window"></a>
 
@@ -4384,13 +4923,15 @@ public static function sessionId(): IdField
 public static function window(): OneField
 ```
 
+Test the window link's window with a filter for windows.
+
 ```php
 /**
  * @return OneField<WindowLink, Window>
  */
 ```
 
-[Declaring type](#libtmux-query-windowlinkfields) · [`LibTmux\Query\WindowLinkFields`](#libtmux-query-windowlinkfields) · [`LibTmux\Query\OneField`](#libtmux-query-onefield) · [Observation field](fields.md#field-windowlink-window) · [Source](../src/Query/WindowLinkFields.php#L41)
+[Declaring type](#libtmux-query-windowlinkfields) · [`LibTmux\Query\WindowLinkFields`](#libtmux-query-windowlinkfields) · [`LibTmux\Query\OneField`](#libtmux-query-onefield) · [Observation field](fields.md#field-windowlink-window) · [Source](../src/Query/WindowLinkFields.php#L62)
 
 <a id="libtmux-query-windowlinkfields-windowid"></a>
 
@@ -4400,13 +4941,15 @@ public static function window(): OneField
 public static function windowId(): IdField
 ```
 
+Compare the tmux format `window_id`.
+
 ```php
 /**
  * @return IdField<WindowLink, WindowId>
  */
 ```
 
-[Declaring type](#libtmux-query-windowlinkfields) · [`LibTmux\Query\WindowLinkFields`](#libtmux-query-windowlinkfields) · [`LibTmux\Query\IdField`](#libtmux-query-idfield) · [Observation field](fields.md#field-windowlink-windowid) · [Source](../src/Query/WindowLinkFields.php#L17)
+[Declaring type](#libtmux-query-windowlinkfields) · [`LibTmux\Query\WindowLinkFields`](#libtmux-query-windowlinkfields) · [`LibTmux\Query\IdField`](#libtmux-query-idfield) · [Observation field](fields.md#field-windowlink-windowid) · [Source](../src/Query/WindowLinkFields.php#L22)
 
 <a id="libtmux-query-wireprofile"></a>
 
@@ -4428,7 +4971,9 @@ The JSON format of a saved filter: the one for libtmux in Rust, or the one for T
 case RustV1 = 'rust-v1'
 ```
 
-[Declaring type](#libtmux-query-wireprofile) · [Source](../src/Query/WireProfile.php#L10)
+Version 1 of the Rust format. It cannot hold relations, null tests, patterns or matches on part of a text.
+
+[Declaring type](#libtmux-query-wireprofile) · [Source](../src/Query/WireProfile.php#L11)
 
 <a id="libtmux-query-wireprofile-typescriptv1"></a>
 
@@ -4438,7 +4983,9 @@ case RustV1 = 'rust-v1'
 case TypeScriptV1 = 'ts-v1'
 ```
 
-[Declaring type](#libtmux-query-wireprofile) · [Source](../src/Query/WireProfile.php#L11)
+Version 1 of the TypeScript format. It can hold only an `eq()` on [`PaneFields::active()`](#libtmux-query-panefields-active).
+
+[Declaring type](#libtmux-query-wireprofile) · [Source](../src/Query/WireProfile.php#L13)
 
 <a id="libtmux-server"></a>
 
@@ -4461,7 +5008,10 @@ through [`self::connect()`](#libtmux-server-connect). Call [`self::close()`](#li
 public readonly string $endpointSource
 ```
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L57)
+How the socket was selected: `explicit` for an argument or a private server, `env-socket-path` for
+`LIBTMUX_SOCKET_PATH`, `env-socket` for `LIBTMUX_SOCKET`, or `tmux-choice` when tmux selects it.
+
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L62)
 
 <a id="libtmux-server-property-socketpath"></a>
 
@@ -4471,7 +5021,9 @@ public readonly string $endpointSource
 public readonly ?string $socketPath
 ```
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L56)
+The absolute path of the socket, or null when the socket was selected by name or left to tmux.
+
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L57)
 
 <a id="libtmux-server-destruct"></a>
 
@@ -4481,7 +5033,9 @@ public readonly ?string $socketPath
 public function __destruct()
 ```
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L447)
+Close the handle if it is still open. Only [`self::close()`](#libtmux-server-close) reports a failed cleanup.
+
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L453)
 
 <a id="libtmux-server-batch"></a>
 
@@ -4493,6 +5047,7 @@ public function batch(array $commands, ?Deadline $deadline = null, ?callable $ca
 
 Execute independently acknowledged managed commands in order.
 A stopped batch leaves the remaining items unstarted. Inspect the state of each item before replaying effects.
+Every item is unstarted when the first contact with tmux times out or is cancelled. Any other failure there throws.
 
 Example [`examples/batch.php`](../examples/batch.php).
 
@@ -4505,7 +5060,7 @@ Example [`examples/batch.php`](../examples/batch.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L127)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L128)
 
 <a id="libtmux-server-close"></a>
 
@@ -4525,7 +5080,7 @@ Example [`examples/ownership.php`](../examples/ownership.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L421)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L426)
 
 <a id="libtmux-server-connect"></a>
 
@@ -4550,7 +5105,7 @@ See [`self::close()`](#libtmux-server-close).
 
 Example [`examples/ownership.php`](../examples/ownership.php).
 
-[Declaring type](#libtmux-server) · [`LibTmux\Server`](#libtmux-server) · [`LibTmux\Transport\CommandRunner`](#libtmux-transport-commandrunner) · [`LibTmux\Transport\SyncCommandRunner`](#libtmux-transport-synccommandrunner) · [Source](../src/Server.php#L100)
+[Declaring type](#libtmux-server) · [`LibTmux\Server`](#libtmux-server) · [`LibTmux\Transport\CommandRunner`](#libtmux-transport-commandrunner) · [`LibTmux\Transport\SyncCommandRunner`](#libtmux-transport-synccommandrunner) · [Source](../src/Server.php#L105)
 
 <a id="libtmux-server-createprivate"></a>
 
@@ -4584,7 +5139,7 @@ Example [`examples/select-pane.php`](../examples/select-pane.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Server`](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Transport\CommandRunner`](#libtmux-transport-commandrunner) · [`LibTmux\Transport\SyncCommandRunner`](#libtmux-transport-synccommandrunner) · [Source](../src/Server.php#L122)
+[Declaring type](#libtmux-server) · [`LibTmux\Server`](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Transport\CommandRunner`](#libtmux-transport-commandrunner) · [`LibTmux\Transport\SyncCommandRunner`](#libtmux-transport-synccommandrunner) · [Source](../src/Server.php#L127)
 
 <a id="libtmux-server-linkobservedwindow"></a>
 
@@ -4731,7 +5286,7 @@ Throws [`TransportFailure`](#libtmux-exception-transportfailure). Inspect [`Tran
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/Server.php#L144)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/Server.php#L149)
 
 <a id="libtmux-server-snapshot"></a>
 
@@ -4829,7 +5384,7 @@ See [`OutputSubscription::next()`](#libtmux-outputsubscription-next).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\Session`](#libtmux-model-session) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\OutputSubscription`](#libtmux-outputsubscription) · [Source](../src/PerformsActions.php#L178)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\Session`](#libtmux-model-session) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\OutputSubscription`](#libtmux-outputsubscription) · [Source](../src/PerformsActions.php#L179)
 
 <a id="libtmux-sessiontarget"></a>
 
@@ -4851,7 +5406,9 @@ The ID of a new session and its first pane, ready for input.
 public SessionId $id
 ```
 
-[Declaring type](#libtmux-sessiontarget) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [Source](../src/SessionTarget.php#L12)
+The ID of the new session.
+
+[Declaring type](#libtmux-sessiontarget) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [Source](../src/SessionTarget.php#L18)
 
 <a id="libtmux-sessiontarget-property-pane"></a>
 
@@ -4861,7 +5418,9 @@ public SessionId $id
 public PaneTarget $pane
 ```
 
-[Declaring type](#libtmux-sessiontarget) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/SessionTarget.php#L12)
+The first pane of the session.
+
+[Declaring type](#libtmux-sessiontarget) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/SessionTarget.php#L18)
 
 <a id="libtmux-sessiontarget-construct"></a>
 
@@ -4871,7 +5430,16 @@ public PaneTarget $pane
 public function __construct(public SessionId $id, public PaneTarget $pane)
 ```
 
-[Declaring type](#libtmux-sessiontarget) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/SessionTarget.php#L12)
+Created by [`Server::newSession()`](#libtmux-server-newsession).
+
+```php
+/**
+ * @param SessionId $id The ID of the new session.
+ * @param PaneTarget $pane The first pane of the session.
+ */
+```
+
+[Declaring type](#libtmux-sessiontarget) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/SessionTarget.php#L18)
 
 <a id="libtmux-snapshot"></a>
 
@@ -4899,7 +5467,9 @@ An immutable record of a server's sessions, windows, panes and clients, read tog
 public float $captureEnd
 ```
 
-[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L60)
+When the capture ended, in seconds of the same clock as `captureStart`.
+
+[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L72)
 
 <a id="libtmux-snapshot-property-capturestart"></a>
 
@@ -4909,7 +5479,9 @@ public float $captureEnd
 public float $captureStart
 ```
 
-[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L59)
+When the capture began, in seconds of the monotonic clock. It is not a time of day.
+
+[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L71)
 
 <a id="libtmux-snapshot-property-diagnostics"></a>
 
@@ -4919,13 +5491,15 @@ public float $captureStart
 public array $diagnostics
 ```
 
+The problems found in the capture, such as lists that disagree, one message each. Empty for a complete snapshot.
+
 ```php
 /**
  * @var list<string>
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L42)
+[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L46)
 
 <a id="libtmux-snapshot-property-generation"></a>
 
@@ -4935,7 +5509,9 @@ public array $diagnostics
 public string $generation
 ```
 
-[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L57)
+Identifies the tmux daemon that was read. A replacement daemon has another value.
+
+[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L69)
 
 <a id="libtmux-snapshot-property-leaseid"></a>
 
@@ -4945,7 +5521,9 @@ public string $generation
 public ?string $leaseId = null
 ```
 
-[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L67)
+Identifies the pinned socket, or null when it could not be pinned. Without it, a server refuses the references from this snapshot.
+
+[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L79)
 
 <a id="libtmux-snapshot-property-origin"></a>
 
@@ -4955,7 +5533,9 @@ public ?string $leaseId = null
 public string $origin
 ```
 
-[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L56)
+A hash of how the server selected its socket. References from this snapshot carry it.
+
+[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L68)
 
 <a id="libtmux-snapshot-property-projection"></a>
 
@@ -4965,7 +5545,9 @@ public string $origin
 public array $projection
 ```
 
-[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L61)
+The tmux formats that each list command reads, keyed by command, such as `list-panes`.
+
+[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L73)
 
 <a id="libtmux-snapshot-property-release"></a>
 
@@ -4975,7 +5557,9 @@ public array $projection
 public string $release
 ```
 
-[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L58)
+The version of the tmux daemon, such as `3.8`.
+
+[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L70)
 
 <a id="libtmux-snapshot-clients"></a>
 
@@ -4995,7 +5579,7 @@ Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). Use [`self
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L363)
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L375)
 
 <a id="libtmux-snapshot-complete"></a>
 
@@ -5013,7 +5597,7 @@ Check the whole observation or the membership of one model.
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L209)
+[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L221)
 
 <a id="libtmux-snapshot-observedclients"></a>
 
@@ -5033,7 +5617,7 @@ See [`self::complete()`](#libtmux-snapshot-complete).
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L376)
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L388)
 
 <a id="libtmux-snapshot-observedpanerows"></a>
 
@@ -5053,7 +5637,7 @@ See [`self::complete()`](#libtmux-snapshot-complete).
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L352)
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L364)
 
 <a id="libtmux-snapshot-observedpanes"></a>
 
@@ -5073,7 +5657,7 @@ See [`self::complete()`](#libtmux-snapshot-complete).
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L328)
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L340)
 
 <a id="libtmux-snapshot-observedsessions"></a>
 
@@ -5093,7 +5677,7 @@ See [`self::complete()`](#libtmux-snapshot-complete).
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L256)
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L268)
 
 <a id="libtmux-snapshot-observedwindowlinks"></a>
 
@@ -5113,7 +5697,7 @@ See [`self::complete()`](#libtmux-snapshot-complete).
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L304)
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L316)
 
 <a id="libtmux-snapshot-observedwindows"></a>
 
@@ -5133,7 +5717,7 @@ See [`self::complete()`](#libtmux-snapshot-complete).
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L280)
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L292)
 
 <a id="libtmux-snapshot-panerows"></a>
 
@@ -5153,7 +5737,7 @@ Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). Use [`self
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L339)
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L351)
 
 <a id="libtmux-snapshot-panes"></a>
 
@@ -5173,7 +5757,7 @@ Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). Use [`self
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L315)
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L327)
 
 <a id="libtmux-snapshot-requirecomplete"></a>
 
@@ -5193,7 +5777,7 @@ Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). Inspect [`
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L220)
+[Declaring type](#libtmux-snapshot) · [Source](../src/Snapshot.php#L232)
 
 <a id="libtmux-snapshot-sessionbyid"></a>
 
@@ -5207,7 +5791,7 @@ Look up a session by ID in this snapshot.
 
 Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). The session scope is incomplete or this snapshot has no such session.
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\Model\Session`](#libtmux-model-session) · [Source](../src/Snapshot.php#L398)
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\Model\Session`](#libtmux-model-session) · [Source](../src/Snapshot.php#L410)
 
 <a id="libtmux-snapshot-sessions"></a>
 
@@ -5227,7 +5811,7 @@ Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). Use [`self
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L243)
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L255)
 
 <a id="libtmux-snapshot-windowbyid"></a>
 
@@ -5241,7 +5825,7 @@ Look up a physical window by ID in this snapshot.
 
 Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). The window scope is incomplete or this snapshot has no such window.
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [`LibTmux\Model\Window`](#libtmux-model-window) · [Source](../src/Snapshot.php#L386)
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [`LibTmux\Model\Window`](#libtmux-model-window) · [Source](../src/Snapshot.php#L398)
 
 <a id="libtmux-snapshot-windowlinks"></a>
 
@@ -5261,7 +5845,7 @@ Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). Use [`self
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L291)
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L303)
 
 <a id="libtmux-snapshot-windows"></a>
 
@@ -5281,7 +5865,7 @@ Throws [`IncompleteSnapshot`](#libtmux-exception-incompletesnapshot). Use [`self
  */
 ```
 
-[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L267)
+[Declaring type](#libtmux-snapshot) · [`LibTmux\Query\Selection`](#libtmux-query-selection) · [Source](../src/Snapshot.php#L279)
 
 <a id="libtmux-transport-commandresult"></a>
 
@@ -5303,7 +5887,9 @@ What a finished command returned: its exit code, output, duration and any signal
 public array $argv
 ```
 
-[Declaring type](#libtmux-transport-commandresult) · [Source](../src/Transport/CommandResult.php#L12)
+The program and its arguments.
+
+[Declaring type](#libtmux-transport-commandresult) · [Source](../src/Transport/CommandResult.php#L22)
 
 <a id="libtmux-transport-commandresult-property-dispatch"></a>
 
@@ -5313,7 +5899,9 @@ public array $argv
 public DispatchState $dispatch = DispatchState::Replied
 ```
 
-[Declaring type](#libtmux-transport-commandresult) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Transport/CommandResult.php#L18)
+How far the command got. The server treats all but `Replied` as a lost reply.
+
+[Declaring type](#libtmux-transport-commandresult) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Transport/CommandResult.php#L28)
 
 <a id="libtmux-transport-commandresult-property-durationseconds"></a>
 
@@ -5323,7 +5911,9 @@ public DispatchState $dispatch = DispatchState::Replied
 public float $durationSeconds
 ```
 
-[Declaring type](#libtmux-transport-commandresult) · [Source](../src/Transport/CommandResult.php#L16)
+The time from the call to the result, in seconds.
+
+[Declaring type](#libtmux-transport-commandresult) · [Source](../src/Transport/CommandResult.php#L26)
 
 <a id="libtmux-transport-commandresult-property-exitcode"></a>
 
@@ -5333,7 +5923,9 @@ public float $durationSeconds
 public int $exitCode
 ```
 
-[Declaring type](#libtmux-transport-commandresult) · [Source](../src/Transport/CommandResult.php#L13)
+The exit code. The built-in runners report 128 plus the signal number after a signal.
+
+[Declaring type](#libtmux-transport-commandresult) · [Source](../src/Transport/CommandResult.php#L23)
 
 <a id="libtmux-transport-commandresult-property-stderr"></a>
 
@@ -5343,7 +5935,9 @@ public int $exitCode
 public string $stderr
 ```
 
-[Declaring type](#libtmux-transport-commandresult) · [Source](../src/Transport/CommandResult.php#L15)
+The standard error. Only its last bytes when `OutputPolicy::$onStderr` received it.
+
+[Declaring type](#libtmux-transport-commandresult) · [Source](../src/Transport/CommandResult.php#L25)
 
 <a id="libtmux-transport-commandresult-property-stdout"></a>
 
@@ -5353,7 +5947,9 @@ public string $stderr
 public string $stdout
 ```
 
-[Declaring type](#libtmux-transport-commandresult) · [Source](../src/Transport/CommandResult.php#L14)
+The standard output. Only its last bytes when `OutputPolicy::$onStdout` received it.
+
+[Declaring type](#libtmux-transport-commandresult) · [Source](../src/Transport/CommandResult.php#L24)
 
 <a id="libtmux-transport-commandresult-property-terminationsignal"></a>
 
@@ -5363,7 +5959,9 @@ public string $stdout
 public ?int $terminationSignal = null
 ```
 
-[Declaring type](#libtmux-transport-commandresult) · [Source](../src/Transport/CommandResult.php#L17)
+The number of the signal that ended the process, or null when it exited.
+
+[Declaring type](#libtmux-transport-commandresult) · [Source](../src/Transport/CommandResult.php#L27)
 
 <a id="libtmux-transport-commandresult-construct"></a>
 
@@ -5381,13 +5979,21 @@ public function __construct(
     )
 ```
 
+Return this from your own [`CommandRunner`](#libtmux-transport-commandrunner) when the command has ended.
+
 ```php
 /**
- * @param non-empty-list<string> $argv
+ * @param non-empty-list<string> $argv The program and its arguments.
+ * @param int $exitCode The exit code. The built-in runners report 128 plus the signal number after a signal.
+ * @param string $stdout The standard output. Only its last bytes when `OutputPolicy::$onStdout` received it.
+ * @param string $stderr The standard error. Only its last bytes when `OutputPolicy::$onStderr` received it.
+ * @param float $durationSeconds The time from the call to the result, in seconds.
+ * @param ?int $terminationSignal The number of the signal that ended the process, or null when it exited.
+ * @param DispatchState $dispatch How far the command got. The server treats all but `Replied` as a lost reply.
  */
 ```
 
-[Declaring type](#libtmux-transport-commandresult) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Transport/CommandResult.php#L11)
+[Declaring type](#libtmux-transport-commandresult) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Transport/CommandResult.php#L21)
 
 <a id="libtmux-transport-commandrunner"></a>
 
@@ -5482,7 +6088,7 @@ Throws [`TimedOut`](#libtmux-exception-timedout). The deadline expired. Inspect 
  */
 ```
 
-[Declaring type](#libtmux-transport-deadline) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Transport/Deadline.php#L42)
+[Declaring type](#libtmux-transport-deadline) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Transport/Deadline.php#L43)
 
 <a id="libtmux-transport-deadline-remainingseconds"></a>
 
@@ -5492,7 +6098,9 @@ Throws [`TimedOut`](#libtmux-exception-timedout). The deadline expired. Inspect 
 public function remainingSeconds(): float
 ```
 
-[Declaring type](#libtmux-transport-deadline) · [Source](../src/Transport/Deadline.php#L29)
+Return the seconds that are left, or 0.0 after the deadline.
+
+[Declaring type](#libtmux-transport-deadline) · [Source](../src/Transport/Deadline.php#L30)
 
 <a id="libtmux-transport-dispatchstate"></a>
 
@@ -5514,7 +6122,9 @@ How far a command got before a failure. After `Started` it may have taken effect
 case NotStarted
 ```
 
-[Declaring type](#libtmux-transport-dispatchstate) · [Source](../src/Transport/DispatchState.php#L10)
+The command was not sent, so it had no effect.
+
+[Declaring type](#libtmux-transport-dispatchstate) · [Source](../src/Transport/DispatchState.php#L11)
 
 <a id="libtmux-transport-dispatchstate-replied"></a>
 
@@ -5524,7 +6134,9 @@ case NotStarted
 case Replied
 ```
 
-[Declaring type](#libtmux-transport-dispatchstate) · [Source](../src/Transport/DispatchState.php#L12)
+The command finished and replied. The reply can still be an error.
+
+[Declaring type](#libtmux-transport-dispatchstate) · [Source](../src/Transport/DispatchState.php#L15)
 
 <a id="libtmux-transport-dispatchstate-started"></a>
 
@@ -5534,7 +6146,9 @@ case Replied
 case Started
 ```
 
-[Declaring type](#libtmux-transport-dispatchstate) · [Source](../src/Transport/DispatchState.php#L11)
+The command was started but gave no complete reply, so it may have taken effect.
+
+[Declaring type](#libtmux-transport-dispatchstate) · [Source](../src/Transport/DispatchState.php#L13)
 
 <a id="libtmux-transport-key"></a>
 
@@ -5556,7 +6170,9 @@ A key that [`\LibTmux\PaneTarget::sendKeys()`](#libtmux-panetarget-sendkeys) sen
 case Backspace = 'BSpace'
 ```
 
-[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L13)
+The Backspace key, which tmux calls `BSpace`.
+
+[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L17)
 
 <a id="libtmux-transport-key-ctrlc"></a>
 
@@ -5566,7 +6182,9 @@ case Backspace = 'BSpace'
 case CtrlC = 'C-c'
 ```
 
-[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L19)
+Ctrl+C, which a terminal normally turns into an interrupt.
+
+[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L29)
 
 <a id="libtmux-transport-key-ctrld"></a>
 
@@ -5576,7 +6194,9 @@ case CtrlC = 'C-c'
 case CtrlD = 'C-d'
 ```
 
-[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L20)
+Ctrl+D, which a terminal normally reads as the end of the input.
+
+[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L31)
 
 <a id="libtmux-transport-key-down"></a>
 
@@ -5586,7 +6206,9 @@ case CtrlD = 'C-d'
 case Down = 'Down'
 ```
 
-[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L18)
+The down arrow key.
+
+[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L27)
 
 <a id="libtmux-transport-key-enter"></a>
 
@@ -5596,7 +6218,9 @@ case Down = 'Down'
 case Enter = 'Enter'
 ```
 
-[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L10)
+The Enter key.
+
+[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L11)
 
 <a id="libtmux-transport-key-escape"></a>
 
@@ -5606,7 +6230,9 @@ case Enter = 'Enter'
 case Escape = 'Escape'
 ```
 
-[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L11)
+The Escape key.
+
+[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L13)
 
 <a id="libtmux-transport-key-left"></a>
 
@@ -5616,7 +6242,9 @@ case Escape = 'Escape'
 case Left = 'Left'
 ```
 
-[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L15)
+The left arrow key.
+
+[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L21)
 
 <a id="libtmux-transport-key-right"></a>
 
@@ -5626,7 +6254,9 @@ case Left = 'Left'
 case Right = 'Right'
 ```
 
-[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L16)
+The right arrow key.
+
+[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L23)
 
 <a id="libtmux-transport-key-space"></a>
 
@@ -5636,7 +6266,9 @@ case Right = 'Right'
 case Space = 'Space'
 ```
 
-[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L14)
+The space bar.
+
+[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L19)
 
 <a id="libtmux-transport-key-tab"></a>
 
@@ -5646,7 +6278,9 @@ case Space = 'Space'
 case Tab = 'Tab'
 ```
 
-[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L12)
+The Tab key.
+
+[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L15)
 
 <a id="libtmux-transport-key-up"></a>
 
@@ -5656,7 +6290,9 @@ case Tab = 'Tab'
 case Up = 'Up'
 ```
 
-[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L17)
+The up arrow key.
+
+[Declaring type](#libtmux-transport-key) · [Source](../src/Transport/Key.php#L25)
 
 <a id="libtmux-transport-outputpolicy"></a>
 
@@ -5678,13 +6314,15 @@ How much output a command may return, and callbacks that receive the output as i
 public ?Closure $onStderr
 ```
 
+Receives each piece of standard error as it arrives. When null, the result keeps the complete output.
+
 ```php
 /**
  * @var (Closure(string): void)|null
  */
 ```
 
-[Declaring type](#libtmux-transport-outputpolicy) · [Source](../src/Transport/OutputPolicy.php#L17)
+[Declaring type](#libtmux-transport-outputpolicy) · [Source](../src/Transport/OutputPolicy.php#L25)
 
 <a id="libtmux-transport-outputpolicy-property-onstdout"></a>
 
@@ -5694,13 +6332,15 @@ public ?Closure $onStderr
 public ?Closure $onStdout
 ```
 
+Receives each piece of standard output as it arrives. When null, the result keeps the complete output.
+
 ```php
 /**
  * @var (Closure(string): void)|null
  */
 ```
 
-[Declaring type](#libtmux-transport-outputpolicy) · [Source](../src/Transport/OutputPolicy.php#L14)
+[Declaring type](#libtmux-transport-outputpolicy) · [Source](../src/Transport/OutputPolicy.php#L18)
 
 <a id="libtmux-transport-outputpolicy-property-stderrlimit"></a>
 
@@ -5710,7 +6350,9 @@ public ?Closure $onStdout
 public int $stderrLimit = 65_536
 ```
 
-[Declaring type](#libtmux-transport-outputpolicy) · [Source](../src/Transport/OutputPolicy.php#L26)
+The most bytes of standard error to accept. More throws `OutputLimitExceeded`.
+
+[Declaring type](#libtmux-transport-outputpolicy) · [Source](../src/Transport/OutputPolicy.php#L37)
 
 <a id="libtmux-transport-outputpolicy-property-stdoutlimit"></a>
 
@@ -5720,7 +6362,9 @@ public int $stderrLimit = 65_536
 public int $stdoutLimit = 8_388_608
 ```
 
-[Declaring type](#libtmux-transport-outputpolicy) · [Source](../src/Transport/OutputPolicy.php#L25)
+The most bytes of standard output to accept. More throws `OutputLimitExceeded`.
+
+[Declaring type](#libtmux-transport-outputpolicy) · [Source](../src/Transport/OutputPolicy.php#L36)
 
 <a id="libtmux-transport-outputpolicy-property-tailbytes"></a>
 
@@ -5730,7 +6374,9 @@ public int $stdoutLimit = 8_388_608
 public int $tailBytes = 4096
 ```
 
-[Declaring type](#libtmux-transport-outputpolicy) · [Source](../src/Transport/OutputPolicy.php#L27)
+How many of the last bytes to keep of a stream that has a callback. 0 keeps none.
+
+[Declaring type](#libtmux-transport-outputpolicy) · [Source](../src/Transport/OutputPolicy.php#L38)
 
 <a id="libtmux-transport-outputpolicy-construct"></a>
 
@@ -5750,12 +6396,15 @@ A streamed pipe retains its diagnostic tail. An unstreamed pipe retains its comp
 
 ```php
 /**
- * @param (callable(string): void)|null $onStdout
- * @param (callable(string): void)|null $onStderr
+ * @param int $stdoutLimit The most bytes of standard output to accept. More throws `OutputLimitExceeded`.
+ * @param int $stderrLimit The most bytes of standard error to accept. More throws `OutputLimitExceeded`.
+ * @param int $tailBytes How many of the last bytes to keep of a stream that has a callback. 0 keeps none.
+ * @param (callable(string): void)|null $onStdout Receives each piece of standard output as it arrives.
+ * @param (callable(string): void)|null $onStderr Receives each piece of standard error as it arrives.
  */
 ```
 
-[Declaring type](#libtmux-transport-outputpolicy) · [Source](../src/Transport/OutputPolicy.php#L24)
+[Declaring type](#libtmux-transport-outputpolicy) · [Source](../src/Transport/OutputPolicy.php#L35)
 
 <a id="libtmux-transport-program"></a>
 
@@ -5777,7 +6426,9 @@ A program and its arguments, run in a pane without a shell.
 public array $arguments
 ```
 
-[Declaring type](#libtmux-transport-program) · [Source](../src/Transport/Program.php#L13)
+The argument list for tmux. A program without arguments starts through `/usr/bin/env`.
+
+[Declaring type](#libtmux-transport-program) · [Source](../src/Transport/Program.php#L16)
 
 <a id="libtmux-transport-program-argv"></a>
 
@@ -5789,7 +6440,7 @@ public static function argv(string $executable, string ...$arguments): self
 
 Keep each argument separate when tmux starts a program. Arguments must be free of NUL bytes. An executable with no arguments cannot contain an equals sign.
 
-[Declaring type](#libtmux-transport-program) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [Source](../src/Transport/Program.php#L18)
+[Declaring type](#libtmux-transport-program) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [Source](../src/Transport/Program.php#L21)
 
 <a id="libtmux-transport-revoltrunner"></a>
 
@@ -5811,7 +6462,9 @@ Runs direct argv commands on the application's Revolt event loop.
 public function __construct()
 ```
 
-[Declaring type](#libtmux-transport-revoltrunner) · [Source](../src/Transport/RevoltRunner.php#L19)
+Use the current Revolt driver. Throws [`UnsupportedFeature`](#libtmux-exception-unsupportedfeature) unless `revolt/event-loop` 1.x is installed.
+
+[Declaring type](#libtmux-transport-revoltrunner) · [Source](../src/Transport/RevoltRunner.php#L20)
 
 <a id="libtmux-transport-revoltrunner-requireexecutable"></a>
 
@@ -5821,7 +6474,10 @@ public function __construct()
 public function requireExecutable(string $executable): void
 ```
 
-[Declaring type](#libtmux-transport-revoltrunner) · [Source](../src/Transport/ResolvesExecutables.php#L12)
+Check that the executable exists and can be run, without starting it. Otherwise throw
+[`EndpointUnavailable`](#libtmux-exception-endpointunavailable). A name without a slash is looked up on `PATH`.
+
+[Declaring type](#libtmux-transport-revoltrunner) · [Source](../src/Transport/ResolvesExecutables.php#L16)
 
 <a id="libtmux-transport-revoltrunner-run"></a>
 
@@ -5840,7 +6496,7 @@ public function run(
 
 Uses the contract of [`LibTmux\Transport\CommandRunner::run`](#libtmux-transport-commandrunner-run).
 
-[Declaring type](#libtmux-transport-revoltrunner) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Transport\OutputPolicy`](#libtmux-transport-outputpolicy) · [`LibTmux\Transport\CommandResult`](#libtmux-transport-commandresult) · [Source](../src/Transport/RevoltRunner.php#L39)
+[Declaring type](#libtmux-transport-revoltrunner) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Transport\OutputPolicy`](#libtmux-transport-outputpolicy) · [`LibTmux\Transport\CommandResult`](#libtmux-transport-commandresult) · [Source](../src/Transport/RevoltRunner.php#L40)
 
 <a id="libtmux-transport-shellcommand"></a>
 
@@ -5862,7 +6518,9 @@ Shell source for tmux to run in a pane.
 public string $source
 ```
 
-[Declaring type](#libtmux-transport-shellcommand) · [Source](../src/Transport/ShellCommand.php#L12)
+The source that tmux gives to its `default-shell` with `-c`.
+
+[Declaring type](#libtmux-transport-shellcommand) · [Source](../src/Transport/ShellCommand.php#L17)
 
 <a id="libtmux-transport-shellcommand-construct"></a>
 
@@ -5872,7 +6530,15 @@ public string $source
 public function __construct(public string $source)
 ```
 
-[Declaring type](#libtmux-transport-shellcommand) · [Source](../src/Transport/ShellCommand.php#L12)
+Keep the source as written. Empty source or a NUL byte throws `InvalidArgumentException`.
+
+```php
+/**
+ * @param string $source The source that tmux gives to its `default-shell` with `-c`.
+ */
+```
+
+[Declaring type](#libtmux-transport-shellcommand) · [Source](../src/Transport/ShellCommand.php#L17)
 
 <a id="libtmux-transport-symfonycommandrunner"></a>
 
@@ -5884,13 +6550,9 @@ final class SymfonyCommandRunner extends SyncCommandRunner
 
 Legacy name for the synchronous runner.
 
-See [`SyncCommandRunner::run()`](#libtmux-transport-synccommandrunner-run).
+Deprecated. Use SyncCommandRunner.
 
-```php
-/**
- * @deprecated Use SyncCommandRunner.
- */
-```
+See [`SyncCommandRunner::run()`](#libtmux-transport-synccommandrunner-run).
 
 [`LibTmux\Transport\SyncCommandRunner`](#libtmux-transport-synccommandrunner) · [Source](../src/Transport/SymfonyCommandRunner.php#L13)
 
@@ -5902,7 +6564,9 @@ See [`SyncCommandRunner::run()`](#libtmux-transport-synccommandrunner-run).
 final public function __construct()
 ```
 
-[Declaring type](#libtmux-transport-symfonycommandrunner) · [Source](../src/Transport/SyncCommandRunner.php#L17)
+Create a runner. You can pass the same one to several servers.
+
+[Declaring type](#libtmux-transport-symfonycommandrunner) · [Source](../src/Transport/SyncCommandRunner.php#L18)
 
 <a id="libtmux-transport-symfonycommandrunner-requireexecutable"></a>
 
@@ -5912,7 +6576,10 @@ final public function __construct()
 public function requireExecutable(string $executable): void
 ```
 
-[Declaring type](#libtmux-transport-symfonycommandrunner) · [Source](../src/Transport/ResolvesExecutables.php#L12)
+Check that the executable exists and can be run, without starting it. Otherwise throw
+[`EndpointUnavailable`](#libtmux-exception-endpointunavailable). A name without a slash is looked up on `PATH`.
+
+[Declaring type](#libtmux-transport-symfonycommandrunner) · [Source](../src/Transport/ResolvesExecutables.php#L16)
 
 <a id="libtmux-transport-symfonycommandrunner-run"></a>
 
@@ -5929,9 +6596,11 @@ public function run(
     ): CommandResult
 ```
 
+Run one command and block until it ends. [`CommandRunner::run()`](#libtmux-transport-commandrunner-run) describes the arguments.
+
 Throws [`TransportFailure`](#libtmux-exception-transportfailure). Inspect the dispatch state when a child could not start or complete its reply.
 
-[Declaring type](#libtmux-transport-symfonycommandrunner) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Transport\OutputPolicy`](#libtmux-transport-outputpolicy) · [`LibTmux\Transport\CommandResult`](#libtmux-transport-commandresult) · [Source](../src/Transport/SyncCommandRunner.php#L29)
+[Declaring type](#libtmux-transport-symfonycommandrunner) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Transport\OutputPolicy`](#libtmux-transport-outputpolicy) · [`LibTmux\Transport\CommandResult`](#libtmux-transport-commandresult) · [Source](../src/Transport/SyncCommandRunner.php#L34)
 
 <a id="libtmux-transport-synccommandrunner"></a>
 
@@ -5953,7 +6622,9 @@ Runs direct argv commands synchronously. Native pipes drain separately from chil
 final public function __construct()
 ```
 
-[Declaring type](#libtmux-transport-synccommandrunner) · [Source](../src/Transport/SyncCommandRunner.php#L17)
+Create a runner. You can pass the same one to several servers.
+
+[Declaring type](#libtmux-transport-synccommandrunner) · [Source](../src/Transport/SyncCommandRunner.php#L18)
 
 <a id="libtmux-transport-synccommandrunner-requireexecutable"></a>
 
@@ -5963,7 +6634,10 @@ final public function __construct()
 public function requireExecutable(string $executable): void
 ```
 
-[Declaring type](#libtmux-transport-synccommandrunner) · [Source](../src/Transport/ResolvesExecutables.php#L12)
+Check that the executable exists and can be run, without starting it. Otherwise throw
+[`EndpointUnavailable`](#libtmux-exception-endpointunavailable). A name without a slash is looked up on `PATH`.
+
+[Declaring type](#libtmux-transport-synccommandrunner) · [Source](../src/Transport/ResolvesExecutables.php#L16)
 
 <a id="libtmux-transport-synccommandrunner-run"></a>
 
@@ -5980,6 +6654,8 @@ public function run(
     ): CommandResult
 ```
 
+Run one command and block until it ends. [`CommandRunner::run()`](#libtmux-transport-commandrunner-run) describes the arguments.
+
 Throws [`TransportFailure`](#libtmux-exception-transportfailure). Inspect the dispatch state when a child could not start or complete its reply.
 
-[Declaring type](#libtmux-transport-synccommandrunner) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Transport\OutputPolicy`](#libtmux-transport-outputpolicy) · [`LibTmux\Transport\CommandResult`](#libtmux-transport-commandresult) · [Source](../src/Transport/SyncCommandRunner.php#L29)
+[Declaring type](#libtmux-transport-synccommandrunner) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\Transport\OutputPolicy`](#libtmux-transport-outputpolicy) · [`LibTmux\Transport\CommandResult`](#libtmux-transport-commandresult) · [Source](../src/Transport/SyncCommandRunner.php#L34)

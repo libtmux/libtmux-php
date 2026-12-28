@@ -16,6 +16,7 @@ final class RevoltRunner implements ScopedCommandRunner
     /** @internal */
     public readonly ProcessScope $processes;
 
+    /** Use the current Revolt driver. Throws {@link UnsupportedFeature} unless `revolt/event-loop` 1.x is installed. */
     public function __construct()
     {
         if (!class_exists(EventLoop::class) || !InstalledVersions::isInstalled('revolt/event-loop')

@@ -11,9 +11,18 @@ use LibTmux\Model\Pane;
 final readonly class QueryPlan
 {
     /**
-     * @param list<string> $relationLoads
-     * @param list<string> $reasons
-     * @param list<string> $projection
+     * @param Pushdown $policy The policy that the plan was made for.
+     * @param ?string $nativePredicate The tmux format that selects candidate panes, or null when there is none.
+     * @param ?Expression $nativeExpression The part of the filter that tmux evaluates, or null when there is none.
+     * @param ?Expression $localRemainder The part of the filter that PHP evaluates, or null when there is none.
+     * @param bool $eligible Whether PHP has nothing left to evaluate, as {@link Pushdown::Require} demands.
+     * @param list<string> $relationLoads The relations that the filter follows, such as `LibTmux\Model\Pane::window`.
+     * @param list<string> $reasons Why PHP evaluates part of the filter. Empty when it evaluates none.
+     * @param list<string> $projection The tmux formats that the query reads for each pane. An older tmux leaves out
+     *     those that it does not have.
+     * @param string $target The class of the objects that the query returns.
+     * @param string $identity How the query tells panes apart and orders them, in words.
+     * @param string $assumption What the plan expects of the tmux server, in words.
      */
     private function __construct(
         public Pushdown $policy,
@@ -29,7 +38,12 @@ final readonly class QueryPlan
         public string $assumption = 'tmux 3.3a or later with checked pane fields',
     ) {}
 
-    /** @param Filter<Pane>|null $filter */
+    /**
+     * Plan a pane query without contacting tmux. Without a filter, the query returns every pane.
+     * {@link PaneQuery::explain()} calls this for its own filter.
+     *
+     * @param Filter<Pane>|null $filter
+     */
     public static function forPanes(?Filter $filter, Pushdown $policy): self
     {
         $expr = $filter?->expression;

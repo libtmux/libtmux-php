@@ -53,7 +53,12 @@ final class Server
     use PerformsActions;
     use RunsPrograms;
 
+    /** The absolute path of the socket, or null when the socket was selected by name or left to tmux. */
     public readonly ?string $socketPath;
+    /**
+     * How the socket was selected: `explicit` for an argument or a private server, `env-socket-path` for
+     * `LIBTMUX_SOCKET_PATH`, `env-socket` for `LIBTMUX_SOCKET`, or `tmux-choice` when tmux selects it.
+     */
     public readonly string $endpointSource;
     private bool $closed = false;
     private ?SocketLease $lease;
@@ -444,6 +449,7 @@ final class Server
         }
     }
 
+    /** Close the handle if it is still open. Only {@link self::close()} reports a failed cleanup. */
     public function __destruct()
     {
         try {

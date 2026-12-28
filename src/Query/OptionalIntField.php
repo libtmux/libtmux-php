@@ -14,7 +14,11 @@ use LibTmux\Model\Observation;
  */
 final readonly class OptionalIntField extends IntField
 {
-    /** @return Filter<T> */
+    /**
+     * Match when tmux reported no number. The other comparisons never match an absent number.
+     *
+     * @return Filter<T>
+     */
     public function isNull(): Filter
     {
         return $this->test('is_null', []);

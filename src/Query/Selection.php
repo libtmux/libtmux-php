@@ -25,7 +25,9 @@ final readonly class Selection implements IteratorAggregate, Countable
     private array $items;
 
     /**
-     * @param class-string<T> $model
+     * Keep the items in their order. An item of another class throws `InvalidArgumentException`.
+     *
+     * @param class-string<T> $model The class or interface of the selected objects.
      * @param iterable<T> $items
      */
     public function __construct(public string $model, iterable $items)
@@ -43,7 +45,11 @@ final readonly class Selection implements IteratorAggregate, Countable
         $this->items = $rows;
     }
 
-    /** @return Traversable<int, T> */
+    /**
+     * Iterate over the selected objects in their observed order.
+     *
+     * @return Traversable<int, T>
+     */
     public function getIterator(): Traversable
     {
         yield from $this->items;
@@ -138,17 +144,23 @@ final readonly class Selection implements IteratorAggregate, Countable
         return $this->first();
     }
 
+    /** Return whether the selection holds at least one object. */
     public function exists(): bool
     {
         return $this->items !== [];
     }
 
+    /** Return the number of selected objects. */
     public function count(): int
     {
         return count($this->items);
     }
 
-    /** @return list<T> */
+    /**
+     * Return the selected objects in their observed order.
+     *
+     * @return list<T>
+     */
     public function toArray(): array
     {
         return $this->items;

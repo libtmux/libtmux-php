@@ -9,6 +9,10 @@ use LibTmux\Exception\EndpointUnavailable;
 /** @internal */
 trait ResolvesExecutables
 {
+    /**
+     * Check that the executable exists and can be run, without starting it. Otherwise throw
+     * {@link EndpointUnavailable}. A name without a slash is looked up on `PATH`.
+     */
     public function requireExecutable(string $executable): void
     {
         $environment = ChildProcess::environment([$executable], []);

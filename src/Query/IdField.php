@@ -18,6 +18,8 @@ use LibTmux\Model\Observation;
 readonly class IdField extends Field
 {
     /**
+     * Created by the field catalogues, such as {@link PaneFields}.
+     *
      * @param class-string<T> $model
      * @param class-string<I> $idType
      */
@@ -27,6 +29,8 @@ readonly class IdField extends Field
     }
 
     /**
+     * Match when the field holds this ID. An ID of another kind throws `InvalidArgumentException`.
+     *
      * @param I $id
      * @return Filter<T>
      */
@@ -36,6 +40,9 @@ readonly class IdField extends Field
     }
 
     /**
+     * Match when the field holds one of these IDs. With no IDs, nothing matches.
+     * An ID of another kind throws `InvalidArgumentException`.
+     *
      * @param I ...$ids
      * @return Filter<T>
      */

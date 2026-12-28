@@ -16,7 +16,11 @@ use LibTmux\Model\Observation;
  */
 final readonly class OptionalIdField extends IdField
 {
-    /** @return Filter<T> */
+    /**
+     * Match when tmux reported no ID. The other comparisons never match an absent ID.
+     *
+     * @return Filter<T>
+     */
     public function isNull(): Filter
     {
         return $this->test('is_null', []);

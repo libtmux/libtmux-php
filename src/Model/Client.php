@@ -9,10 +9,15 @@ use LibTmux\Snapshot;
 /** A tmux client, as one snapshot recorded it. */
 final readonly class Client extends Observation
 {
+    /** The path of the client's terminal, or `client-` and its process ID when it has no terminal. */
     public string $name;
+    /** The path of the client's terminal, or an empty string when it has no terminal. */
     public string $tty;
+    /** The process ID of the client. */
     public int $pid;
+    /** When the client connected, in seconds since the Unix epoch. */
     public int $created;
+    /** The session that the client is attached to, or null when it has none. */
     public ?SessionId $sessionId;
 
     /**

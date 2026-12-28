@@ -14,13 +14,21 @@ use LibTmux\Model\Observation;
  */
 final readonly class BoolField extends Field
 {
-    /** @return Filter<T> */
+    /**
+     * Match when the field has this value.
+     *
+     * @return Filter<T>
+     */
     public function eq(bool $value): Filter
     {
         return $this->test('eq', [$value]);
     }
 
-    /** @return Filter<T> */
+    /**
+     * Match when the field has one of these values. With no values, nothing matches.
+     *
+     * @return Filter<T>
+     */
     public function in(bool ...$values): Filter
     {
         return $this->test('in', array_values($values));

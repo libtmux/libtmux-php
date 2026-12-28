@@ -15,7 +15,7 @@ final class Capabilities
 
     public const array FEATURES = [
         'pane-output' => [
-            'name' => 'Observe pane output', 'summary' => 'Read pane bytes with a session control client on a matching qualified release.',
+            'name' => 'Observe pane output', 'summary' => 'Read pane output as it is written. The tmux client and server must be the same release: 3.7, 3.7a or 3.8.',
             'since' => '3.7', 'clientDaemonPairs' => [['3.7', '3.7'], ['3.7a', '3.7a'], ['3.8', '3.8']],
             'handling' => 'refuse', 'error' => UnsupportedFeature::class,
             'apis' => [Server::class . '::watchOutput'], 'commands' => [['command' => 'attach-session', 'flags' => ['-E', '-f']]],

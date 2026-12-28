@@ -8,11 +8,14 @@ use InvalidArgumentException;
 
 /**
  * The final rendered terminal and status of one released launch attempt.
+ *
  * The capture includes up to 200 physical history rows and 1 MiB of the newest terminal rows. An oversized row is omitted.
  * Clearing or evicting history can remove the beginning of a wrapped line. An unverified first line stays out of {@link self::completeLines()}.
+ *
  * On tmux without history counters, the launcher can place one styled blank cell in a pristine pane's scrollback.
  * The native history gains one row and can reach its limit one row earlier. The public capture and its budgets exclude that row.
  * A small or disabled history, disabled scroll-on-clear, owner staging hooks, or a missing mark can leave the first line unverified.
+ *
  * tmux can restore the main screen when a program exits the alternate screen and can draw a dead-pane banner.
  * Exit codes 126 and 127 can come from the launcher or the program. The status alone cannot identify which ran.
  */
@@ -20,7 +23,13 @@ final readonly class ProgramResult
 {
     /**
      * @internal
+     * @param ?int $exitCode The exit code, or null when a signal ended the program.
+     * @param ?int $terminationSignal The number of the signal that ended the program, or null when it exited.
+     * @param string $visibleScreen The text of the final screen. Wrapped rows are joined and trailing spaces are kept.
      * @param list<string> $history Logical rows above the viewport. A row can continue into the viewport.
+     * @param bool $clipped Whether earlier output is missing or may be missing.
+     * @param bool $firstLineComplete Whether the first captured line is known to be whole.
+     * @param bool $lastLineComplete Whether the last captured line ends with a line break.
      */
     public function __construct(
         public ?int $exitCode,

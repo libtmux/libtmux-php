@@ -21,13 +21,8 @@ final class ReferenceTest extends TestCase
 
     public function testReferencesUseTheDeclaringTraitsNamespaceAndImports(): void
     {
-        $root = dirname(__DIR__, 2);
-        $scratch = sys_get_temp_dir() . '/libtmux-phpdoc-' . bin2hex(random_bytes(8));
-        mkdir($scratch, 0o700);
+        $scratch = self::exporterCopy();
         try {
-            (new Process(['cp', '-R', "$root/src", "$root/examples", "$root/docs", $scratch]))->mustRun();
-            mkdir("$scratch/scripts/site", recursive: true);
-            copy("$root/scripts/site/export.php", "$scratch/scripts/site/export.php");
             mkdir("$scratch/src/DocsFixture");
             $trait = "$scratch/src/DocsFixture/Reads.php";
             $definition = <<<'SOURCE'
@@ -77,5 +72,83 @@ final class ReferenceTest extends TestCase
         } finally {
             (new Process(['rm', '-r', '--', $scratch]))->mustRun();
         }
+    }
+
+    public function testPromotedPropertiesUseTheirOwnTextOrTheConstructorParameter(): void
+    {
+        $scratch = self::exporterCopy();
+        try {
+            file_put_contents("$scratch/src/DocProbe.php", <<<'SOURCE'
+                <?php
+                namespace LibTmux;
+                final class DocProbe
+                {
+                    /**
+                     * @param array<string, int> $sizes The rows of each window,
+                     *     by its ID.
+                     * @param string $title The text of the parameter.
+                     */
+                    public function __construct(public array $sizes, /** The text of the property. */ public string $title, public int $bare = 0) {}
+                }
+                SOURCE);
+            $export = new Process([PHP_BINARY, "$scratch/scripts/site/export.php", '--write'], $scratch);
+            $export->mustRun();
+            $markdown = (string) file_get_contents("$scratch/docs/api.md");
+            foreach (['sizes' => 'The rows of each window, by its ID.', 'title' => 'The text of the property.', 'bare' => ''] as $name => $text) {
+                $section = explode("\n```\n", explode("<a id=\"libtmux-docprobe-property-$name\"></a>", $markdown)[1])[1];
+                self::assertSame($text, trim(explode('[Declaring type]', $section)[0]), $name);
+            }
+        } finally {
+            (new Process(['rm', '-r', '--', $scratch]))->mustRun();
+        }
+    }
+
+    public function testTheSiteReadsTypeAndDeprecationTagsAsText(): void
+    {
+        $scratch = self::exporterCopy();
+        try {
+            file_put_contents("$scratch/src/DocProbe.php", <<<'SOURCE'
+                <?php
+                namespace LibTmux;
+                /**
+                 * Hold items.
+                 *
+                 * @template T of object
+                 * @deprecated Use {@link Server}.
+                 */
+                final class DocProbe
+                {
+                    /** @var list<T> */
+                    public array $items = [];
+                }
+                SOURCE);
+            (new Process([PHP_BINARY, "$scratch/scripts/site/export.php", '--write'], $scratch))->mustRun();
+            foreach ([['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'probe']] as $arguments) {
+                (new Process(['git', ...$arguments], $scratch))->mustRun();
+            }
+            (new Process([PHP_BINARY, "$scratch/scripts/site/export.php", '--native'], $scratch))->mustRun();
+            $export = json_decode((string) file_get_contents("$scratch/build/site/api.json"), true, flags: JSON_THROW_ON_ERROR);
+            self::assertIsArray($export);
+            self::assertIsArray($export['symbols']);
+            $docs = array_column($export['symbols'], 'doc', 'id');
+            self::assertSame(['summary' => 'Hold items.', 'deprecated' => 'Use `LibTmux\\Server`.', 'body' => 'Type parameter: `T of object`.'], $docs['LibTmux\\DocProbe']);
+            self::assertSame(['summary' => '', 'body' => 'Type: `list<T>`.'], $docs['LibTmux\\DocProbe::$items']);
+            self::assertStringContainsString('Deprecated. Use [`Server`](#libtmux-server).', (string) file_get_contents("$scratch/docs/api.md"));
+        } finally {
+            (new Process(['rm', '-r', '-f', '--', $scratch]))->mustRun();
+        }
+    }
+
+    /** Copy the exporter and its inputs so that a test can add declarations. */
+    private static function exporterCopy(): string
+    {
+        $root = dirname(__DIR__, 2);
+        $scratch = sys_get_temp_dir() . '/libtmux-phpdoc-' . bin2hex(random_bytes(8));
+        mkdir($scratch, 0o700);
+        (new Process(['cp', '-R', "$root/src", "$root/examples", "$root/docs", $scratch]))->mustRun();
+        mkdir("$scratch/scripts/site", recursive: true);
+        copy("$root/scripts/site/export.php", "$scratch/scripts/site/export.php");
+
+        return $scratch;
     }
 }

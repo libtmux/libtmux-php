@@ -15,12 +15,16 @@ use LibTmux\Model\Observation;
 final readonly class OneField
 {
     /**
+     * Created by the field catalogues, such as {@link PaneFields}.
+     *
      * @param class-string<T> $model
-     * @param class-string<C> $related
+     * @param class-string<C> $related The class of the related object, which the filter must be for.
      */
     public function __construct(private string $model, private string $token, public string $related) {}
 
     /**
+     * Match when the related object matches the filter. An absent object never matches.
+     *
      * @param Filter<C> $predicate
      * @return Filter<T>
      */
@@ -30,6 +34,8 @@ final readonly class OneField
     }
 
     /**
+     * Match when the related object does not match the filter, or is absent.
+     *
      * @param Filter<C> $predicate
      * @return Filter<T>
      */

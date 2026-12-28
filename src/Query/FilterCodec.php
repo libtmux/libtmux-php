@@ -22,6 +22,7 @@ final class FilterCodec
 {
     /** Native Rust snapshot targets have scalar descriptors. Linked rows and graph relations use different peer types. */
     public const array TARGETS = [Pane::class => 'pane', Session::class => 'session', Window::class => 'window', Client::class => 'client'];
+    /** The tmux formats that a {@link WireProfile::RustV1} document can compare, by model. */
     public const array FIELDS = [
         Pane::class => ['pane_id', 'pane_width', 'pane_height', 'pane_active', 'pane_dead', 'pane_title', 'pane_current_command', 'pane_left', 'pane_top'],
         Session::class => ['session_id', 'session_name', 'session_windows'],

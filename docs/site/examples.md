@@ -1,6 +1,6 @@
 # Run the PHP examples
 
-In a Composer application, run the PHP commands below from `vendor/libtmux/libtmux-php`. In a source checkout, run them from the repository root. Each example creates and closes a private tmux server.
+Run these programs from `vendor/libtmux/libtmux-php` in a Composer application, or from the root of a source checkout. Each one creates and closes a private tmux server.
 
 ## Start a private server
 

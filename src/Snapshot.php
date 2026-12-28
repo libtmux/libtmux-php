@@ -38,19 +38,31 @@ final readonly class Snapshot
     private array $rows;
     /** @var list<Client> */
     private array $clients;
-    /** @var list<string> */
+    /**
+     * The problems found in the capture, such as lists that disagree, one message each. Empty for a complete snapshot.
+     *
+     * @var list<string>
+     */
     public array $diagnostics;
     /** @var array<string, list<string>> */
     private array $scopeDiagnostics;
 
     /**
      * @internal
-     * @param array<string, list<string>> $projection
+     * @param string $origin A hash of how the server selected its socket. References from this snapshot carry it.
+     * @param string $generation Identifies the tmux daemon that was read. A replacement daemon has another value.
+     * @param string $release The version of the tmux daemon, such as `3.8`.
+     * @param float $captureStart When the capture began, in seconds of the monotonic clock. It is not a time of day.
+     * @param float $captureEnd When the capture ended, in seconds of the same clock as `captureStart`.
+     * @param array<string, list<string>> $projection The tmux formats that each list command reads, keyed by command,
+     *     such as `list-panes`.
      * @param list<Row> $sessionRows
      * @param list<Row> $linkRows
      * @param list<Row> $paneRows
      * @param list<Row> $clientRows
      * @param list<string> $diagnostics
+     * @param ?string $leaseId Identifies the pinned socket, or null when it could not be pinned. Without it, a server
+     *     refuses the references from this snapshot.
      */
     public function __construct(
         public string $origin,

@@ -13,7 +13,11 @@ use LibTmux\Model\Observation;
  */
 abstract readonly class Field
 {
-    /** @param class-string<T> $model */
+    /**
+     * Created by the field catalogues, such as {@link PaneFields}.
+     *
+     * @param class-string<T> $model
+     */
     public function __construct(protected string $model, protected string $token) {}
 
     /**

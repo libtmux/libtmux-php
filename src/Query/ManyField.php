@@ -15,12 +15,16 @@ use LibTmux\Model\Observation;
 final readonly class ManyField
 {
     /**
+     * Created by the field catalogues, such as {@link PaneFields}.
+     *
      * @param class-string<T> $model
-     * @param class-string<C> $related
+     * @param class-string<C> $related The class of the related objects, which the filter must be for.
      */
     public function __construct(private string $model, private string $token, public string $related) {}
 
     /**
+     * Match when at least one related object matches the filter.
+     *
      * @param Filter<C> $predicate
      * @return Filter<T>
      */
@@ -30,6 +34,8 @@ final readonly class ManyField
     }
 
     /**
+     * Match when every related object matches the filter. It also matches when there are none.
+     *
      * @param Filter<C> $predicate
      * @return Filter<T>
      */
@@ -39,6 +45,8 @@ final readonly class ManyField
     }
 
     /**
+     * Match when no related object matches the filter. It also matches when there are none.
+     *
      * @param Filter<C> $predicate
      * @return Filter<T>
      */

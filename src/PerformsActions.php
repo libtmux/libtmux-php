@@ -117,6 +117,7 @@ trait PerformsActions
     /**
      * Execute independently acknowledged managed commands in order.
      * A stopped batch leaves the remaining items unstarted. Inspect the state of each item before replaying effects.
+     * Every item is unstarted when the first contact with tmux times out or is cancelled. Any other failure there throws.
      *
      * @param list<list<string>> $commands
      * @param (callable(): bool)|null $cancelled

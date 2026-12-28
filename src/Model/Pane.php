@@ -10,15 +10,25 @@ use LibTmux\Snapshot;
 /** A pane, as one snapshot recorded it. Give its `ref` to {@link \LibTmux\Server::pane()} to send input or capture it. */
 final readonly class Pane extends Observation
 {
+    /** The pane's ID. tmux keeps it for the life of the pane. */
     public PaneId $id;
+    /** The ID of the window that holds the pane. */
     public WindowId $windowId;
+    /** A reference to this pane on this tmux server, for {@link \LibTmux\Server::pane()}. */
     public PaneRef $ref;
+    /** The width of the pane in columns. */
     public int $width;
+    /** The height of the pane in rows. */
     public int $height;
+    /** Whether the pane is the active pane of its window. */
     public bool $active;
+    /** Whether the pane's program has exited while tmux kept the pane open. */
     public bool $dead;
+    /** The pane's title. The program in the pane can change it. */
     public string $title;
+    /** The program in the foreground of the pane. When tmux cannot tell, the program that the pane was started with. */
     public string $currentCommand;
+    /** Where the pane is in its window. It is always tiled before tmux 3.8. */
     public TiledPlacement|FloatingPlacement $placement;
 
     /**
@@ -43,6 +53,7 @@ final readonly class Pane extends Observation
             : new TiledPlacement($geometry);
     }
 
+    /** Return whether the pane is tiled or floating. */
     public function placementKind(): PlacementKind
     {
         return $this->placement instanceof FloatingPlacement ? PlacementKind::Floating : PlacementKind::Tiled;
