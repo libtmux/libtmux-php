@@ -39,6 +39,7 @@ trait PerformsActions
      * @param Program|ShellCommand|null $program What the pane runs. Null starts the default shell.
      * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
+     * @throws InvalidArgumentException The name is empty or contains a NUL byte.
      * @throws TransportFailure A lost creation reply can leave a session running. Inspect the server before repeating the request.
      * @see https://libtmux.org/tmux/latest/manual/new-session/
      * @phpstan-impure
@@ -73,6 +74,7 @@ trait PerformsActions
      * @param int $index A free index in that session.
      * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
+     * @throws InvalidArgumentException The index is negative.
      * @see https://libtmux.org/tmux/latest/manual/link-window/
      * @see self::linkObservedWindow()
      * @example ../examples/shared-links.php
@@ -97,6 +99,7 @@ trait PerformsActions
      * @param int $index A free index in that session.
      * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
+     * @throws InvalidArgumentException The index is negative.
      * @throws WrongOrigin Use the server on which both targets were observed.
      * @throws StaleReference Take a fresh snapshot and select the intended targets again.
      * @throws UnverifiableTarget Connect to the actual socket in a trusted directory and observe both targets there.

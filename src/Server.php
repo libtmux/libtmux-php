@@ -104,6 +104,7 @@ final class Server
      * @param string $executable The tmux program to run, as a name to find on `PATH` or a path.
      * @param CommandRunner $runner How to run tmux. {@link \LibTmux\Transport\RevoltRunner} lets other work continue
      *     meanwhile.
+     * @throws InvalidArgumentException Both a socket path and a socket name are given, or a value is blank.
      * @see self::close()
      * @example ../examples/ownership.php
      */

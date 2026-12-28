@@ -69,6 +69,12 @@ final readonly class PaneTarget
      * @param string $bytes The text to type.
      * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
+     * @throws LengthException The text is longer than 1024 bytes. Send it in parts.
+     * @throws PaneDied The pane belongs to a retained program that has exited.
+     * @throws \LibTmux\Exception\TargetGone Select a surviving pane in a fresh snapshot.
+     * @throws \LibTmux\Exception\StaleReference Take a new snapshot on the handle and select the intended pane again.
+     * @throws \LibTmux\Exception\UnverifiableTarget Open the actual socket in a trusted directory and observe the pane there.
+     * @throws TransportFailure Inspect {@link TransportFailure::$dispatch} before sending again. The pane may already have the input.
      * @see https://libtmux.org/tmux/latest/manual/send-keys/
      * @phpstan-impure
      */
@@ -92,6 +98,12 @@ final readonly class PaneTarget
      * @param Key|array<array-key, Key> $keys One key, or several in the order to press them.
      * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
+     * @throws InvalidArgumentException The list of keys is empty.
+     * @throws PaneDied The pane belongs to a retained program that has exited.
+     * @throws \LibTmux\Exception\TargetGone Select a surviving pane in a fresh snapshot.
+     * @throws \LibTmux\Exception\StaleReference Take a new snapshot on the handle and select the intended pane again.
+     * @throws \LibTmux\Exception\UnverifiableTarget Open the actual socket in a trusted directory and observe the pane there.
+     * @throws TransportFailure Inspect {@link TransportFailure::$dispatch} before sending again. The pane may already have the input.
      * @see https://libtmux.org/tmux/latest/manual/send-keys/
      * @phpstan-impure
      */
@@ -112,6 +124,7 @@ final readonly class PaneTarget
      * @param ?int $percent The width of the new pane, from 1 to 99 percent. Null lets tmux decide.
      * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
+     * @throws InvalidArgumentException The percentage is not from 1 to 99.
      * @throws TransportFailure If dispatch started and the reply lacks a pane ID, inspect the server before repeating the split.
      * @see https://libtmux.org/tmux/latest/manual/split-window/
      * @example ../examples/split-and-capture.php

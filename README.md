@@ -28,8 +28,9 @@ Install the 0.0.1 alpha from Packagist in your Composer application.
 $ composer require 'libtmux/libtmux-php:^0.0.1@alpha'
 ```
 
-Save this as `quickstart.php` in the application root. The new session returns
-the ID of its first pane. [Executable example](examples/quickstart.php)
+Save this as `quickstart.php` in the application root and run
+`php quickstart.php`. It prints the ID of the new session's first pane.
+[Executable example](examples/quickstart.php)
 
 <!-- example quickstart.php -->
 ```php
@@ -55,12 +56,6 @@ try {
 %0
 ```
 <!-- end example -->
-
-Run it:
-
-```console
-$ php quickstart.php
-```
 
 ## [Select the active pane in a session](docs/api.md#libtmux-query-selection-one)
 
@@ -177,6 +172,33 @@ For queue sizes and redraw conditions, see the subscription reference.
 
 ## Work with a running server
 
+`Server::connect()` opens the tmux server you already use. This program prints
+the name of each session. Closing the handle leaves the server running.
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use LibTmux\Server;
+
+require __DIR__ . '/vendor/autoload.php';
+
+$server = Server::connect();
+try {
+    foreach ($server->snapshot()->sessions() as $session) {
+        echo $session->name, PHP_EOL;
+    }
+} finally {
+    $server->close();
+}
+```
+
+To choose another server, pass `socketName` or `socketPath`.
+[Connection arguments](docs/api.md#libtmux-server-connect)
+
+## Do more with a server
+
 - Collect a short-lived program’s final screen and exit status.
   [Retain a program](examples/retained-program.php)
 - Open a borrowed handle with an explicit socket and inspect how it was
@@ -210,5 +232,5 @@ On PHP 8.5, run `composer install` and `composer check` in the checkout.
 - The PHP port uses the [MIT License](LICENSE). The libtmux artwork and shared
   documentation renderer retain their upstream terms. [Artwork sources][artwork]
 
-[contributing]: https://github.com/libtmux/libtmux-php/blob/ffc6cf451256cd7b3ee4d0e9e4ac7255603ccf77/.github/CONTRIBUTING.md
-[artwork]: https://github.com/libtmux/libtmux-php/blob/bee2353b1241acb605dd7d286537de6adbdcef26/assets/source.json
+[contributing]: https://github.com/libtmux/libtmux-php/blob/master/.github/CONTRIBUTING.md
+[artwork]: https://github.com/libtmux/libtmux-php/blob/master/assets/source.json

@@ -27,6 +27,7 @@ trait RunsPrograms
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws UnsupportedFeature Use a private server from a Linux PHP CLI process.
      * @throws \LibTmux\Exception\ProgramStartFailed Recover the original operation before attempting another launch.
+     * @throws \LibTmux\Exception\TransportFailure The launch was cancelled, ran out of time or could not reach the server.
      * @see ProgramJob::wait()
      * @example ../examples/retained-program.php
      * @phpstan-impure
