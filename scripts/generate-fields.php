@@ -98,7 +98,7 @@ foreach (Catalogue::FIELDS as $model => $native) {
         $text = isset($native[$token])
             ? "Compare the tmux format `$token`" . (str_starts_with($kind, 'nullable-') ? ', which can be empty.' : '.')
             : "Compare `$token`, which the library derives from other tmux formats.";
-        $text .= isset($definition[2]) ? " Requires tmux $definition[2]." : '';
+        $text .= isset($definition[2]) ? " The library reads it on tmux $definition[2] and later." : '';
         $methods[] = "    /**\n     * $text\n     *\n     * @return $return\n     */\n    public static function $method(): $descriptor\n    {\n        return new $descriptor($args);\n    }";
         $fieldClass = 'LibTmux\\Query\\' . $descriptor;
         $sample = match ($kind) {

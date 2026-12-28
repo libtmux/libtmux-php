@@ -38,8 +38,9 @@ final class FilterCodec
      * Reload a saved filter for its declared observation model and wire profile. Malformed documents raise an invalid-argument exception.
      *
      * @template T of Observation
-     * @param class-string<T> $model
-     * @param array<array-key, mixed>|string $document
+     * @param class-string<T> $model The class that the filter compares.
+     * @param array<array-key, mixed>|string $document The JSON text, or the array decoded from it.
+     * @param WireProfile $profile The format of the document.
      * @return Filter<T>
      * @throws UnrepresentableFilter The selected profile cannot represent the field, operand or expression.
      * @example ../../examples/filter-exchange.php
@@ -80,7 +81,8 @@ final class FilterCodec
      * Build the checked wire document for the chosen profile.
      *
      * @template T of object
-     * @param Filter<T> $filter
+     * @param Filter<T> $filter The filter to save.
+     * @param WireProfile $profile The format to write.
      * @return array<string, mixed>
      * @throws UnrepresentableFilter Evaluate the predicate locally or choose a supported form.
      * @see self::encode()
@@ -109,7 +111,8 @@ final class FilterCodec
      * Save a filter as JSON in the selected wire profile. Use the same profile when reloading it.
      *
      * @template T of object
-     * @param Filter<T> $filter
+     * @param Filter<T> $filter The filter to save.
+     * @param WireProfile $profile The format to write.
      * @throws UnrepresentableFilter Choose supported field predicates or evaluate the original filter locally.
      * @see self::decode()
      * @example ../../examples/filter-exchange.php

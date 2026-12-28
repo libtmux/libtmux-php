@@ -37,8 +37,10 @@ final readonly class Layout
     }
 
     /**
-     * Read tmux's checksummed layout. Enable modern syntax for floating cells on tmux 3.8.
+     * Read a layout string, and check its checksum when it has one. Set `modern` for a layout that tmux 3.8 or later wrote.
      *
+     * @param string $bytes The layout, as `window_layout` reports it.
+     * @param bool $modern Also accept the format of tmux 3.8, which can hold floating panes.
      * @example ../../examples/layout.php
      */
     public static function parse(string $bytes, bool $modern = false): self

@@ -25,6 +25,8 @@ final readonly class PcrePattern
     /**
      * Return whether the pattern matches the bytes. It throws `RuntimeException` when PCRE cannot evaluate them, such
      * as invalid UTF-8 with the `u` modifier.
+     *
+     * @param string $bytes The text to search.
      */
     public function matches(string $bytes): bool
     {

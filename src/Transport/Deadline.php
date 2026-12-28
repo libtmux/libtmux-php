@@ -16,6 +16,8 @@ final readonly class Deadline
 
     /**
      * Create a monotonic deadline from a finite, nonnegative duration.
+     *
+     * @param float $seconds The time from now, in seconds.
      */
     public static function afterSeconds(float $seconds): self
     {
@@ -35,7 +37,8 @@ final readonly class Deadline
     /**
      * Check cancellation and remaining time at the given dispatch state.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param (callable(): bool)|null $cancelled Return true to cancel.
+     * @param DispatchState $dispatch How far the command got, which the exception reports.
      * @throws CancelledBeforeDispatch The caller cancelled before dispatch.
      * @throws Cancelled A command may already have started. Inspect its dispatch state.
      * @throws TimedOut The deadline expired. Inspect the dispatch state before repeating effects.

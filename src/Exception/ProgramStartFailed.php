@@ -35,7 +35,8 @@ final class ProgramStartFailed extends TransportFailure
      * A released program may already have exited. Recovering never launches it again.
      * Concurrent callers share the confirmed outcome. Each caller can stop waiting independently.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param Deadline $deadline When the call must finish.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws self Recovery stopped or the original operation still cannot be proved. Keep its token and both dispatch states.
      */
     public function recover(Deadline $deadline, ?callable $cancelled = null): ?ProgramJob

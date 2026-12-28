@@ -99,6 +99,11 @@ final class Server
      * `LIBTMUX_SOCKET_PATH`, then `LIBTMUX_SOCKET` for a name. Otherwise tmux selects its socket.
      * Exact actions require a pinnable socket. A snapshot from an unpinnable path remains readable.
      *
+     * @param ?string $socketPath The path of the server's socket.
+     * @param ?string $socketName The name of the socket, as `tmux -L` takes it.
+     * @param string $executable The tmux program to run, as a name to find on `PATH` or a path.
+     * @param CommandRunner $runner How to run tmux. {@link \LibTmux\Transport\RevoltRunner} lets other work continue
+     *     meanwhile.
      * @see self::close()
      * @example ../examples/ownership.php
      */
@@ -116,7 +121,11 @@ final class Server
     /**
      * Start an isolated tmux daemon. Close the returned handle in finally to stop the daemon and release its socket.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param string $executable The tmux program to run, as a name to find on `PATH` or a path.
+     * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
+     * @param CommandRunner $runner How to run tmux. {@link \LibTmux\Transport\RevoltRunner} lets other work continue
+     *     meanwhile.
      * @throws UnsupportedVersion Choose a supported tmux executable.
      * @throws TransportFailure Startup failed or was interrupted. Inspect the dispatch state and any diagnostics.
      * @see self::close()
@@ -137,13 +146,29 @@ final class Server
     }
 
     /**
-     * Run a validated tmux command and return its standard output.
+     * Run one tmux command and return its standard output.
+     *
+     * The library accepts these commands and forms:
+     *
+     * - `list-sessions` and `list-clients`, alone or with `-F` and a format.
+     * - `list-windows` and `list-panes`, alone, with `-F` and a format, or with `-a -F` and a format.
+     * - `display-message -p` with a format.
+     * - `has-session -t` with a session ID.
+     * - `show-options -gqv` with an option name that starts with `@`, and `set-option -g` with such a name and a value.
+     * - `show-buffer -b` and `delete-buffer -b` with a buffer name.
+     * - `set-buffer -b` with a buffer name and its text, or with a buffer name, `-n` and a new name.
+     * - `run-shell` with one shell command.
+     * - `break-pane -d -s` with a pane ID.
+     *
+     * A format is one of `#{version}`, `#{pid}`, `#{start_time}`, `#{session_id}`, `#{session_name}`, `#{window_id}`,
+     * `#{window_index}`, `#{pane_id}`, `#{pane_title}` and `#{client_name}`.
      *
      * @phpstan-impure
-     * @param list<string> $arguments
-     * @param (callable(): bool)|null $cancelled
+     * @param list<string> $arguments The command name, then each argument on its own.
+     * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws CommandFailed Inspect {@link CommandFailed::diagnostics()} for the client output.
-     * @throws InvalidArgumentException Supply a supported tmux command and argument list.
+     * @throws InvalidArgumentException The command or its form is not in the list above.
      * @throws TransportFailure Inspect {@link TransportFailure::$dispatch} before retrying a command with side effects.
      */
     public function raw(array $arguments, ?Deadline $deadline = null, ?callable $cancelled = null): string

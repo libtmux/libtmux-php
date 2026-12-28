@@ -31,7 +31,7 @@ readonly class IdField extends Field
     /**
      * Match when the field holds this ID. An ID of another kind throws `InvalidArgumentException`.
      *
-     * @param I $id
+     * @param I $id The ID to compare with.
      * @return Filter<T>
      */
     public function eq(Id $id): Filter
@@ -43,7 +43,7 @@ readonly class IdField extends Field
      * Match when the field holds one of these IDs. With no IDs, nothing matches.
      * An ID of another kind throws `InvalidArgumentException`.
      *
-     * @param I ...$ids
+     * @param I ...$ids The IDs to accept.
      * @return Filter<T>
      */
     public function in(Id ...$ids): Filter

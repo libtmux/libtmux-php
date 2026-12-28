@@ -35,7 +35,10 @@ trait PerformsActions
     /**
      * Create a detached session and return the session ID and first pane reported by tmux.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param string $name The name of the new session.
+     * @param Program|ShellCommand|null $program What the pane runs. Null starts the default shell.
+     * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws TransportFailure A lost creation reply can leave a session running. Inspect the server before repeating the request.
      * @see https://libtmux.org/tmux/latest/manual/new-session/
      * @phpstan-impure
@@ -65,7 +68,11 @@ trait PerformsActions
     /**
      * Link a window by ID at a nonnegative index in the destination session.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param WindowId $window The window to link.
+     * @param SessionId $session The session that gets the link.
+     * @param int $index A free index in that session.
+     * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @see https://libtmux.org/tmux/latest/manual/link-window/
      * @see self::linkObservedWindow()
      * @example ../examples/shared-links.php
@@ -85,7 +92,11 @@ trait PerformsActions
      * Take both references from the server's current generation and socket lease.
      * The active window stays selected. Grouped sessions share the new link.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param WindowRef $window The `ref` of the window to link.
+     * @param SessionRef $session The `ref` of the session that gets the link.
+     * @param int $index A free index in that session.
+     * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws WrongOrigin Use the server on which both targets were observed.
      * @throws StaleReference Take a fresh snapshot and select the intended targets again.
      * @throws UnverifiableTarget Connect to the actual socket in a trusted directory and observe both targets there.
@@ -119,8 +130,9 @@ trait PerformsActions
      * A stopped batch leaves the remaining items unstarted. Inspect the state of each item before replaying effects.
      * Every item is unstarted when the first contact with tmux times out or is cancelled. Any other failure there throws.
      *
-     * @param list<list<string>> $commands
-     * @param (callable(): bool)|null $cancelled
+     * @param list<list<string>> $commands The commands in order, each written as {@link self::raw()} takes it.
+     * @param ?Deadline $deadline When the whole batch must finish. Null allows five seconds.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @return list<BatchItem>
      * @example ../examples/batch.php
      * @phpstan-impure
@@ -168,7 +180,9 @@ trait PerformsActions
      * Pane membership is fixed when the subscriber opens. See {@see OutputSubscription subscription limits}
      * and {@see \LibTmux\Exception\OutputLost::$reason loss reasons and recovery}.
      *
-     * @param (callable(): bool)|null $cancelled
+     * @param ?Session $session A session from a snapshot of this server. Null throws `UnsupportedFeature`.
+     * @param ?Deadline $deadline When the subscription must be open. Null allows five seconds.
+     * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws UnsupportedFeature Select a qualified matching tmux client and daemon.
      * @throws \LibTmux\Exception\OutputLimitExceeded The subscriber count or frozen pane membership exceeds its allowance.
      * @throws \LibTmux\Exception\OutputLost The attach stream or final client identity could not be verified.
