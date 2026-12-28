@@ -194,12 +194,28 @@ function resolveSymbol(string $name, array $owner, array $symbols): ?string
     return null;
 }
 
+/** Split a docblock into its description and tags. A tag keeps the lines that continue it. */
+function docBlocks(string $raw): array
+{
+    return preg_split('/\n(?=@[\w-]+\b)/', trim(preg_replace('/^[ \t]*\* ?/m', '', substr($raw, 3, -2))));
+}
+
+/** Read the type and the description that a method's docblock gives one parameter. */
+function parameterTag(string $raw, string $name): ?array
+{
+    foreach (docBlocks($raw) as $block) {
+        if (preg_match('/^@param\s+([^$]+?)\s+\$' . preg_quote($name, '/') . '\b(.*)$/s', $block, $match)) {
+            return preg_replace('/\s*\n\s*/', ' ', [$match[1], trim($match[2])]);
+        }
+    }
+
+    return null;
+}
+
 /** Keep PHPDoc prose and source annotations available to regular Markdown and libtmux.org. */
 function documentSymbol(array &$symbol, callable $resolve, array &$references, array $recipes): string
 {
-    $raw = $symbol['nativeDocumentation'][0];
-    $clean = trim(preg_replace('/^[ \t]*\* ?/m', '', substr($raw, 3, -2)));
-    $blocks = preg_split('/\n(?=@[\w-]+\b)/', $clean);
+    $blocks = docBlocks($symbol['nativeDocumentation'][0]);
     $description = str_starts_with($blocks[0], '@') ? '' : trim(array_shift($blocks));
     $package = $site = [];
     $annotations = $siteAnnotations = [];
@@ -283,7 +299,7 @@ function documentSymbol(array &$symbol, callable $resolve, array &$references, a
                 }
         }
     }
-    $fence = static fn(array $lines): string => "```php\n/**\n * " . implode("\n * ", $lines) . "\n */\n```";
+    $fence = static fn(array $lines): string => "```php\n/**\n * " . str_replace("\n", "\n * ", implode("\n", $lines)) . "\n */\n```";
     if ($annotations !== []) {
         $package[] = $fence($annotations);
     }
@@ -349,6 +365,11 @@ function publicSymbols(string $root, array $sources): array
             if (str_contains($doc, '@internal')) {
                 continue;
             }
+            if ($doc === '' && $member instanceof ReflectionProperty && $member->isPromoted()) {
+                // Without a docblock of its own, a promoted property is described by its constructor parameter.
+                $text = parameterTag($type->getConstructor()->getDocComment() ?: '', $member->name)[1] ?? '';
+                $doc = $text === '' ? '' : "/** $text */";
+            }
             [$entries, $imports] = $indexes[$file];
             $declaration = $entries[$key] ?? throw new RuntimeException("Cannot locate $file $key.");
             $raw = $declaration['raw'];
@@ -368,8 +389,9 @@ function publicSymbols(string $root, array $sources): array
                     if (str_starts_with(ltrim($after), '=')) {
                         $param['default'] = ltrim(substr(ltrim($after), 1));
                     }
-                    if (preg_match('/@param\s+([^\n]+?)\s+\$' . preg_quote($p->name, '/') . '\b([^\n]*)/', $doc, $match)) {
-                        $param['doc'] = '`' . trim($match[1]) . '` ' . trim($match[2], " \t*/");
+                    $tag = parameterTag($doc, $p->name);
+                    if ($tag !== null) {
+                        $param['doc'] = '`' . $tag[0] . '` ' . $tag[1];
                     }
                     $signature['params'][] = $param;
                 }

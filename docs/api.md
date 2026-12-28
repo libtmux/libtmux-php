@@ -2157,6 +2157,8 @@ public bool $firstLineComplete
 public array $history
 ```
 
+Logical rows above the viewport. A row can continue into the viewport.
+
 [Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L29)
 
 <a id="libtmux-programresult-property-lastlinecomplete"></a>
