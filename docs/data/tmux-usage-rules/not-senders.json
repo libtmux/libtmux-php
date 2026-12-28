@@ -1,0 +1,131 @@
+[
+  {
+    "port": "php",
+    "owner": "Session",
+    "names": [
+      "windowLinks"
+    ],
+    "commands": [
+      "link-window"
+    ],
+    "kind": "values",
+    "why": "windowLinks reads the window links of a snapshot already taken.",
+    "evidence": [
+      {
+        "at": "src/Model/Session.php",
+        "has": [
+          "$this->snapshot->windowLinks()"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "owner": "SessionFields",
+    "names": [
+      "windowLinks"
+    ],
+    "commands": [
+      "link-window"
+    ],
+    "kind": "values",
+    "why": "windowLinks names a captured field to filter a selection by.",
+    "evidence": [
+      {
+        "at": "src/Query/SessionFields.php",
+        "has": [
+          "'windowLinks', WindowLink::class"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "owner": "Snapshot",
+    "names": [
+      "windowLinks",
+      "observedWindowLinks"
+    ],
+    "commands": [
+      "link-window"
+    ],
+    "kind": "values",
+    "why": "These methods read window links from a snapshot already taken.",
+    "evidence": [
+      {
+        "at": "src/Snapshot.php",
+        "has": [
+          "function windowLinks("
+        ]
+      },
+      {
+        "at": "src/Snapshot.php",
+        "has": [
+          "function observedWindowLinks("
+        ]
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "owner": "PaneTarget",
+    "names": [
+      "waitForText"
+    ],
+    "commands": [
+      "wait-for"
+    ],
+    "kind": "other-command",
+    "why": "waitForText polls the screen with capture-pane; it does not send tmux's wait-for.",
+    "evidence": [
+      {
+        "at": "src/PaneTarget.php",
+        "has": [
+          "$this->capture(joinWrapped: true"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "owner": "Server",
+    "names": [
+      "startProgram"
+    ],
+    "commands": [
+      "start-server"
+    ],
+    "kind": "other-command",
+    "why": "startProgram runs a program in a new session of a server that is already running.",
+    "evidence": [
+      {
+        "at": "src/Transport/ProgramExecution.php",
+        "has": [
+          "['new-session', '-d'"
+        ],
+        "within": "start"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "owner": "Server",
+    "names": [
+      "close"
+    ],
+    "commands": [
+      "kill-server"
+    ],
+    "kind": "no-send",
+    "why": "Closing a private handle ends the daemon process it started, without a tmux command.",
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$this->lease, $this->owner] as $resource"
+        ],
+        "within": "close"
+      }
+    ]
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "objects": {
+    "server": "LibTmux\\Server",
+    "session": "LibTmux\\Model\\Session",
+    "window": "LibTmux\\Model\\Window",
+    "pane": "LibTmux\\Model\\Pane"
+  },
+  "association": "LibTmux\\Model\\WindowLink",
+  "capabilities": {
+    "objects": "LibTmux\\Model\\Pane",
+    "ids": "LibTmux\\Model\\PaneId",
+    "queries": "LibTmux\\Query\\Selection::filter",
+    "errors": "LibTmux\\Exception\\CommandFailed",
+    "servers": "LibTmux\\Server",
+    "connect": "LibTmux\\Server::connect",
+    "traversal": "LibTmux\\Server::snapshot",
+    "send-keys": "LibTmux\\PaneTarget::sendKeys",
+    "capture": "LibTmux\\PaneTarget::capture",
+    "argv": "LibTmux\\Server::raw",
+    "version-gate": "LibTmux\\Exception\\UnsupportedFeature",
+    "control-mode": "LibTmux\\Server::watchOutput"
+  }
+}

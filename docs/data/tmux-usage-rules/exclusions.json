@@ -1,0 +1,50 @@
+[
+  {
+    "port": "php",
+    "owner": "Server",
+    "names": [
+      "raw"
+    ],
+    "commands": [
+      "run-shell",
+      "set-buffer"
+    ],
+    "why": "raw sends the command its caller names; RawCommand::validate only rewrites the arguments of these two.",
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "RawCommand::validate($arguments)"
+        ],
+        "within": "raw"
+      },
+      {
+        "at": "src/Transport/RawCommand.php",
+        "has": [
+          "return ['run-shell', '--'"
+        ],
+        "within": "validate"
+      }
+    ]
+  },
+  {
+    "port": "php",
+    "owner": "Server",
+    "names": [
+      "queryPanes"
+    ],
+    "commands": [
+      "list-panes"
+    ],
+    "why": "queryPanes prepares a query and sends nothing; PaneQuery::fetch sends it.",
+    "evidence": [
+      {
+        "at": "src/PlansQueries.php",
+        "has": [
+          "new PaneQuery($this->fetchPanes(...))"
+        ],
+        "within": "queryPanes"
+      }
+    ]
+  }
+]

@@ -1,0 +1,30 @@
+[
+  {
+    "port": "php",
+    "command": "run-shell",
+    "why": "The server handle checks the daemon it reaches with run-shell -C before every operation, so the check is the library's own and no method is credited with it.",
+    "evidence": [
+      {
+        "at": "src/Server.php",
+        "has": [
+          "'run-shell', '-C', $format"
+        ],
+        "within": "observeDaemon"
+      },
+      {
+        "at": "src/Server.php",
+        "has": [
+          "$this->observeDaemon($deadline, $cancelled, $lease)"
+        ],
+        "within": "observeTargetDaemon"
+      },
+      {
+        "at": "src/PerformsActions.php",
+        "has": [
+          "$this->observeTargetDaemon("
+        ],
+        "within": "newSession"
+      }
+    ]
+  }
+]
