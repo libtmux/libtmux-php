@@ -10,6 +10,7 @@ use LibTmux\Exception\UnsupportedPushdown;
 use LibTmux\Model\Pane;
 use LibTmux\Transport\Deadline;
 
+/** A query for panes that contacts tmux only when you call {@link self::fetch()}. */
 final readonly class PaneQuery
 {
     /**

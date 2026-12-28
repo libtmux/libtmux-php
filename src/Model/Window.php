@@ -8,6 +8,7 @@ use LibTmux\Query\Selection;
 use LibTmux\Snapshot;
 use LibTmux\Support\TmuxVersion;
 
+/** A physical window, as one snapshot recorded it. Several sessions can show it through their window links. */
 final readonly class Window extends Observation
 {
     public WindowId $id;

@@ -7,6 +7,8 @@ namespace LibTmux\Query;
 use LibTmux\Model\Observation;
 
 /**
+ * A relation to several objects, such as the panes of a window. Test whether any, all or none of them match a filter.
+ *
  * @template T of Observation
  * @template C of Observation
  */

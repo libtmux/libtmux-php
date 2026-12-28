@@ -12,6 +12,7 @@ use LibTmux\Format\Catalogue;
 use LibTmux\Snapshot;
 use UnexpectedValueException;
 
+/** The base of every object in a snapshot. Read a tmux format by name with {@link self::value()}. */
 abstract readonly class Observation
 {
     /**

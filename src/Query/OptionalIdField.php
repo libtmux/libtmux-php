@@ -8,6 +8,8 @@ use LibTmux\Model\Id;
 use LibTmux\Model\Observation;
 
 /**
+ * A tmux ID that can be absent, such as the session of a client.
+ *
  * @template T of Observation
  * @template I of Id
  * @extends IdField<T, I>

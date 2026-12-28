@@ -202,7 +202,7 @@ function documentSymbol(array &$symbol, callable $resolve, array &$references, a
     $blocks = preg_split('/\n(?=@[\w-]+\b)/', $clean);
     $description = str_starts_with($blocks[0], '@') ? '' : trim(array_shift($blocks));
     $package = $site = [];
-    $annotations = [];
+    $annotations = $siteAnnotations = [];
     $doc = ['summary' => ''];
     $signature = &$symbol['signatures'][0];
     $link = static function (string $name, bool $installed, ?string $label = null) use ($resolve, $symbol, &$references): string {
@@ -277,13 +277,18 @@ function documentSymbol(array &$symbol, callable $resolve, array &$references, a
                 $annotations[] = trim($block);
                 if ($tag === '@return') {
                     $signature['returnsDoc'] = '`' . $value . '`';
+                } elseif ($tag !== '@param' && $tag !== '@phpstan-impure') {
+                    // The site shows parameter and return types beside the signature.
+                    $siteAnnotations[] = trim($block);
                 }
         }
     }
+    $fence = static fn(array $lines): string => "```php\n/**\n * " . implode("\n * ", $lines) . "\n */\n```";
     if ($annotations !== []) {
-        $block = "```php\n/**\n * " . implode("\n * ", $annotations) . "\n */\n```";
-        $site[] = $block;
-        $package[] = $block;
+        $package[] = $fence($annotations);
+    }
+    if ($siteAnnotations !== []) {
+        $site[] = $fence($siteAnnotations);
     }
     if ($site !== []) {
         $doc['body'] = implode("\n\n", $site);

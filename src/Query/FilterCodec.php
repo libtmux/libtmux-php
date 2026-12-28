@@ -17,6 +17,7 @@ use LibTmux\Model\Window;
 use stdClass;
 use UnexpectedValueException;
 
+/** Convert a filter to and from the JSON that a {@link WireProfile} defines. */
 final class FilterCodec
 {
     /** Native Rust snapshot targets have scalar descriptors. Linked rows and graph relations use different peer types. */

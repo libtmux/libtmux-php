@@ -7,6 +7,7 @@ namespace LibTmux\Model;
 use LibTmux\Query\Selection;
 use LibTmux\Snapshot;
 
+/** A session, as one snapshot recorded it. */
 final readonly class Session extends Observation
 {
     public SessionId $id;

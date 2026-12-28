@@ -6,6 +6,7 @@ namespace LibTmux\Model;
 
 use UnexpectedValueException;
 
+/** A width, a height and the position of the top-left corner, all in terminal cells. */
 final readonly class Geometry
 {
     public function __construct(

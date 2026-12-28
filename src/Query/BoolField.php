@@ -7,6 +7,8 @@ namespace LibTmux\Query;
 use LibTmux\Model\Observation;
 
 /**
+ * A field that is true or false.
+ *
  * @template T of Observation
  * @extends Field<T>
  */

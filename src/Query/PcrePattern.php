@@ -7,6 +7,7 @@ namespace LibTmux\Query;
 use InvalidArgumentException;
 use RuntimeException;
 
+/** A PCRE pattern with its delimiters, checked when you create it. */
 final readonly class PcrePattern
 {
     public function __construct(public string $pattern)

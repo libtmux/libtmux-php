@@ -7,7 +7,11 @@ namespace LibTmux\Query;
 use LibTmux\Model\Pane;
 use LibTmux\Model\PlacementKind;
 
-/** @extends Field<Pane> */
+/**
+ * The placement of a pane: tiled or floating.
+ *
+ * @extends Field<Pane>
+ */
 final readonly class PlacementField extends Field
 {
     /** @return Filter<Pane> */
