@@ -1,0 +1,76 @@
+name: docs
+
+# Publishes this port's documentation to https://libtmux.org/php/, which
+# describes master. A `v*` release tag builds the same pages from master
+# again, so their install commands name the new release. A pull request
+# builds the pages without publishing them.
+#
+# libtmux/docs builds and publishes the tree, through two reusable workflows
+# pinned to one commit: port-docs.yml builds it from this repository's source,
+# and reusable-deploy.yml publishes it. Bump both pins together.
+
+on:
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'src/**'
+      - 'examples/**'
+      - 'scripts/site/**'
+      - composer.json
+      - capabilities.json
+      - CHANGELOG.md
+      - README.md
+      - .github/workflows/docs.yml
+  push:
+    branches: [master]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      source-ref:
+        description: Exact source ref to build
+        required: true
+        default: master
+      publish:
+        description: Publish after the exact build passes
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A newer push replaces a pull request's build. Publishing runs wait for each other.
+concurrency:
+  group: docs-${{ github.repository }}-${{ github.event.pull_request.number || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    uses: libtmux/docs/.github/workflows/port-docs.yml@3aace0ad568ec580a8ca81f0154f75dec6ed4c26
+    with:
+      port: php
+      publish-previews: false
+      source-ref: ${{ inputs.source-ref }}
+      publish: ${{ inputs.publish == true }}
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && needs.build.outputs.should-publish == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: libtmux/docs/.github/workflows/reusable-deploy.yml@3aace0ad568ec580a8ca81f0154f75dec6ed4c26
+    with:
+      path-prefix: ${{ matrix.tree }}
+      artifact: docs-php-${{ matrix.version }}
+      version-kind: ${{ matrix.kind }}
+      require-current-pr: true
+      port: php
+      version: ${{ matrix.version }}
+      environment: docs
+    secrets:
+      role-arn: ${{ secrets.LIBTMUX_DOCS_ROLE_ARN }}
+      bucket: ${{ secrets.LIBTMUX_DOCS_BUCKET }}

@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/libtmux/libtmux-php/actions/workflows/core.yml"><img src="https://github.com/libtmux/libtmux-php/actions/workflows/core.yml/badge.svg?branch=master" alt="PHP package checks"></a>
+  <a href="https://libtmux.org/php/"><img src="https://img.shields.io/badge/docs-libtmux.org-0b7285" alt="libtmux.org"></a>
   <a href="https://packagist.org/packages/libtmux/libtmux-php"><img src="https://img.shields.io/packagist/v/libtmux/libtmux-php?include_prereleases" alt="Packagist version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
 </p>
