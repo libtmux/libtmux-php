@@ -819,6 +819,31 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    public function testTheUsersConfigurationDoesNotReachAPrivateServer(): void
+    {
+        $home = TmuxFixture::privateDirectory();
+        file_put_contents($home . '/.tmux.conf', "set-hook -g after-new-session 'split-window \"sleep 60\"'\n");
+        $variables = [getenv('HOME'), $_ENV['HOME'] ?? null];
+        putenv('HOME=' . $home);
+        $_ENV['HOME'] = $home;
+        $server = null;
+        try {
+            $server = Server::createPrivate(TmuxFixture::executable());
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'exit 7'));
+            self::assertSame(7, $job->wait(Deadline::afterSeconds(5))->exitCode);
+            $job->close();
+        } finally {
+            putenv($variables[0] === false ? 'HOME' : 'HOME=' . $variables[0]);
+            $_ENV['HOME'] = $variables[1];
+            if ($variables[1] === null) {
+                unset($_ENV['HOME']);
+            }
+            $server?->close();
+            unlink($home . '/.tmux.conf');
+            rmdir($home);
+        }
+    }
+
     #[TestWith(['new-session', false])]
     #[TestWith(['new-session', true])]
     #[TestWith(['set-option', true])]

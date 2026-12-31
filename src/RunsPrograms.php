@@ -23,6 +23,10 @@ trait RunsPrograms
      * The daemon must be tmux 3.7 or later, and the PHP CLI and daemon must share a Linux devpts mount. Processes under the same UID can
      * change the private launch files. A PHP process crash releases its terminal pin and ends its ability to recover the job.
      *
+     * The private server does not read your tmux configuration. If another client sets a hook on it, that hook can make a start
+     * or a wait fail, or add its output to the result. A hook that splits the new window makes every start fail and leaves its
+     * session behind. Close the server to remove what such a start left.
+     *
      * @param Program $program The program and its arguments.
      * @param ?Deadline $deadline When the program must have started. Null allows five seconds.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.

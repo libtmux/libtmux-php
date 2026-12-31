@@ -2509,7 +2509,7 @@ On tmux without history counters, the launcher can place one styled blank cell i
 The native history gains one row and can reach its limit one row earlier. The public capture and its budgets exclude that row.
 A small or disabled history, disabled scroll-on-clear, owner staging hooks, or a missing mark can leave the first line unverified.
 
-tmux can restore the main screen when a program exits the alternate screen and can draw a dead-pane banner.
+tmux can restore the main screen when a program exits the alternate screen.
 Exit codes 126 and 127 can come from the launcher or the program. The status alone cannot identify which ran.
 
 [Source](../src/ProgramResult.php#L22)
@@ -5533,6 +5533,10 @@ Exit 126 or 127 can also indicate that the launcher could not execute the reques
 The daemon must be tmux 3.7 or later, and the PHP CLI and daemon must share a Linux devpts mount. Processes under the same UID can
 change the private launch files. A PHP process crash releases its terminal pin and ends its ability to recover the job.
 
+The private server does not read your tmux configuration. If another client sets a hook on it, that hook can make a start
+or a wait fail, or add its output to the result. A hook that splits the new window makes every start fail and leaves its
+session behind. Close the server to remove what such a start left.
+
 Throws [`UnsupportedFeature`](#libtmux-exception-unsupportedfeature). Use a private server on tmux 3.7 or later from a Linux PHP CLI process.
 
 Throws [`LengthException`](https://www.php.net/class.lengthexception). The program is too long for one tmux command, at about 1,400 bytes of executable and arguments. Nothing was started.
@@ -5554,7 +5558,7 @@ Example [`examples/retained-program.php`](../examples/retained-program.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L37)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L41)
 
 <a id="libtmux-server-watchoutput"></a>
 

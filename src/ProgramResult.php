@@ -16,7 +16,7 @@ use InvalidArgumentException;
  * The native history gains one row and can reach its limit one row earlier. The public capture and its budgets exclude that row.
  * A small or disabled history, disabled scroll-on-clear, owner staging hooks, or a missing mark can leave the first line unverified.
  *
- * tmux can restore the main screen when a program exits the alternate screen and can draw a dead-pane banner.
+ * tmux can restore the main screen when a program exits the alternate screen.
  * Exit codes 126 and 127 can come from the launcher or the program. The status alone cannot identify which ran.
  */
 final readonly class ProgramResult
