@@ -47,12 +47,16 @@ final class Capabilities
             // tmux 3.6 is the first release that collects every exited child when it is built with utempter.
             'since' => '3.6', 'handling' => 'refuse', 'error' => UnsupportedFeature::class,
             'apis' => [Server::class . '::startProgram', ProgramJob::class . '::wait', ProgramJob::class . '::close'],
+            // Every command a start, its recovery, a wait and a close send. Each travels inside the library's `if-shell` guard.
             'commands' => [
+                ['command' => 'set-option', 'flags' => ['-s', '-u', '-q', '-p', '-t']],
                 ['command' => 'new-session', 'flags' => ['-d', '-P', '-F', '-e', '-s']],
-                ['command' => 'set-option', 'flags' => ['-p', '-t']],
                 ['command' => 'respawn-pane', 'flags' => ['-k', '-t']],
                 ['command' => 'display-message', 'flags' => ['-p', '-t']],
-                ['command' => 'capture-pane', 'flags' => ['-p', '-J', '-S', '-t']],
+                ['command' => 'show-hooks', 'flags' => ['-g', '-w', '-p', '-t']],
+                ['command' => 'capture-pane', 'flags' => ['-p', '-e', '-J', '-S', '-E', '-t']],
+                ['command' => 'list-sessions', 'flags' => ['-f', '-F']],
+                ['command' => 'list-panes', 'flags' => ['-s', '-t', '-F']],
                 ['command' => 'kill-session', 'flags' => ['-t']],
             ],
         ],

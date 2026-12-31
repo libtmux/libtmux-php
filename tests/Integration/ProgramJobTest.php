@@ -126,6 +126,73 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    public function testTheManifestListsEveryCommandAndFlagAProgramRunSends(): void
+    {
+        $sent = new class {
+            public bool $recording = false;
+            public string $directory = '';
+            /** @var array<string, list<string>> */
+            public array $flags = [];
+        };
+        $native = new SymfonyCommandRunner();
+        $runner = new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($native, $sent): CommandResult {
+            $reply = $native->run($argv, $end, $env, $stdin, $cancelled, $output);
+            // A command reaches tmux as the encoded branch of its admission guard.
+            $branch = $argv[count($argv) - 2] ?? '';
+            if (!$sent->recording || preg_match('/\A"(?:\\\\[0-7]{3})+"(?: "(?:\\\\[0-7]{3})*")*\z/', $branch) !== 1) {
+                return $reply;
+            }
+            $words = array_map(stripcslashes(...), explode('" "', substr($branch, 1, -1)));
+            $command = array_shift($words);
+            $sent->flags[$command] ??= [];
+            foreach ($words as $word) {
+                if ($word === '--') {
+                    break;
+                }
+                if (preg_match('/\A-[A-Za-z]+\z/', $word) === 1) {
+                    foreach (str_split(substr($word, 1)) as $flag) {
+                        $sent->flags[$command][] = '-' . $flag;
+                    }
+                }
+            }
+            // Losing a reply after the program is released sends the start through recovery.
+            if ($command === 'display-message' && $sent->directory !== '' && glob($sent->directory . '/job-*/go') !== []) {
+                $sent->directory = '';
+                throw new TransportFailure('Injected loss of the client response.', DispatchState::Started);
+            }
+            return $reply;
+        });
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        try {
+            $end = Deadline::afterSeconds(10);
+            $sent->directory = dirname((string) $server->socketPath);
+            $sent->recording = true;
+            try {
+                $server->startProgram(Program::argv('/bin/sh', '-c', 'echo out; read line; exit 3'), $end);
+                self::fail('The interrupted start returned a job.');
+            } catch (ProgramStartFailed $failure) {
+                $job = $failure->recover($end);
+            }
+            $sent->recording = false;
+            self::assertNotNull($job);
+            $job->pane->waitForText('out', $end);
+            $job->pane->sendKeys(Key::Enter, $end);
+            $sent->recording = true;
+            self::assertSame(3, $job->wait($end)->exitCode);
+            $job->close();
+        } finally {
+            $server->close();
+        }
+        $listed = array_column(Capabilities::FEATURES['program-owned']['commands'], 'flags', 'command');
+        foreach (['new-session', 'respawn-pane', 'list-sessions', 'list-panes', 'capture-pane', 'kill-session'] as $command) {
+            self::assertArrayHasKey($command, $sent->flags, "The run sent no $command.");
+        }
+        foreach ($sent->flags as $command => $flags) {
+            self::assertArrayHasKey($command, $listed, "program-owned does not list $command.");
+            self::assertSame([], array_values(array_diff(array_unique($flags), $listed[$command])), "program-owned lacks flags of $command.");
+        }
+    }
+
     public function testTheResultHoldsOnlyRowsTheProgramWrote(): void
     {
         $server = Server::createPrivate(TmuxFixture::executable());

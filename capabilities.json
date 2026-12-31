@@ -115,6 +115,16 @@
             ],
             "commands": [
                 {
+                    "command": "set-option",
+                    "flags": [
+                        "-s",
+                        "-u",
+                        "-q",
+                        "-p",
+                        "-t"
+                    ]
+                },
+                {
                     "command": "new-session",
                     "flags": [
                         "-d",
@@ -122,13 +132,6 @@
                         "-F",
                         "-e",
                         "-s"
-                    ]
-                },
-                {
-                    "command": "set-option",
-                    "flags": [
-                        "-p",
-                        "-t"
                     ]
                 },
                 {
@@ -146,12 +149,38 @@
                     ]
                 },
                 {
+                    "command": "show-hooks",
+                    "flags": [
+                        "-g",
+                        "-w",
+                        "-p",
+                        "-t"
+                    ]
+                },
+                {
                     "command": "capture-pane",
                     "flags": [
                         "-p",
+                        "-e",
                         "-J",
                         "-S",
+                        "-E",
                         "-t"
+                    ]
+                },
+                {
+                    "command": "list-sessions",
+                    "flags": [
+                        "-f",
+                        "-F"
+                    ]
+                },
+                {
+                    "command": "list-panes",
+                    "flags": [
+                        "-s",
+                        "-t",
+                        "-F"
                     ]
                 },
                 {
