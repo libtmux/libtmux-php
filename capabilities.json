@@ -79,6 +79,92 @@
                     ]
                 }
             ]
+        },
+        {
+            "id": "program-argv",
+            "name": "Start a program from literal arguments",
+            "summary": "Start a program from an executable and literal arguments. No shell parses them.",
+            "since": "3.3a",
+            "handling": "refuse",
+            "error": "LibTmux\\Exception\\UnsupportedVersion",
+            "apis": [
+                "LibTmux\\Transport\\Program::argv",
+                "LibTmux\\Server::newSession",
+                "LibTmux\\PaneTarget::splitHorizontal",
+                "LibTmux\\Server::startProgram"
+            ],
+            "commands": [
+                {
+                    "command": "new-session"
+                },
+                {
+                    "command": "split-window"
+                },
+                {
+                    "command": "respawn-pane"
+                }
+            ]
+        },
+        {
+            "id": "program-owned",
+            "name": "Run an owned program",
+            "summary": "Run a program on its own terminal in a private server. Wait for its exit code or signal, read its final screen and up to 200 rows of history within 1 MiB, and close it to hang up its terminal and remove its session alone.",
+            "since": "3.3a",
+            "handling": "refuse",
+            "error": "LibTmux\\Exception\\UnsupportedVersion",
+            "apis": [
+                "LibTmux\\Server::startProgram",
+                "LibTmux\\ProgramJob::wait",
+                "LibTmux\\ProgramJob::close"
+            ],
+            "commands": [
+                {
+                    "command": "new-session",
+                    "flags": [
+                        "-d",
+                        "-P",
+                        "-F",
+                        "-e",
+                        "-s"
+                    ]
+                },
+                {
+                    "command": "set-option",
+                    "flags": [
+                        "-p",
+                        "-t"
+                    ]
+                },
+                {
+                    "command": "respawn-pane",
+                    "flags": [
+                        "-k",
+                        "-t"
+                    ]
+                },
+                {
+                    "command": "display-message",
+                    "flags": [
+                        "-p",
+                        "-t"
+                    ]
+                },
+                {
+                    "command": "capture-pane",
+                    "flags": [
+                        "-p",
+                        "-J",
+                        "-S",
+                        "-t"
+                    ]
+                },
+                {
+                    "command": "kill-session",
+                    "flags": [
+                        "-t"
+                    ]
+                }
+            ]
         }
     ],
     "workarounds": [

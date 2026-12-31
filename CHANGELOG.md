@@ -5,6 +5,13 @@
 The guides, examples and API reference are on
 [libtmux.org/php](https://libtmux.org/php/).
 
+The capability manifest lists program runs under the IDs the ports share.
+`program-argv` covers a `Program::argv()` given to `Server::newSession()`,
+`PaneTarget::splitHorizontal()` or `Server::startProgram()`. `program-owned`
+covers a retained program's exit code or signal, its bounded final screen and
+its removal. Both work from tmux 3.3a.
+[Capability manifest](capabilities.json)
+
 `ProgramJob::close()` says that tmux hangs up the program's terminal, and that
 a program which ignores `SIGHUP` keeps running.
 [Close a job](docs/api.md#libtmux-programjob-close)

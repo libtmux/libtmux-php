@@ -5,13 +5,18 @@ declare(strict_types=1);
 namespace LibTmux\Support;
 
 use LibTmux\Exception\UnsupportedFeature;
+use LibTmux\Exception\UnsupportedVersion;
 use LibTmux\PaneTarget;
+use LibTmux\ProgramJob;
 use LibTmux\Server;
+use LibTmux\Transport\Program;
 
 /** @internal */
 final class Capabilities
 {
     private const array RAW_APIS = [Server::class . '::raw', Server::class . '::batch'];
+    // These work from the floor. TmuxVersion::requireCore() refuses an older daemon before any command is sent.
+    private const array FLOOR = ['since' => TmuxVersion::MINIMUM, 'handling' => 'refuse', 'error' => UnsupportedVersion::class];
 
     public const array FEATURES = [
         'pane-output' => [
@@ -29,6 +34,26 @@ final class Capabilities
             'name' => 'Rename a named buffer', 'summary' => 'Rename the requested paste buffer by name.',
             'since' => '3.4', 'handling' => 'refuse', 'error' => UnsupportedFeature::class,
             'apis' => self::RAW_APIS, 'commands' => [['command' => 'set-buffer', 'flags' => ['-b', '-n']]],
+        ],
+        'program-argv' => [
+            'name' => 'Start a program from literal arguments', 'summary' => 'Start a program from an executable and literal arguments. No shell parses them.',
+            ...self::FLOOR,
+            'apis' => [Program::class . '::argv', Server::class . '::newSession', PaneTarget::class . '::splitHorizontal', Server::class . '::startProgram'],
+            'commands' => [['command' => 'new-session'], ['command' => 'split-window'], ['command' => 'respawn-pane']],
+        ],
+        'program-owned' => [
+            'name' => 'Run an owned program',
+            'summary' => 'Run a program on its own terminal in a private server. Wait for its exit code or signal, read its final screen and up to 200 rows of history within 1 MiB, and close it to hang up its terminal and remove its session alone.',
+            ...self::FLOOR,
+            'apis' => [Server::class . '::startProgram', ProgramJob::class . '::wait', ProgramJob::class . '::close'],
+            'commands' => [
+                ['command' => 'new-session', 'flags' => ['-d', '-P', '-F', '-e', '-s']],
+                ['command' => 'set-option', 'flags' => ['-p', '-t']],
+                ['command' => 'respawn-pane', 'flags' => ['-k', '-t']],
+                ['command' => 'display-message', 'flags' => ['-p', '-t']],
+                ['command' => 'capture-pane', 'flags' => ['-p', '-J', '-S', '-t']],
+                ['command' => 'kill-session', 'flags' => ['-t']],
+            ],
         ],
     ];
     public const array WORKAROUNDS = [
