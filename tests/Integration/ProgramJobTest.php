@@ -1213,9 +1213,12 @@ final class ProgramJobTest extends TestCase
         try {
             $socket = $s->socketPath;
             self::assertNotNull($socket);
-            $job = $s->startProgram(Program::argv(PHP_BINARY, '-r', 'fgets(STDIN); echo str_repeat("x", 1_100_000), "\nkept\n";'));
+            // tmux can drop output still unread at the exit, so the program stays until its last line is on the screen.
+            $job = $s->startProgram(Program::argv(PHP_BINARY, '-r', 'fgets(STDIN); echo str_repeat("x", 1_100_000), "\nkept\n"; fgets(STDIN);'));
             $pane = $job->pane->id->value;
             TmuxFixture::command($socket, 'resize-window', '-x', '6000', '-y', '5', '-t', $pane);
+            $job->pane->sendKeys(Key::Enter);
+            $job->pane->waitForText('kept', Deadline::afterSeconds(8));
             $job->pane->sendKeys(Key::Enter);
             $result = $job->wait(Deadline::afterSeconds(8));
             self::assertContains('kept', $result->completeLines());
