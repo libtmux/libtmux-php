@@ -12,6 +12,8 @@ use LibTmux\Exception\ProgramClosed;
 use LibTmux\Exception\ProgramStartFailed;
 use LibTmux\Exception\ProgramStatusUnavailable;
 use LibTmux\Exception\StaleReference;
+use LibTmux\Exception\TargetGone;
+use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnverifiableTarget;
 use LibTmux\Format\Scalar;
@@ -618,8 +620,15 @@ final class ProgramExecution
         if (!$this->closed) {
             $this->killing = true;
             try {
-                $this->killOwnedSession($end);
+                try {
+                    $this->killOwnedSession($end);
+                } catch (TargetGone) {
+                    // The pane was this job's only one, so its session holds nothing of the job.
+                }
                 $this->terminate();
+            } catch (TimedOut $failure) {
+                // Nothing is released yet, so the caller can close again.
+                throw $failure;
             } catch (Throwable $failure) {
                 $this->closeFailure = $failure;
             } finally {

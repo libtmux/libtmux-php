@@ -10,6 +10,7 @@ use LibTmux\Exception\ProgramClosed;
 use LibTmux\Exception\ProgramStartFailed;
 use LibTmux\Exception\ProgramStatusUnavailable;
 use LibTmux\Exception\StaleReference;
+use LibTmux\Exception\TargetGone;
 use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnsupportedFeature;
@@ -122,6 +123,64 @@ final class ProgramJobTest extends TestCase
         } finally {
             $server->close();
             rmdir($dir);
+        }
+    }
+
+    #[TestWith(['kill-pane'])]
+    #[TestWith(['kill-session'])]
+    public function testCloseSettlesWhenThePaneIsAlreadyGone(string $removal): void
+    {
+        $server = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $server->newSession('keep');
+            $job = $server->startProgram(Program::argv('/bin/cat'), Deadline::afterSeconds(10));
+            $state = glob(dirname($socket) . '/job-*');
+            self::assertIsArray($state);
+            self::assertCount(1, $state);
+            TmuxFixture::command($socket, $removal, '-t', $job->pane->id->value);
+            try {
+                $job->wait(Deadline::afterSeconds(2));
+                self::fail('A removed pane supplied a result.');
+            } catch (TargetGone) {
+            }
+            $job->close();
+            self::assertDirectoryDoesNotExist($state[0]);
+            $job->close();
+            self::assertSame("keep\n", TmuxFixture::command($socket, 'list-sessions', '-F', '#{session_name}'));
+        } finally {
+            $server->close();
+        }
+    }
+
+    public function testCloseCanBeRepeatedAfterTmuxDidNotAnswerInTime(): void
+    {
+        $late = new class {
+            public bool $next = true;
+        };
+        $runner = self::intercept(static function (string $command, bool $after) use ($late): void {
+            if ($command === 'kill-session' && !$after && $late->next) {
+                $late->next = false;
+                throw new TimedOut('The operation exceeded its deadline.', DispatchState::NotStarted);
+            }
+        });
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $job = $server->startProgram(Program::argv('/bin/cat'), Deadline::afterSeconds(10));
+            $session = TmuxFixture::command($socket, 'list-sessions', '-F', '#{session_name}');
+            try {
+                $job->close();
+                self::fail('The first close hid its timeout.');
+            } catch (TimedOut) {
+                self::assertSame($session, TmuxFixture::command($socket, 'list-sessions', '-F', '#{session_name}'));
+            }
+            $job->close();
+            self::assertSame(0, $server->snapshot()->sessions()->count());
+        } finally {
+            $server->close();
         }
     }
 

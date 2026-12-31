@@ -2433,11 +2433,13 @@ Remove this job's private session when its terminal and topology still match, an
 tmux hangs up the terminal of a program that is still running. A program that still runs half a second later gets
 `SIGTERM`, and `SIGKILL` one second after that. Processes the program started are left alone.
 
-Throws [`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). An outstanding operation still holds the terminal. Retry close after that operation settles.
+A job whose pane is already gone closes without an error, and so does a second close.
 
-Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). The pane, window links or session topology changed. Inspect the surviving session.
+Throws [`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). An outstanding operation still holds the terminal, or tmux did not answer in time. Nothing is released. Close again.
 
-[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L57)
+Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). The pane, window links or session topology changed. Inspect the surviving session. Every later close throws it again.
+
+[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L60)
 
 <a id="libtmux-programjob-wait"></a>
 
@@ -2469,6 +2471,8 @@ Throws [`\LibTmux\Exception\ProgramStatusUnavailable`](#libtmux-exception-progra
 
 Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). A replacement occupies this pane. Take a fresh snapshot to inspect it.
 
+Throws [`\LibTmux\Exception\TargetGone`](#libtmux-exception-targetgone). The job's pane was removed, and its status with it. Close the job.
+
 ```php
 /**
  * @param Deadline $deadline When to stop waiting. The program keeps running.
@@ -2477,7 +2481,7 @@ Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference).
  */
 ```
 
-[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L44)
+[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L45)
 
 <a id="libtmux-programresult"></a>
 

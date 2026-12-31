@@ -39,6 +39,7 @@ final readonly class ProgramJob
      * @throws \LibTmux\Exception\ProgramClosed The job closed before its result was collected.
      * @throws \LibTmux\Exception\ProgramStatusUnavailable tmux could not attribute a status to this execution.
      * @throws \LibTmux\Exception\StaleReference A replacement occupies this pane. Take a fresh snapshot to inspect it.
+     * @throws \LibTmux\Exception\TargetGone The job's pane was removed, and its status with it. Close the job.
      * @phpstan-impure
      */
     public function wait(Deadline $deadline, ?callable $cancelled = null): ProgramResult
@@ -51,8 +52,10 @@ final readonly class ProgramJob
      * tmux hangs up the terminal of a program that is still running. A program that still runs half a second later gets
      * `SIGTERM`, and `SIGKILL` one second after that. Processes the program started are left alone.
      *
-     * @throws \LibTmux\Exception\TimedOut An outstanding operation still holds the terminal. Retry close after that operation settles.
-     * @throws \LibTmux\Exception\StaleReference The pane, window links or session topology changed. Inspect the surviving session.
+     * A job whose pane is already gone closes without an error, and so does a second close.
+     *
+     * @throws \LibTmux\Exception\TimedOut An outstanding operation still holds the terminal, or tmux did not answer in time. Nothing is released. Close again.
+     * @throws \LibTmux\Exception\StaleReference The pane, window links or session topology changed. Inspect the surviving session. Every later close throws it again.
      */
     public function close(): void
     {
