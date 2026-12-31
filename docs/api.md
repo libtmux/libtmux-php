@@ -2435,13 +2435,18 @@ Remove this job's private session when its terminal and topology still match, an
 tmux hangs up the terminal of a program that is still running. A program that still runs half a second later gets
 `SIGTERM`, and `SIGKILL` one second after that. Processes the program started are left alone.
 
-A job whose pane is already gone closes without an error, and so does a second close.
+A job whose pane is already gone, or whose daemon no longer listens on its socket, closes without an error and
+still ends the program. So does a second close.
 
 Throws [`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). An outstanding operation still holds the terminal, or tmux did not answer in time. Nothing is released. Close again.
 
-Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). The pane, window links or session topology changed. Inspect the surviving session. Every later close throws it again.
+Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). The pane, window links, session topology or socket changed. Inspect the surviving session. The program keeps running until the server closes. Every later close throws it again.
 
-[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L59)
+Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure). tmux did not remove the session, or the program outlived `SIGKILL`. Nothing is released. Close again, or close the server.
+
+Throws [`RuntimeException`](https://www.php.net/class.runtimeexception). The session and the program are gone, and a private launch file could not be removed. Every later close throws it again.
+
+[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L62)
 
 <a id="libtmux-programjob-wait"></a>
 

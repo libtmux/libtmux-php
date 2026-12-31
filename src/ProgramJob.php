@@ -51,10 +51,13 @@ final readonly class ProgramJob
      * tmux hangs up the terminal of a program that is still running. A program that still runs half a second later gets
      * `SIGTERM`, and `SIGKILL` one second after that. Processes the program started are left alone.
      *
-     * A job whose pane is already gone closes without an error, and so does a second close.
+     * A job whose pane is already gone, or whose daemon no longer listens on its socket, closes without an error and
+     * still ends the program. So does a second close.
      *
      * @throws \LibTmux\Exception\TimedOut An outstanding operation still holds the terminal, or tmux did not answer in time. Nothing is released. Close again.
-     * @throws \LibTmux\Exception\StaleReference The pane, window links or session topology changed. Inspect the surviving session. Every later close throws it again.
+     * @throws \LibTmux\Exception\StaleReference The pane, window links, session topology or socket changed. Inspect the surviving session. The program keeps running until the server closes. Every later close throws it again.
+     * @throws \LibTmux\Exception\TransportFailure tmux did not remove the session, or the program outlived `SIGKILL`. Nothing is released. Close again, or close the server.
+     * @throws \RuntimeException The session and the program are gone, and a private launch file could not be removed. Every later close throws it again.
      */
     public function close(): void
     {

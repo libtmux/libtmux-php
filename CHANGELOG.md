@@ -56,11 +56,14 @@ A program that needs longer to shut down must finish before its job is
 closed. Processes the program started are left alone.
 [Close a job](docs/api.md#libtmux-programjob-close)
 
-`ProgramJob::close()` previously threw `TargetGone` on every call once the
-job's pane had been removed, and kept a timed-out `kill-session` as its
-lasting result. It now returns when the pane is already gone. A close that
-throws `TimedOut` releases nothing and can be repeated. `ProgramJob::wait()`
-lists `TargetGone` for a removed pane.
+`ProgramJob::close()` previously kept its first failure as its lasting
+result. It threw `TargetGone` on every call once the job's pane had been
+removed, and `CommandFailed` once the daemon had stopped, and a timed-out
+`kill-session` could not be sent again. It now returns when the pane is
+already gone or the daemon no longer runs, and still ends the program. When
+tmux does not remove the session, only `StaleReference` is kept. After any
+other failure the close can be repeated. `Server::close()` ends the program
+in both cases. `ProgramJob::wait()` lists `TargetGone` for a removed pane.
 [Close a job](docs/api.md#libtmux-programjob-close)
 
 ## libtmux-php 0.0.1-alpha.1 (2026-12-05)

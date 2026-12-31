@@ -7,6 +7,7 @@ namespace LibTmux\Transport;
 use Closure;
 use LengthException;
 use LibTmux\Exception\Cancelled;
+use LibTmux\Exception\CommandFailed;
 use LibTmux\Exception\PaneDied;
 use LibTmux\Exception\OutputLimitExceeded;
 use LibTmux\Exception\ProgramClosed;
@@ -14,7 +15,6 @@ use LibTmux\Exception\ProgramStartFailed;
 use LibTmux\Exception\ProgramStatusUnavailable;
 use LibTmux\Exception\StaleReference;
 use LibTmux\Exception\TargetGone;
-use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnverifiableTarget;
 use LibTmux\Format\Scalar;
@@ -68,6 +68,7 @@ final class ProgramExecution
     private bool $cleanupStarted = false;
     private bool $cleanupFinished = false;
     private ?Throwable $closeFailure = null;
+    private ?StaleReference $stale = null;
     private int $inFlight = 0;
 
     /**
@@ -643,18 +644,28 @@ final class ProgramExecution
                     $this->killOwnedSession($end);
                 } catch (TargetGone) {
                     // The pane was this job's only one, so its session holds nothing of the job.
+                } catch (CommandFailed $failure) {
+                    // No daemon listens on the socket any more. The job's session went with the daemon.
+                    if (!str_starts_with($failure->diagnostics()['stderr'], 'no server running on ')) {
+                        throw $failure;
+                    }
                 }
                 $this->terminate();
-            } catch (TimedOut $failure) {
-                // Nothing is released yet, so the caller can close again.
-                throw $failure;
-            } catch (Throwable $failure) {
-                $this->closeFailure = $failure;
+            } catch (StaleReference $failure) {
+                // The session or the socket is no longer what this job created. That result is final.
+                $this->stale = $failure;
             } finally {
+                // Any other failure releases nothing, so the caller can close again.
                 $this->killing = false;
             }
         }
-        $this->close();
+        try {
+            $this->close();
+        } finally {
+            if ($this->stale !== null) {
+                throw $this->stale;
+            }
+        }
     }
 
     /** The server owns final daemon shutdown. Give up only this operation's private resources. */
@@ -684,6 +695,9 @@ final class ProgramExecution
             }
         }
         $this->cleanupFinished = true;
-        ($this->forget)();
+        // After a stale close the program can still run. The server keeps this job and ends it with the daemon.
+        if ($this->stale === null) {
+            ($this->forget)();
+        }
     }
 }

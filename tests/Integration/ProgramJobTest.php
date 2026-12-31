@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LibTmux\Tests\Integration;
 
 use LibTmux\Exception\Cancelled;
+use LibTmux\Exception\CommandFailed;
 use LibTmux\Exception\PaneDied;
 use LibTmux\Exception\ProgramClosed;
 use LibTmux\Exception\ProgramStartFailed;
@@ -319,6 +320,95 @@ final class ProgramJobTest extends TestCase
             self::assertSame(0, $server->snapshot()->sessions()->count());
         } finally {
             $server->close();
+        }
+    }
+
+    #[TestWith(['kill-server'])]
+    #[TestWith(['SIGKILL'])]
+    public function testCloseEndsTheProgramOfADaemonThatIsGone(string $stop): void
+    {
+        $server = Server::createPrivate(TmuxFixture::executable());
+        $pid = null;
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(10);
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', "trap '' HUP; echo ready; exec /bin/sleep 600"), $end);
+            $job->pane->waitForText('ready', $end);
+            $pid = trim(TmuxFixture::command($socket, 'display-message', '-p', '-t', $job->pane->id->value, '#{pane_pid}'));
+            $state = glob(dirname($socket) . '/job-*');
+            self::assertIsArray($state);
+            self::assertCount(1, $state);
+            if ($stop === 'SIGKILL') {
+                (new Process(['/bin/kill', '-KILL', trim(TmuxFixture::command($socket, 'display-message', '-p', '#{pid}'))]))->mustRun();
+            } else {
+                TmuxFixture::command($socket, 'kill-server');
+            }
+            for ($tries = 0; $tries < 400 && (new Process([TmuxFixture::executable(), '-N', '-S', $socket, 'list-sessions']))->run() === 0; $tries++) {
+                usleep(5_000);
+            }
+            $job->close();
+            self::assertStringNotContainsString("sleep\x00600", (string) @file_get_contents("/proc/$pid/cmdline"), "Process $pid outlived the close.");
+            self::assertDirectoryDoesNotExist($state[0]);
+            $job->close();
+        } finally {
+            try {
+                $server->close();
+            } finally {
+                if ($pid !== null && str_contains((string) @file_get_contents("/proc/$pid/cmdline"), "sleep\x00600")) {
+                    (new Process(['/bin/kill', '-KILL', $pid]))->run();
+                }
+            }
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testACloseThatFailedLeavesTheProgramForTheServerToEnd(bool $stale): void
+    {
+        $failing = new class {
+            public bool $next = true;
+        };
+        $failing->next = !$stale;
+        $runner = self::intercept(static function (string $command, bool $after) use ($failing): void {
+            if ($command === 'kill-session' && !$after && $failing->next) {
+                $failing->next = false;
+                throw new CommandFailed('The tmux command failed with status 1.', 1, '', "not this time\n");
+            }
+        });
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        $pid = null;
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(10);
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', "trap '' HUP; echo ready; exec /bin/sleep 600"), $end);
+            $job->pane->waitForText('ready', $end);
+            $pid = trim(TmuxFixture::command($socket, 'display-message', '-p', '-t', $job->pane->id->value, '#{pane_pid}'));
+            if ($stale) {
+                // The session now holds a window this job did not create.
+                TmuxFixture::command($socket, 'new-window', '-d', '-t', 'libtmux-job-', '--', '/bin/cat');
+            }
+            foreach ($stale ? [1, 2] : [1] as $ignored) {
+                try {
+                    $job->close();
+                    self::fail('The close hid its failure.');
+                } catch (TransportFailure $failure) {
+                    self::assertInstanceOf($stale ? StaleReference::class : CommandFailed::class, $failure);
+                    self::assertStringContainsString("sleep\x00600", (string) @file_get_contents("/proc/$pid/cmdline"));
+                }
+            }
+            // The server still knows the program it has to end.
+            $server->close();
+            self::assertStringNotContainsString("sleep\x00600", (string) @file_get_contents("/proc/$pid/cmdline"), "Process $pid outlived the server.");
+        } finally {
+            try {
+                $server->close();
+            } finally {
+                if ($pid !== null && str_contains((string) @file_get_contents("/proc/$pid/cmdline"), "sleep\x00600")) {
+                    (new Process(['/bin/kill', '-KILL', $pid]))->run();
+                }
+            }
         }
     }
 
