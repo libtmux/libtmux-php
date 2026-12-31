@@ -109,6 +109,9 @@ final class CapabilitiesTest extends TestCase
     #[TestWith(['startProgram'])]
     public function testProgramArgumentsArriveUnchanged(string $api): void
     {
+        if ($api === 'startProgram') {
+            self::requireOwnedPrograms();
+        }
         $directory = TmuxFixture::privateDirectory();
         $receipt = $directory . '/argv';
         // A shell would split, expand and end a command at this name. tmux gives a lone argument to a shell.
@@ -155,6 +158,7 @@ final class CapabilitiesTest extends TestCase
 
     public function testAnOwnedProgramReportsItsEndAndIsRemovedAlone(): void
     {
+        self::requireOwnedPrograms();
         $directory = TmuxFixture::privateDirectory();
         $pidFile = $directory . '/pid';
         $server = Server::createPrivate(TmuxFixture::executable());
@@ -202,7 +206,40 @@ final class CapabilitiesTest extends TestCase
         }
     }
 
-    public function testAProgramIsRefusedBelowTheFloorBeforeAPaneExists(): void
+    public function testAnOwnedProgramIsRefusedBelowItsReleaseAndCreatesNothing(): void
+    {
+        $release = TmuxFixture::release();
+        $claim = Capabilities::FEATURES['program-owned'];
+        if (TmuxVersion::atLeast($release, $claim['since'])) {
+            self::markTestSkipped("tmux $release runs owned programs.");
+        }
+        $server = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(10);
+            $server->newSession('keep', Program::argv('/bin/cat', '-u'), $end);
+            $listing = static fn(): array => [
+                TmuxFixture::command($socket, 'list-sessions', '-F', '#{session_id}:#{session_name}'),
+                TmuxFixture::command($socket, 'list-panes', '-a', '-F', '#{session_name}:#{window_id}:#{pane_id}:#{pane_pid}:#{pane_dead}'),
+            ];
+            $before = $listing();
+            self::assertSame("\$0:keep\n", $before[0]);
+            try {
+                $server->startProgram(Program::argv('/bin/sh', '-c', 'exit 7'), $end);
+                self::fail("tmux $release started an owned program.");
+            } catch (TransportFailure $refusal) {
+                self::assertInstanceOf($claim['error'], $refusal);
+                self::assertSame("tmux $release does not support program-owned.", $refusal->getMessage());
+            }
+            self::assertSame($before, $listing());
+            self::assertSame([], glob(dirname($socket) . '/job-*'));
+        } finally {
+            $server->close();
+        }
+    }
+
+    public function testAProgramIsRefusedBelowItsReleaseBeforeAPaneExists(): void
     {
         $native = new SymfonyCommandRunner();
         $daemon = new class {
@@ -229,18 +266,27 @@ final class CapabilitiesTest extends TestCase
                 PaneTarget::class . '::splitHorizontal' => static fn() => $keep->pane->splitHorizontal($program, deadline: $end),
                 Server::class . '::startProgram' => static fn() => $server->startProgram($program, $end),
             ];
-            $daemon->release = '3.3';
-            foreach (['program-argv', 'program-owned'] as $id) {
-                $claim = Capabilities::FEATURES[$id];
-                self::assertSame(TmuxVersion::MINIMUM, $claim['since']);
-                // Program::argv() sends nothing. Waiting for a job and closing it need a job, which no daemon below the floor provides.
-                foreach (array_intersect_key($starts, array_flip($claim['apis'])) as $api => $start) {
+            $argv = Capabilities::FEATURES['program-argv'];
+            $owned = Capabilities::FEATURES['program-owned'];
+            self::assertSame(TmuxVersion::MINIMUM, $argv['since']);
+            self::assertNotContains(Server::class . '::startProgram', $argv['apis']);
+            self::assertTrue(TmuxVersion::atLeast('3.5a', TmuxVersion::MINIMUM) && !TmuxVersion::atLeast('3.5a', $owned['since']));
+            // Program::argv() sends nothing. Waiting for a job and closing it need a job, which a refused start never gives.
+            foreach ([
+                // Below the floor, admission refuses every call that starts a program.
+                ['3.3', $starts, $argv['error'], "found '3.3'"],
+                // From the floor up to the release of an owned program, the registry refuses the program run alone.
+                ['3.5a', array_intersect_key($starts, array_flip($owned['apis'])), $owned['error'], 'tmux 3.5a does not support program-owned.'],
+            ] as [$release, $calls, $error, $message]) {
+                self::assertNotSame([], $calls);
+                $daemon->release = $release;
+                foreach ($calls as $api => $start) {
                     try {
                         $start();
-                        self::fail("$api started a program on a daemon below the floor.");
+                        self::fail("$api started a program on tmux $release.");
                     } catch (TransportFailure $refusal) {
-                        self::assertInstanceOf($claim['error'], $refusal);
-                        self::assertStringContainsString("found '3.3'", $refusal->getMessage());
+                        self::assertInstanceOf($error, $refusal);
+                        self::assertStringContainsString($message, $refusal->getMessage());
                     }
                 }
             }
@@ -249,6 +295,14 @@ final class CapabilitiesTest extends TestCase
         } finally {
             $daemon->release = null;
             $server->close();
+        }
+    }
+
+    private static function requireOwnedPrograms(): void
+    {
+        $release = TmuxFixture::release();
+        if (!TmuxVersion::atLeast($release, Capabilities::FEATURES['program-owned']['since'])) {
+            self::markTestSkipped("tmux $release does not support program-owned.");
         }
     }
 }

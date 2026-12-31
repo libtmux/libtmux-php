@@ -163,7 +163,7 @@ $ composer require revolt/event-loop:^1
 ```
 
 Use matching tmux 3.7, 3.7a or 3.8 clients and daemons for live output.
-Ordinary commands and retained jobs work from tmux 3.3a.
+Ordinary commands work from tmux 3.3a, and retained jobs from tmux 3.6.
 [Qualified operations](capabilities.json)
 
 For queue sizes and redraw conditions, see the subscription reference.
@@ -200,8 +200,8 @@ another server, give its socket name or path to `connect()`.
 
 ## Do more with a server
 
-- Collect a short-lived program’s final screen and exit status.
-  [Retain a program](examples/retained-program.php)
+- Collect a short-lived program’s final screen and exit status on tmux 3.6
+  or later. [Retain a program](examples/retained-program.php)
 - Open a borrowed handle with an explicit socket and inspect how it was
   selected. [Discovery and ownership](examples/ownership.php)
 - Save a typed filter and apply it to another snapshot.

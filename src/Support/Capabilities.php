@@ -38,13 +38,14 @@ final class Capabilities
         'program-argv' => [
             'name' => 'Start a program from literal arguments', 'summary' => 'Start a program from an executable and literal arguments. No shell parses them.',
             ...self::FLOOR,
-            'apis' => [Program::class . '::argv', Server::class . '::newSession', PaneTarget::class . '::splitHorizontal', Server::class . '::startProgram'],
-            'commands' => [['command' => 'new-session'], ['command' => 'split-window'], ['command' => 'respawn-pane']],
+            'apis' => [Program::class . '::argv', Server::class . '::newSession', PaneTarget::class . '::splitHorizontal'],
+            'commands' => [['command' => 'new-session'], ['command' => 'split-window']],
         ],
         'program-owned' => [
             'name' => 'Run an owned program',
             'summary' => 'Run a program on its own terminal in a private server. Wait for its exit code or signal, read its final screen and up to 200 rows of history within 1 MiB, and close it to hang up its terminal and remove its session alone.',
-            ...self::FLOOR,
+            // tmux 3.6 is the first release that collects every exited child when it is built with utempter.
+            'since' => '3.6', 'handling' => 'refuse', 'error' => UnsupportedFeature::class,
             'apis' => [Server::class . '::startProgram', ProgramJob::class . '::wait', ProgramJob::class . '::close'],
             'commands' => [
                 ['command' => 'new-session', 'flags' => ['-d', '-P', '-F', '-e', '-s']],
@@ -81,6 +82,14 @@ final class Capabilities
         }
     }
 
+    /** @param key-of<self::FEATURES> $id */
+    public static function requireFeature(string $id, string $release): void
+    {
+        if (!TmuxVersion::atLeast($release, self::FEATURES[$id]['since'])) {
+            throw new UnsupportedFeature("tmux $release does not support $id.");
+        }
+    }
+
     /**
      * @param non-empty-list<string> $arguments
      * @return non-empty-list<string>
@@ -98,9 +107,8 @@ final class Capabilities
         if ($id === null) {
             return $arguments;
         }
-        $feature = self::FEATURES[$id] ?? null;
-        if ($feature !== null && !TmuxVersion::atLeast($release, $feature['since'])) {
-            throw new UnsupportedFeature("tmux $release does not support $id.");
+        if (isset(self::FEATURES[$id])) {
+            self::requireFeature($id, $release);
         }
         $workaround = self::WORKAROUNDS[$id] ?? null;
         if ($workaround === null || !in_array($release, $workaround['releases'], true)) {

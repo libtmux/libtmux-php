@@ -14,6 +14,8 @@ use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnsupportedFeature;
 use LibTmux\Server;
+use LibTmux\Support\Capabilities;
+use LibTmux\Support\TmuxVersion;
 use LibTmux\Tests\Support\CallbackRunner;
 use LibTmux\Tests\Support\TmuxFixture;
 use LibTmux\Transport\CommandEncoding;
@@ -31,6 +33,14 @@ use Revolt\EventLoop;
 
 final class ProgramJobTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        $release = TmuxFixture::release();
+        if (!TmuxVersion::atLeast($release, Capabilities::FEATURES['program-owned']['since'])) {
+            self::markTestSkipped("tmux $release does not support program-owned.");
+        }
+    }
+
     #[TestWith([false])]
     #[TestWith([true])]
     public function testImmediateExitRetainsItsStatusAndCompleteLine(bool $live): void

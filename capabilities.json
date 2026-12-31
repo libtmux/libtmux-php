@@ -90,8 +90,7 @@
             "apis": [
                 "LibTmux\\Transport\\Program::argv",
                 "LibTmux\\Server::newSession",
-                "LibTmux\\PaneTarget::splitHorizontal",
-                "LibTmux\\Server::startProgram"
+                "LibTmux\\PaneTarget::splitHorizontal"
             ],
             "commands": [
                 {
@@ -99,9 +98,6 @@
                 },
                 {
                     "command": "split-window"
-                },
-                {
-                    "command": "respawn-pane"
                 }
             ]
         },
@@ -109,9 +105,9 @@
             "id": "program-owned",
             "name": "Run an owned program",
             "summary": "Run a program on its own terminal in a private server. Wait for its exit code or signal, read its final screen and up to 200 rows of history within 1 MiB, and close it to hang up its terminal and remove its session alone.",
-            "since": "3.3a",
+            "since": "3.6",
             "handling": "refuse",
-            "error": "LibTmux\\Exception\\UnsupportedVersion",
+            "error": "LibTmux\\Exception\\UnsupportedFeature",
             "apis": [
                 "LibTmux\\Server::startProgram",
                 "LibTmux\\ProgramJob::wait",

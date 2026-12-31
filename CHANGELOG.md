@@ -6,11 +6,20 @@ The guides, examples and API reference are on
 [libtmux.org/php](https://libtmux.org/php/).
 
 The capability manifest lists program runs under the IDs the ports share.
-`program-argv` covers a `Program::argv()` given to `Server::newSession()`,
-`PaneTarget::splitHorizontal()` or `Server::startProgram()`. `program-owned`
-covers a retained program's exit code or signal, its bounded final screen and
-its removal. Both work from tmux 3.3a.
+`program-argv` covers a `Program::argv()` given to `Server::newSession()` or
+`PaneTarget::splitHorizontal()`, from tmux 3.3a. `program-owned` covers a
+retained program's exit code or signal, its bounded final screen and its
+removal, from tmux 3.6.
 [Capability manifest](capabilities.json)
+
+`Server::startProgram()` previously ran on tmux 3.3a and later. It now needs
+tmux 3.6, and throws `UnsupportedFeature` on an older daemon before it creates
+anything. tmux 3.6 is the first release that collects every exited child when
+it is built with utempter. An earlier one can leave a finished program without
+an exit status until another child of the server exits.
+[Start a program](docs/api.md#libtmux-server-startprogram) ·
+[tmux 3.5](https://github.com/tmux/tmux/blob/3.5/server-fn.c#L318-L326) ·
+[tmux 3.6](https://github.com/tmux/tmux/blob/3.6/server-fn.c#L320-L329)
 
 On every tmux release tested, 3.3a through 3.8, the final screen can lack the
 end of the output of a program that exits right after writing it. It happens

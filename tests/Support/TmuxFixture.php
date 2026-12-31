@@ -26,6 +26,18 @@ final class TmuxFixture
         return $value !== false && trim($value) !== '' ? $value : 'tmux';
     }
 
+    /** The release of the tmux under test, as `tmux -V` names it. */
+    public static function release(): string
+    {
+        $process = new Process([self::executable(), '-V'], env: self::environment(), timeout: 3);
+        $process->mustRun();
+        if (preg_match('/\Atmux ([^\s]+)\n\z/', $process->getOutput(), $match) !== 1) {
+            throw new RuntimeException('Cannot identify the tmux release under test.');
+        }
+
+        return $match[1];
+    }
+
     public static function clearAmbientSelectors(): void
     {
         foreach (self::SELECTORS as $key) {

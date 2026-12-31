@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use LibTmux\Exception\UnsupportedFeature;
 use LibTmux\Server;
 use LibTmux\Transport\Deadline;
 use LibTmux\Transport\Program;
@@ -24,6 +25,10 @@ try {
             . "exit code 23.");
     }
     echo $expected, PHP_EOL;
+} catch (UnsupportedFeature $refusal) {
+    // tmux older than 3.6 refuses to start the program.
+    fwrite(STDERR, $refusal::class . ': ' . $refusal->getMessage() . "\n");
+    $status = 78;
 } catch (Throwable $failure) {
     fwrite(STDERR, $failure->getMessage() . PHP_EOL);
     $status = 1;

@@ -5509,10 +5509,10 @@ public function startProgram(Program $program, ?Deadline $deadline = null, ?call
 Start a program on its own terminal in this private server and retain the launch attempt's final screen and status.
 Exit 126 or 127 can also indicate that the launcher could not execute the requested program.
 
-The PHP CLI and daemon must share a Linux devpts mount. Processes under the same UID can change the private
-launch files. A PHP process crash releases its terminal pin and ends its ability to recover the job.
+The daemon must be tmux 3.6 or later, and the PHP CLI and daemon must share a Linux devpts mount. Processes under the same UID can
+change the private launch files. A PHP process crash releases its terminal pin and ends its ability to recover the job.
 
-Throws [`UnsupportedFeature`](#libtmux-exception-unsupportedfeature). Use a private server from a Linux PHP CLI process.
+Throws [`UnsupportedFeature`](#libtmux-exception-unsupportedfeature). Use a private server on tmux 3.6 or later from a Linux PHP CLI process.
 
 Throws [`\LibTmux\Exception\ProgramStartFailed`](#libtmux-exception-programstartfailed). Recover the original operation before attempting another launch.
 
@@ -5531,7 +5531,7 @@ Example [`examples/retained-program.php`](../examples/retained-program.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L35)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L36)
 
 <a id="libtmux-server-watchoutput"></a>
 
