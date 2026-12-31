@@ -2430,12 +2430,13 @@ public function close(): void
 ```
 
 Remove this job's private session when its terminal and topology still match.
+tmux hangs up the terminal of a program that is still running. A program that ignores `SIGHUP` keeps running.
 
 Throws [`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). An outstanding operation still holds the terminal. Retry close after that operation settles.
 
 Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). The pane, window links or session topology changed. Inspect the surviving session.
 
-[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L45)
+[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L46)
 
 <a id="libtmux-programjob-wait"></a>
 

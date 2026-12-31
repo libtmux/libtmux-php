@@ -5,6 +5,10 @@
 The guides, examples and API reference are on
 [libtmux.org/php](https://libtmux.org/php/).
 
+`ProgramJob::close()` says that tmux hangs up the program's terminal, and that
+a program which ignores `SIGHUP` keeps running.
+[Close a job](docs/api.md#libtmux-programjob-close)
+
 ## libtmux-php 0.0.1-alpha.1 (2026-12-05)
 
 The PHP library is available under the [MIT License](LICENSE).
