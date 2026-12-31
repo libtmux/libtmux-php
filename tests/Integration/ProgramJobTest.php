@@ -219,6 +219,32 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    public function testAWaitPollsALongProgramLessOften(): void
+    {
+        $polls = new class {
+            public int $count = 0;
+        };
+        $runner = self::intercept(static function (string $command, bool $after) use ($polls): void {
+            $polls->count += (int) ($command === 'display-message' && !$after);
+        });
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        try {
+            $job = $server->startProgram(Program::argv('/bin/cat'), Deadline::afterSeconds(10));
+            $polls->count = 0;
+            try {
+                $job->wait(Deadline::afterSeconds(1));
+                self::fail('The program ended without input.');
+            } catch (TimedOut) {
+            }
+            // The pauses grow from 10 ms by half to 100 ms, so one second holds at most 14 polls. A fixed 10 ms pause made about 60.
+            self::assertGreaterThan(1, $polls->count);
+            self::assertLessThanOrEqual(16, $polls->count);
+            $job->close();
+        } finally {
+            $server->close();
+        }
+    }
+
     public function testTheResultHoldsOnlyRowsTheProgramWrote(): void
     {
         $server = Server::createPrivate(TmuxFixture::executable());

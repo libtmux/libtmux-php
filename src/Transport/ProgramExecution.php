@@ -34,6 +34,9 @@ final class ProgramExecution
     private const string TARGET = '#{session_id}|#{window_id}|#{pane_id}';
     private const string LIVE = '#{pane_pid}|#{pane_dead}|#{pane_tty}';
     private const string STATUS = '#{pane_dead}|#{pane_dead_status}|#{pane_dead_signal}|#{history_size}|#{history_limit}|#{history_collected}|#{history_generation}|#{pane_width}|#{pane_height}|#{alternate_on}|#{cursor_x}|#{cursor_y}';
+    // Seconds between two status polls of a wait: the first pause, and the longest.
+    private const float FIRST_POLL = 0.01;
+    private const float SLOWEST_POLL = 0.1;
     // Seconds a program has to end after the hang-up, after SIGTERM, and after SIGKILL.
     private const float HANGUP_GRACE = 0.5;
     private const float TERM_GRACE = 1.0;
@@ -426,6 +429,7 @@ final class ProgramExecution
     public function wait(Deadline $deadline, ?callable $cancelled): ProgramResult
     {
         $settled = null;
+        $pause = self::FIRST_POLL;
         while ($this->result === null) {
             $this->check($deadline, $cancelled);
             if (!$this->collecting) {
@@ -454,7 +458,9 @@ final class ProgramExecution
                 }
             }
             if ($this->result === null) {
-                $this->processes->delay(min(0.01, $deadline->remainingSeconds()));
+                $this->processes->delay(min($pause, $deadline->remainingSeconds()));
+                // A short program is seen within milliseconds. A long one costs ten tmux clients a second.
+                $pause = min($pause * 1.5, self::SLOWEST_POLL);
             }
         }
         return $this->result;
