@@ -55,7 +55,7 @@ final readonly class ProgramJob
      * still ends the program. So does a second close.
      *
      * @throws \LibTmux\Exception\TimedOut An outstanding operation still holds the terminal, or tmux did not answer in time. Nothing is released. Close again.
-     * @throws \LibTmux\Exception\StaleReference The pane, window links, session topology or socket changed. Inspect the surviving session. The program keeps running until the server closes. Every later close throws it again.
+     * @throws \LibTmux\Exception\StaleReference Another client changed the job's pane, window or session, or the socket changed. Nothing is removed, a running program keeps running, and every later close throws it again. To end the program, close the server, which also stops its daemon and every other session on it.
      * @throws \LibTmux\Exception\TransportFailure tmux did not remove the session, or the program outlived `SIGKILL`. Nothing is released. Close again, or close the server.
      * @throws \RuntimeException The session and the program are gone, and a private launch file could not be removed. Every later close throws it again.
      */
