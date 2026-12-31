@@ -45,7 +45,7 @@ final class ProgramJobTest extends TestCase
 
     #[TestWith([false])]
     #[TestWith([true])]
-    public function testImmediateExitRetainsItsStatusAndCompleteLine(bool $live): void
+    public function testAnExitAfterItsLineIsOnTheScreenRetainsStatusAndLine(bool $live): void
     {
         $dir = TmuxFixture::privateDirectory();
         $go = $dir . '/go';
