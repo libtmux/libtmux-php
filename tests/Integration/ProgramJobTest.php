@@ -959,6 +959,48 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    #[TestWith(['new-window', true])]
+    #[TestWith(['swap-pane', true])]
+    #[TestWith(['new-window', false])]
+    #[TestWith(['swap-pane', false])]
+    public function testRemovingAJobKeepsWhatAnotherClientPutInItsSession(string $change, bool $started): void
+    {
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: self::intercept(static function (string $name, bool $after) use ($started): void {
+            if ($name === 'respawn-pane' && !$after && !$started) {
+                throw new \LibTmux\Exception\CancelledBeforeDispatch('The program was never launched.');
+            }
+        }));
+        try {
+            $socket = $s->socketPath;
+            self::assertNotNull($socket);
+            $other = $s->newSession('other', Program::argv('/bin/cat', '-u'));
+            try {
+                $job = $s->startProgram(Program::argv('/bin/cat', '-u'));
+                self::assertTrue($started);
+                $remove = $job->close(...);
+            } catch (ProgramStartFailed $failure) {
+                self::assertFalse($started);
+                $remove = static fn() => $failure->recover(Deadline::afterSeconds(5));
+            }
+            $own = trim(TmuxFixture::command($socket, 'list-panes', '-s', '-t', 'libtmux-job-', '-F', '#{pane_id}'));
+            TmuxFixture::command($socket, ...match ($change) {
+                'new-window' => ['new-window', '-d', '-t', 'libtmux-job-', '--', '/bin/cat', '-u'],
+                default => ['swap-pane', '-d', '-s', $other->pane->id->value, '-t', $own],
+            });
+            $list = ['list-panes', '-a', '-F', '#{session_name}:#{window_id}:#{pane_id}:#{pane_pid}:#{pane_dead}'];
+            $before = TmuxFixture::command($socket, ...$list);
+            try {
+                $remove();
+                self::fail('The job was removed from a session that another client changed.');
+            } catch (TransportFailure $failure) {
+                self::assertInstanceOf($started ? StaleReference::class : ProgramStartFailed::class, $failure);
+            }
+            self::assertSame($before, TmuxFixture::command($socket, ...$list));
+        } finally {
+            $s->close();
+        }
+    }
+
     public function testCancellationAfterRegistrationWithdrawsCreationPermission(): void
     {
         $runner = self::intercept(static function (string $name, bool $after): void {
