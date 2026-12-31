@@ -24,14 +24,14 @@ program that exits right after writing it. The exit code and signal are exact.
 [Wait for a job](docs/api.md#libtmux-programjob-wait)
 
 `ProgramJob::wait()` previously ran to its deadline when a program left
-unread output at its exit and tmux held its pane open. It now
-returns the status tmux recorded, and the screen once it stops changing.
-Sending input to such a pane throws `PaneDied`.
+unread output at its exit and tmux held its pane open. It now returns the
+status tmux recorded, and the screen once it stops changing. Sending input to
+such a pane throws `PaneDied`.
 [Wait for a job](docs/api.md#libtmux-programjob-wait)
 
-`ProgramJob::wait()` previously asked tmux for the program's status every
-10 ms. The pause now starts at 10 ms and grows by half after each poll, up to
-100 ms. A wait can return up to 100 ms after a long program ends.
+`ProgramJob::wait()` previously paused 10 ms between two reads of the
+program's status. The pause now starts at 10 ms and grows by half after each
+read, up to 100 ms. A wait can return up to 100 ms later for a long program.
 [Wait for a job](docs/api.md#libtmux-programjob-wait)
 
 `Server::startProgram()` previously threw `ProgramStartFailed` for a program

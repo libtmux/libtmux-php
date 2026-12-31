@@ -237,7 +237,7 @@ final class ProgramJobTest extends TestCase
                 self::fail('The program ended without input.');
             } catch (TimedOut) {
             }
-            // The pauses grow from 10 ms by half to 100 ms, so one second holds at most 14 polls. A fixed 10 ms pause made about 60.
+            // The pauses grow from 10 ms by half to 100 ms, so one second holds at most 14 polls.
             self::assertGreaterThan(1, $polls->count);
             self::assertLessThanOrEqual(16, $polls->count);
             $job->close();
