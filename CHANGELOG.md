@@ -21,13 +21,13 @@ an exit status until another child of the server exits.
 [tmux 3.5](https://github.com/tmux/tmux/blob/3.5/server-fn.c#L318-L326) ·
 [tmux 3.6](https://github.com/tmux/tmux/blob/3.6/server-fn.c#L320-L329)
 
-On every tmux release tested, 3.3a through 3.8, the final screen can lack the
-end of the output of a program that exits right after writing it. It happens
-more often before 3.7. The exit code and signal are exact. tmux closes the
-terminal when it collects the program. Before 3.7 it looks for unread bytes
-first only on a piped pane, and from 3.7 on every pane.
+On tmux 3.6 through 3.8, the final screen can lack the end of the output of a
+program that exits right after writing it. It happens more often before 3.7.
+The exit code and signal are exact. tmux closes the terminal when it collects
+the program. Before 3.7 it looks for unread bytes first only on a piped pane,
+and from 3.7 on every pane.
 [Wait for a job](docs/api.md#libtmux-programjob-wait) ·
-[tmux 3.3a](https://github.com/tmux/tmux/blob/3.3a/server-fn.c#L319-L327) ·
+[tmux 3.6](https://github.com/tmux/tmux/blob/3.6/server-fn.c#L320-L329) ·
 [tmux 3.6b](https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384) ·
 [tmux 3.7](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384)
 
