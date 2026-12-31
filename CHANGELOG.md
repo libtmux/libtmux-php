@@ -36,6 +36,14 @@ returns the status tmux recorded, and the screen once it stops changing.
 Sending input to such a pane throws `PaneDied`.
 [Wait for a job](docs/api.md#libtmux-programjob-wait)
 
+The result of `ProgramJob::wait()` previously held a row the program did not
+write. tmux scrolled the dead pane by one row and drew `Pane is dead` with
+the status and the time on its last row. A job now clears
+`remain-on-exit-format` on its pane, so the screen and the history hold only
+the program's output.
+[Wait for a job](docs/api.md#libtmux-programjob-wait) ·
+[tmux 3.6](https://github.com/tmux/tmux/blob/3.6/server-fn.c#L350-L363)
+
 `ProgramJob::close()` and `Server::close()` previously left a program that
 ignores `SIGHUP` running after tmux hung up its terminal. They now send it
 `SIGTERM` half a second after the hang-up, and `SIGKILL` one second later.

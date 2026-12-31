@@ -110,6 +110,8 @@ final class ProgramExecution
             $this->revokeStaging($deadline, $cancelled);
             $this->pinClaim(false, $deadline, $cancelled);
             $this->guarded(['set-option', '-p', '-t', (string) $this->pane, 'remain-on-exit', 'on'], $deadline, $cancelled, topology: true, livePid: true);
+            // With the default format tmux scrolls a dead pane and draws its own line, which the program did not write.
+            $this->guarded(['set-option', '-p', '-t', (string) $this->pane, 'remain-on-exit-format', ''], $deadline, $cancelled, topology: true, livePid: true);
             $this->respawning = true;
             $this->guarded(['respawn-pane', '-k', '-t', (string) $this->pane, '--', ...$args], $deadline, $cancelled, topology: true, livePid: true);
             $this->pin->close();

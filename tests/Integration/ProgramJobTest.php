@@ -126,6 +126,25 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    public function testTheResultHoldsOnlyRowsTheProgramWrote(): void
+    {
+        $server = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $end = Deadline::afterSeconds(10);
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'echo out; read line; exit 3'), $end);
+            $job->pane->waitForText('out', $end);
+            $job->pane->sendKeys(Key::Enter, $end);
+            $result = $job->wait($end);
+            self::assertSame(3, $result->exitCode);
+            // By default tmux scrolls a dead pane by one row and draws "Pane is dead (status 3, ...)" on the last one.
+            self::assertSame([], $result->history);
+            self::assertSame(['out'], array_values(array_filter(explode("\n", $result->visibleScreen), static fn(string $row): bool => trim($row) !== '')));
+            $job->close();
+        } finally {
+            $server->close();
+        }
+    }
+
     #[TestWith(['kill-pane'])]
     #[TestWith(['kill-session'])]
     public function testCloseSettlesWhenThePaneIsAlreadyGone(string $removal): void
@@ -738,7 +757,6 @@ final class ProgramJobTest extends TestCase
             $job = $s->startProgram(Program::argv(PHP_BINARY, '-r', $script));
             $pane = $job->pane->id->value;
             TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '5', '-t', $pane);
-            TmuxFixture::command($socket, 'set-option', '-p', '-t', $pane, 'remain-on-exit-format', '');
             $job->pane->sendKeys(Key::Enter);
             $result = $job->wait(Deadline::afterSeconds(3));
             $native = TmuxFixture::command($socket, 'capture-pane', '-p', '-J', '-S', '-200', '-t', $pane);
@@ -771,7 +789,6 @@ final class ProgramJobTest extends TestCase
                         $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $script, '--', $go, $start, $clear));
                         $pane = (string) $job->pane->id;
                         TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '5', '-t', $pane);
-                        TmuxFixture::command($socket, 'set-option', '-p', '-t', $pane, 'remain-on-exit-format', '');
                         self::assertSame("0|0\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{cursor_x}|#{cursor_y}'));
                         self::assertSame(str_repeat("\n", 5), TmuxFixture::command($socket, 'capture-pane', '-p', '-e', '-J', '-t', $pane));
                         touch($go);
@@ -887,7 +904,6 @@ final class ProgramJobTest extends TestCase
             self::assertSame("0|0\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{cursor_x}|#{cursor_y}'));
             self::assertSame(str_repeat("\n", 15), TmuxFixture::command($socket, 'capture-pane', '-p', '-e', '-J', '-t', $pane));
             TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '5', '-t', $pane);
-            TmuxFixture::command($socket, 'set-option', '-p', '-t', $pane, 'remain-on-exit-format', '');
             touch($go);
             $result = $job->wait(Deadline::afterSeconds(3));
             self::assertCount(200, $result->history);
@@ -922,7 +938,6 @@ final class ProgramJobTest extends TestCase
                 $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $script, '--', $go, $first, (string) $rows));
                 $pane = (string) $job->pane->id;
                 TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '5', '-t', $pane);
-                TmuxFixture::command($socket, 'set-option', '-p', '-t', $pane, 'remain-on-exit-format', '');
                 touch($go);
                 $result = $job->wait(Deadline::afterSeconds(3));
                 self::assertSame("6|6\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{history_size}|#{history_limit}'));
@@ -959,7 +974,6 @@ final class ProgramJobTest extends TestCase
             $job = $s->startProgram(Program::argv(PHP_BINARY, '-r', $script));
             $pane = $job->pane->id->value;
             TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '5', '-t', $pane);
-            TmuxFixture::command($socket, 'set-option', '-p', '-t', $pane, 'remain-on-exit-format', '');
             $job->pane->sendKeys(Key::Enter);
             $result = $job->wait(Deadline::afterSeconds(3));
             self::assertContains('marker', $result->history);
@@ -1202,7 +1216,6 @@ final class ProgramJobTest extends TestCase
             $job = $s->startProgram(Program::argv(PHP_BINARY, '-r', 'fgets(STDIN); echo str_repeat("x", 1_100_000), "\nkept\n";'));
             $pane = $job->pane->id->value;
             TmuxFixture::command($socket, 'resize-window', '-x', '6000', '-y', '5', '-t', $pane);
-            TmuxFixture::command($socket, 'set-option', '-p', '-t', $pane, 'remain-on-exit-format', '');
             $job->pane->sendKeys(Key::Enter);
             $result = $job->wait(Deadline::afterSeconds(8));
             self::assertContains('kept', $result->completeLines());
