@@ -323,16 +323,25 @@ final class ProgramJobTest extends TestCase
         }
     }
 
-    public function testAGuardThatTmuxCutsShortDoesNotLoseTheJob(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testAGuardThatTmuxCutsShortDoesNotLoseTheJob(bool $refusalToo): void
     {
         $cut = new class {
             public string $command = '';
         };
         $native = new SymfonyCommandRunner();
-        $runner = new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($cut, $native): CommandResult {
+        $runner = new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($cut, $native, $refusalToo): CommandResult {
             if ($cut->command !== '' && str_starts_with($argv[count($argv) - 2] ?? '', CommandEncoding::branch([$cut->command]) . ' ')) {
                 // tmux expands a guard to nothing once the expansion has taken 100 ms.
-                $argv = [...array_slice($argv, 0, -3), '', ...array_slice($argv, -2)];
+                [$branch, $refusal] = array_slice($argv, -2);
+                if ($refusalToo) {
+                    // The refusal asks for the pane again. Cut short as well, it reports that the pane is gone.
+                    $words = explode(' ', $refusal);
+                    $words[4] = CommandEncoding::branch(['']);
+                    $refusal = implode(' ', $words);
+                }
+                $argv = [...array_slice($argv, 0, -3), '', $branch, $refusal];
                 $cut->command = '';
             }
             return $native->run($argv, $end, $env, $stdin, $cancelled, $output);
