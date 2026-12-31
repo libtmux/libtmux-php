@@ -28,6 +28,10 @@ final readonly class ProgramJob
      * Through 3.6b it {@link https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384 looks for unread bytes first only on a piped pane}.
      * From 3.7 it {@link https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384 looks on every pane}, and the end can still be missing.
      *
+     * From 3.7 tmux can also hold the pane open after the program has gone, when output was unread at the exit. By then it has
+     * {@link https://github.com/tmux/tmux/blob/3.8/server.c#L498-L503 recorded the program's status}. The wait returns that status,
+     * and the screen once it stops changing.
+     *
      * @param Deadline $deadline When to stop waiting. The program keeps running.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws \LibTmux\Exception\Cancelled This wait was cancelled. Another waiter can still collect the result.

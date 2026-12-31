@@ -2436,7 +2436,7 @@ Throws [`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). An outstand
 
 Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). The pane, window links or session topology changed. Inspect the surviving session.
 
-[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L52)
+[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L56)
 
 <a id="libtmux-programjob-wait"></a>
 
@@ -2453,6 +2453,10 @@ right after writing it. It happens more often before 3.7. The exit code and sign
 tmux [closes the terminal](https://github.com/tmux/tmux/blob/3.6/server-fn.c#L320-L329) when it collects the program.
 Through 3.6b it [looks for unread bytes first only on a piped pane](https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384).
 From 3.7 it [looks on every pane](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384), and the end can still be missing.
+
+From 3.7 tmux can also hold the pane open after the program has gone, when output was unread at the exit. By then it has
+[recorded the program's status](https://github.com/tmux/tmux/blob/3.8/server.c#L498-L503). The wait returns that status,
+and the screen once it stops changing.
 
 Throws [`\LibTmux\Exception\Cancelled`](#libtmux-exception-cancelled). This wait was cancelled. Another waiter can still collect the result.
 
@@ -2472,7 +2476,7 @@ Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference).
  */
 ```
 
-[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L40)
+[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L44)
 
 <a id="libtmux-programresult"></a>
 

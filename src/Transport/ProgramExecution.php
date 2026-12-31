@@ -30,7 +30,7 @@ final class ProgramExecution
 {
     private const string TARGET = '#{session_id}|#{window_id}|#{pane_id}';
     private const string LIVE = '#{pane_pid}|#{pane_dead}|#{pane_tty}';
-    private const string STATUS = '#{pane_dead}|#{pane_dead_status}|#{pane_dead_signal}|#{history_size}|#{history_limit}|#{history_collected}|#{history_generation}|#{pane_width}|#{pane_height}|#{alternate_on}';
+    private const string STATUS = '#{pane_dead}|#{pane_dead_status}|#{pane_dead_signal}|#{history_size}|#{history_limit}|#{history_collected}|#{history_generation}|#{pane_width}|#{pane_height}|#{alternate_on}|#{cursor_x}|#{cursor_y}';
     private const string INITIAL_SCREEN = '#{history_generation}|#{pane_width}|#{pane_height}|#{history_limit}|#{history_size}|#{cursor_x}|#{cursor_y}|#{alternate_on}|#{scroll-on-clear}';
     private readonly ProgramGate $gate;
     private ?string $historyMark = null;
@@ -316,7 +316,9 @@ final class ProgramExecution
             try {
                 $reply = $this->guarded($args, $end, $cancelled, livePid: $input);
             } catch (StaleReference $failure) {
-                if ($input && $this->guarded(['display-message', '-p', '-t', (string) $this->pane, '#{pane_dead}'], $end, $cancelled)->stdout === "1\n") {
+                // tmux can hold the pane of a collected program open. Its recorded status shows that the program is gone.
+                $ended = ['display-message', '-p', '-t', (string) $this->pane, '#{pane_dead}|#{pane_dead_status}|#{pane_dead_signal}'];
+                if ($input && $this->guarded($ended, $end, $cancelled)->stdout !== "0||\n") {
                     throw new PaneDied('The program exited before it could receive input.', previous: $failure);
                 }
                 throw $failure;
@@ -334,7 +336,7 @@ final class ProgramExecution
         }
         if ($livePid) {
             $fields['pane_pid'] = $this->pid;
-            $fields['pane_dead'] = '0';
+            $fields += ['pane_dead' => '0', 'pane_dead_status' => '', 'pane_dead_signal' => ''];
         }
         if ($topology) {
             $fields += ['session_windows' => '1', 'window_panes' => '1', 'window_linked' => '0'];
@@ -395,6 +397,7 @@ final class ProgramExecution
     /** @param (callable(): bool)|null $cancelled */
     public function wait(Deadline $deadline, ?callable $cancelled): ProgramResult
     {
+        $settled = null;
         while ($this->result === null) {
             $this->check($deadline, $cancelled);
             if (!$this->collecting) {
@@ -405,6 +408,13 @@ final class ProgramExecution
                     $row = $this->guarded($query, $deadline, $cancelled)->stdout;
                     if (str_starts_with($row, '1|')) {
                         $this->result = $this->capture($query, $row, $deadline, $cancelled);
+                    } elseif (preg_match('/\A0\|(?:[^|]+\||\|[^|]+\|)/', $row) === 1) {
+                        // From tmux 3.7 a pane whose program left unread output stays open while the terminal pin holds its terminal.
+                        // tmux has collected the program, so its status is final. Read the screen once it stops changing.
+                        if ($row === $settled) {
+                            $this->result = $this->capture($query, $row, $deadline, $cancelled, open: true);
+                        }
+                        $settled = $this->result === null ? $row : null;
                     }
                 } catch (TransportFailure $failure) {
                     if ($this->closed || $this->removing) {
@@ -426,10 +436,10 @@ final class ProgramExecution
      * @param non-empty-list<string> $query
      * @param (callable(): bool)|null $cancelled
      */
-    private function capture(array $query, string $row, Deadline $deadline, ?callable $cancelled): ProgramResult
+    private function capture(array $query, string $row, Deadline $deadline, ?callable $cancelled, bool $open = false): ?ProgramResult
     {
         $fields = explode('|', rtrim($row, "\n"));
-        if (count($fields) !== 10 || ($fields[1] === '') === ($fields[2] === '')) {
+        if (count($fields) !== 12 || ($fields[1] === '') === ($fields[2] === '')) {
             throw new ProgramStatusUnavailable('tmux did not report one terminal status for the dead pane.');
         }
         [, $exitStatus, $signalName, $historySize, $historyLimit, $collected, $generation, $width, , $alternate] = $fields;
@@ -478,6 +488,10 @@ final class ProgramExecution
             );
             if ($this->guarded($query, $deadline, $cancelled)->stdout !== $row
                 || ($this->initialGeneration === null && $knownStart !== $this->hasHistoryMark($historySize, $deadline, $cancelled))) {
+                if ($open) {
+                    // Output still arrived. The caller reads the pane again.
+                    return null;
+                }
                 throw new ProgramStatusUnavailable('The terminal changed during result capture.');
             }
             $this->check($deadline, $cancelled);

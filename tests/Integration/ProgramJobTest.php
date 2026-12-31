@@ -30,6 +30,7 @@ use LibTmux\Transport\Program;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Revolt\EventLoop;
+use Symfony\Component\Process\Process;
 
 final class ProgramJobTest extends TestCase
 {
@@ -70,6 +71,56 @@ final class ProgramJobTest extends TestCase
             if (is_file($go)) {
                 unlink($go);
             }
+            rmdir($dir);
+        }
+    }
+
+    public function testWaitReturnsWhenTmuxHoldsThePaneOfACollectedProgramOpen(): void
+    {
+        $dir = TmuxFixture::privateDirectory();
+        $server = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $daemon = trim(TmuxFixture::command($socket, 'display-message', '-p', '#{pid}'));
+            // 6000 bytes fit in the terminal's buffer and are more than tmux reads before it collects the program.
+            $source = 'while (!file_exists($argv[1])) { usleep(1000); } echo str_repeat("x", 6000), "\nkept\n"; exit(7);';
+            // From tmux 3.7 the pane then stays open in most runs, and in the others tmux marks it dead.
+            for ($run = 0; $run < 4; ++$run) {
+                $go = "$dir/go-$run";
+                $end = Deadline::afterSeconds(10);
+                $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $source, '--', $go), $end);
+                $pane = $job->pane->id->value;
+                $pid = trim(TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{pane_pid}'));
+                // A stopped daemon reads nothing, so the output is unread when it collects the program.
+                (new Process(['/bin/kill', '-STOP', $daemon]))->mustRun();
+                try {
+                    touch($go);
+                    do {
+                        $end->check();
+                        usleep(1_000);
+                        $stat = @file_get_contents("/proc/$pid/stat");
+                    } while ($stat !== false && preg_match('/\) Z /', $stat) !== 1);
+                } finally {
+                    (new Process(['/bin/kill', '-CONT', $daemon]))->mustRun();
+                    unlink($go);
+                }
+                $result = $job->wait(Deadline::afterSeconds(5));
+                self::assertSame([7, null], [$result->exitCode, $result->terminationSignal]);
+                if (TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{pane_dead}') === "0\n") {
+                    // tmux read every byte before it stopped looking at the pane.
+                    self::assertContains('kept', $result->completeLines());
+                    try {
+                        $job->pane->sendText('late', $end);
+                        self::fail('A collected program accepted input.');
+                    } catch (PaneDied) {
+                    }
+                }
+                $job->close();
+            }
+            self::assertSame(0, $server->snapshot()->sessions()->count());
+        } finally {
+            $server->close();
             rmdir($dir);
         }
     }

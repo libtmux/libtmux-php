@@ -30,6 +30,12 @@ and from 3.7 on every pane.
 [tmux 3.6b](https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384) ·
 [tmux 3.7](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384)
 
+`ProgramJob::wait()` previously ran to its deadline on tmux 3.7 and later when
+a program left unread output at its exit and tmux held its pane open. It now
+returns the status tmux recorded, and the screen once it stops changing.
+Sending input to such a pane throws `PaneDied`.
+[Wait for a job](docs/api.md#libtmux-programjob-wait)
+
 `ProgramJob::close()` says that tmux hangs up the program's terminal, and that
 a program which ignores `SIGHUP` keeps running.
 [Close a job](docs/api.md#libtmux-programjob-close)
