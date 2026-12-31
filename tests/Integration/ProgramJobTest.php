@@ -458,6 +458,41 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    public function testCloseEndsAProgramThatIgnoresTheHangUpAndClosedItsTerminal(): void
+    {
+        $directory = TmuxFixture::privateDirectory();
+        $written = $directory . '/pid';
+        $server = Server::createPrivate(TmuxFixture::executable());
+        $pid = '';
+        $runs = static fn(string $pid): bool => $pid !== '' && str_contains((string) @file_get_contents("/proc/$pid/cmdline"), $written);
+        try {
+            $end = Deadline::afterSeconds(10);
+            // The program reports its own process ID, because tmux 3.8 prints none once a pane's terminal is closed.
+            // The shell stays the program: some builds of sleep open closed standard descriptors again.
+            $source = "trap '' HUP; exec 0<&- 1>&- 2>&-; echo $$ > \"$1\"; while :; do /bin/sleep 0.2; done";
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', $source, 'sh', $written), $end);
+            do {
+                $end->check();
+                usleep(5000);
+                $pid = trim((string) @file_get_contents($written));
+            } while ($pid === '' || glob("/proc/$pid/fd/[012]") !== []);
+            self::assertTrue($runs($pid));
+            $job->close();
+            self::assertFalse($runs($pid), "Process $pid outlived the close.");
+            self::assertSame(0, $server->snapshot()->sessions()->count());
+        } finally {
+            try {
+                $server->close();
+            } finally {
+                if ($runs($pid)) {
+                    (new Process(['/bin/kill', '-KILL', $pid]))->run();
+                }
+                @unlink($written);
+                rmdir($directory);
+            }
+        }
+    }
+
     #[TestWith(['HUP', false])]
     #[TestWith(['HUP TERM', false])]
     #[TestWith(['HUP', true])]
