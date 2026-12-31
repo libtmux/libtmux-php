@@ -34,6 +34,15 @@ program's status. The pause now starts at 10 ms and grows by half after each
 read, up to 100 ms. A wait can return up to 100 ms later for a long program.
 [Wait for a job](docs/api.md#libtmux-programjob-wait)
 
+Starting, reading, waiting for and closing a job previously threw
+`StaleReference` at times on a busy machine, although the job had not
+changed. From tmux 3.7 a format expands to nothing once that has taken
+100 ms, and the library's check then reads as false. A refused check runs
+nothing, so the library now asks once more. A failed start carried the same
+error in `ProgramStartFailed`.
+[Start a program](docs/api.md#libtmux-server-startprogram) ·
+[tmux 3.7](https://github.com/tmux/tmux/blob/3.7/format.c#L4194-L4206)
+
 `Server::startProgram()` previously threw `ProgramStartFailed` for a program
 of about 1,500 to 3,100 bytes, and left a staged session for `recover()` to
 remove. It now throws `LengthException` and leaves nothing, as it did for a

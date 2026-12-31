@@ -386,7 +386,13 @@ final class ProgramExecution
      */
     private function command(array $arguments, Deadline $deadline, ?callable $cancelled, ?string $pane = null, ?string $guard = null, OutputPolicy $output = new OutputPolicy()): CommandResult
     {
-        return ($this->execute)($arguments, $this->identity, $deadline, $cancelled, $pane, $guard, $output);
+        try {
+            return ($this->execute)($arguments, $this->identity, $deadline, $cancelled, $pane, $guard, $output);
+        } catch (StaleReference) {
+            // The guard refused, so nothing ran. From tmux 3.7 a guard also reads as false when its expansion takes over
+            // 100 ms, which a busy machine can cause. A job that did change is refused again.
+            return ($this->execute)($arguments, $this->identity, $deadline, $cancelled, $pane, $guard, $output);
+        }
     }
 
     /**

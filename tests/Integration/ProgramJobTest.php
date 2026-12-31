@@ -323,6 +323,43 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    public function testAGuardThatTmuxCutsShortDoesNotLoseTheJob(): void
+    {
+        $cut = new class {
+            public string $command = '';
+        };
+        $native = new SymfonyCommandRunner();
+        $runner = new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($cut, $native): CommandResult {
+            if ($cut->command !== '' && str_starts_with($argv[count($argv) - 2] ?? '', CommandEncoding::branch([$cut->command]) . ' ')) {
+                // tmux expands a guard to nothing once the expansion has taken 100 ms.
+                $argv = [...array_slice($argv, 0, -3), '', ...array_slice($argv, -2)];
+                $cut->command = '';
+            }
+            return $native->run($argv, $end, $env, $stdin, $cancelled, $output);
+        });
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        try {
+            $end = Deadline::afterSeconds(10);
+            $cut->command = 'respawn-pane';
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'read line; echo "got $line"; read line; exit 7'), $end);
+            self::assertSame('', $cut->command);
+            $cut->command = 'send-keys';
+            $job->pane->sendText("once\n", $end);
+            self::assertSame('', $cut->command);
+            $job->pane->waitForText('got once', $end);
+            $job->pane->sendKeys(Key::Enter, $end);
+            $cut->command = 'display-message';
+            self::assertSame(7, $job->wait($end)->exitCode);
+            self::assertSame('', $cut->command);
+            $cut->command = 'kill-session';
+            $job->close();
+            self::assertSame('', $cut->command);
+            self::assertSame(0, $server->snapshot()->sessions()->count());
+        } finally {
+            $server->close();
+        }
+    }
+
     #[TestWith(['kill-server'])]
     #[TestWith(['SIGKILL'])]
     public function testCloseEndsTheProgramOfADaemonThatIsGone(string $stop): void
