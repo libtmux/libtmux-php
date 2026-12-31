@@ -193,6 +193,32 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    #[TestWith([2000])]
+    #[TestWith([5000])]
+    public function testAProgramTooLongForOneCommandIsRefusedAndLeavesNothing(int $bytes): void
+    {
+        $server = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(10);
+            // At 2000 bytes the launcher fits one command and the command with its admission guards does not.
+            try {
+                $server->startProgram(Program::argv('/bin/true', str_repeat('a', $bytes)), $end);
+                self::fail('An oversized program started.');
+            } catch (\LengthException $refusal) {
+                self::assertStringContainsString('size limit', $refusal->getMessage());
+            }
+            self::assertSame(0, $server->snapshot()->sessions()->count());
+            self::assertSame([], glob(dirname($socket) . '/job-*'));
+            $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', 'echo strlen($argv[1]), "\n"; fgets(STDIN);', '--', str_repeat('a', 1000)), $end);
+            $job->pane->waitForText('1000', $end);
+            $job->close();
+        } finally {
+            $server->close();
+        }
+    }
+
     public function testTheResultHoldsOnlyRowsTheProgramWrote(): void
     {
         $server = Server::createPrivate(TmuxFixture::executable());

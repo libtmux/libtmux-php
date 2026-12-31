@@ -2347,6 +2347,8 @@ Split the pane side by side and return the new pane target. Supply a percentage 
 
 Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). The percentage is not from 1 to 99.
 
+Throws [`LengthException`](https://www.php.net/class.lengthexception). The program is too long for one tmux command, at about 3,300 bytes of executable and arguments. Nothing was created.
+
 Throws [`TransportFailure`](#libtmux-exception-transportfailure). If dispatch started and the reply lacks a pane ID, inspect the server before repeating the split.
 
 See [`split-window`](https://libtmux.org/tmux/latest/manual/split-window/).
@@ -2363,7 +2365,7 @@ Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/PaneTarget.php#L133)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/PaneTarget.php#L134)
 
 <a id="libtmux-panetarget-waitfortext"></a>
 
@@ -2394,7 +2396,7 @@ Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L162)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L163)
 
 <a id="libtmux-programjob"></a>
 
@@ -5173,7 +5175,7 @@ Example [`examples/batch.php`](../examples/batch.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L146)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L147)
 
 <a id="libtmux-server-close"></a>
 
@@ -5315,7 +5317,7 @@ Example [`examples/shared-links.php`](../examples/shared-links.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowRef`](#libtmux-model-windowref) · [`LibTmux\Model\SessionRef`](#libtmux-model-sessionref) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L116)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowRef`](#libtmux-model-windowref) · [`LibTmux\Model\SessionRef`](#libtmux-model-sessionref) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L117)
 
 <a id="libtmux-server-linkwindow"></a>
 
@@ -5350,7 +5352,7 @@ Example [`examples/shared-links.php`](../examples/shared-links.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L85)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L86)
 
 <a id="libtmux-server-newsession"></a>
 
@@ -5369,6 +5371,8 @@ Create a detached session and return the session ID and first pane reported by t
 
 Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). The name is empty or contains a NUL byte.
 
+Throws [`LengthException`](https://www.php.net/class.lengthexception). The program is too long for one tmux command, at about 3,500 bytes of executable and arguments. Nothing was created.
+
 Throws [`TransportFailure`](#libtmux-exception-transportfailure). A lost creation reply can leave a session running. Inspect the server before repeating the request.
 
 See [`new-session`](https://libtmux.org/tmux/latest/manual/new-session/).
@@ -5383,7 +5387,7 @@ See [`new-session`](https://libtmux.org/tmux/latest/manual/new-session/).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\SessionTarget`](#libtmux-sessiontarget) · [Source](../src/PerformsActions.php#L47)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\SessionTarget`](#libtmux-sessiontarget) · [Source](../src/PerformsActions.php#L48)
 
 <a id="libtmux-server-pane"></a>
 
@@ -5524,6 +5528,8 @@ change the private launch files. A PHP process crash releases its terminal pin a
 
 Throws [`UnsupportedFeature`](#libtmux-exception-unsupportedfeature). Use a private server on tmux 3.6 or later from a Linux PHP CLI process.
 
+Throws [`LengthException`](https://www.php.net/class.lengthexception). The program is too long for one tmux command, at about 1,400 bytes of executable and arguments. Nothing was started.
+
 Throws [`\LibTmux\Exception\ProgramStartFailed`](#libtmux-exception-programstartfailed). Recover the original operation before attempting another launch.
 
 Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure). The launch was cancelled, ran out of time or could not reach the server.
@@ -5541,7 +5547,7 @@ Example [`examples/retained-program.php`](../examples/retained-program.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L36)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L37)
 
 <a id="libtmux-server-watchoutput"></a>
 
@@ -5578,7 +5584,7 @@ See [`OutputSubscription::next()`](#libtmux-outputsubscription-next).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\Session`](#libtmux-model-session) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\OutputSubscription`](#libtmux-outputsubscription) · [Source](../src/PerformsActions.php#L200)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\Session`](#libtmux-model-session) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\OutputSubscription`](#libtmux-outputsubscription) · [Source](../src/PerformsActions.php#L201)
 
 <a id="libtmux-sessiontarget"></a>
 
@@ -6658,6 +6664,12 @@ public static function argv(string $executable, string ...$arguments): self
 
 Keep each argument separate when tmux starts a program. Arguments must be free of NUL bytes. An executable with no arguments cannot contain an equals sign.
 
+A program travels in one tmux command of 15,000 bytes, beside the library's guards. Each byte of the executable and
+its arguments takes four bytes there. [`\LibTmux\Server::newSession()`](#libtmux-server-newsession) takes about 3,500 bytes of executable and
+arguments, and [`\LibTmux\PaneTarget::splitHorizontal()`](#libtmux-panetarget-splithorizontal) about 3,300. [`\LibTmux\Server::startProgram()`](#libtmux-server-startprogram) takes
+about 1,400, because its launcher travels in the same command. The call that starts a longer program throws
+`LengthException`, and nothing is started.
+
 Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). An argument contains a NUL byte, the executable is blank, or an
     executable without arguments contains an equals sign.
 
@@ -6668,7 +6680,7 @@ Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexc
  */
 ```
 
-[Declaring type](#libtmux-transport-program) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [Source](../src/Transport/Program.php#L26)
+[Declaring type](#libtmux-transport-program) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [Source](../src/Transport/Program.php#L32)
 
 <a id="libtmux-transport-revoltrunner"></a>
 

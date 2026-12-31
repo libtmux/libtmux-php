@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LibTmux\Transport;
 
 use Closure;
+use LengthException;
 use LibTmux\Exception\Cancelled;
 use LibTmux\Exception\PaneDied;
 use LibTmux\Exception\OutputLimitExceeded;
@@ -113,7 +114,17 @@ final class ProgramExecution
             // With the default format tmux scrolls a dead pane and draws its own line, which the program did not write.
             $this->guarded(['set-option', '-p', '-t', (string) $this->pane, 'remain-on-exit-format', ''], $deadline, $cancelled, topology: true, livePid: true);
             $this->respawning = true;
-            $this->guarded(['respawn-pane', '-k', '-t', (string) $this->pane, '--', ...$args], $deadline, $cancelled, topology: true, livePid: true);
+            try {
+                $this->guarded(['respawn-pane', '-k', '-t', (string) $this->pane, '--', ...$args], $deadline, $cancelled, topology: true, livePid: true);
+            } catch (LengthException $tooLong) {
+                // The command with its guards was too long to send, so only the placeholder runs. Remove its session.
+                $this->respawning = false;
+                $this->killOwnedSession($deadline, true, $cancelled);
+                $this->close();
+                // Nothing of this start is left, as before staging.
+                $this->staging = DispatchState::NotStarted;
+                throw $tooLong;
+            }
             $this->pin->close();
             $this->pin = null;
             $this->pinClaim(true, $deadline, $cancelled);

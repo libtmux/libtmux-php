@@ -18,6 +18,12 @@ final readonly class Program
     /**
      * Keep each argument separate when tmux starts a program. Arguments must be free of NUL bytes. An executable with no arguments cannot contain an equals sign.
      *
+     * A program travels in one tmux command of 15,000 bytes, beside the library's guards. Each byte of the executable and
+     * its arguments takes four bytes there. {@see \LibTmux\Server::newSession()} takes about 3,500 bytes of executable and
+     * arguments, and {@see \LibTmux\PaneTarget::splitHorizontal()} about 3,300. {@see \LibTmux\Server::startProgram()} takes
+     * about 1,400, because its launcher travels in the same command. The call that starts a longer program throws
+     * `LengthException`, and nothing is started.
+     *
      * @param string $executable The program to run, as a name to find on `PATH` or a path.
      * @param string ...$arguments Each argument on its own, without shell quoting.
      * @throws InvalidArgumentException An argument contains a NUL byte, the executable is blank, or an

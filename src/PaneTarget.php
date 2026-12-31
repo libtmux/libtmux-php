@@ -125,6 +125,7 @@ final readonly class PaneTarget
      * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws InvalidArgumentException The percentage is not from 1 to 99.
+     * @throws LengthException The program is too long for one tmux command, at about 3,300 bytes of executable and arguments. Nothing was created.
      * @throws TransportFailure If dispatch started and the reply lacks a pane ID, inspect the server before repeating the split.
      * @see https://libtmux.org/tmux/latest/manual/split-window/
      * @example ../examples/split-and-capture.php

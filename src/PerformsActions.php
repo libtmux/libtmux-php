@@ -40,6 +40,7 @@ trait PerformsActions
      * @param ?Deadline $deadline When the call must finish. Null allows five seconds.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws InvalidArgumentException The name is empty or contains a NUL byte.
+     * @throws \LengthException The program is too long for one tmux command, at about 3,500 bytes of executable and arguments. Nothing was created.
      * @throws TransportFailure A lost creation reply can leave a session running. Inspect the server before repeating the request.
      * @see https://libtmux.org/tmux/latest/manual/new-session/
      * @phpstan-impure

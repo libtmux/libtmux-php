@@ -36,6 +36,13 @@ returns the status tmux recorded, and the screen once it stops changing.
 Sending input to such a pane throws `PaneDied`.
 [Wait for a job](docs/api.md#libtmux-programjob-wait)
 
+`Server::startProgram()` previously threw `ProgramStartFailed` for a program
+of about 1,500 to 3,100 bytes, and left a staged session for `recover()` to
+remove. It now throws `LengthException` and leaves nothing, as it did for a
+longer program. `Program::argv()` states how many bytes each starting call
+takes.
+[Pass a program](docs/api.md#libtmux-transport-program-argv)
+
 The result of `ProgramJob::wait()` previously held a row the program did not
 write. tmux scrolled the dead pane by one row and drew `Pane is dead` with
 the status and the time on its last row. A job now clears
