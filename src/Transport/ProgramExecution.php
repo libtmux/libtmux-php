@@ -31,6 +31,10 @@ final class ProgramExecution
     private const string TARGET = '#{session_id}|#{window_id}|#{pane_id}';
     private const string LIVE = '#{pane_pid}|#{pane_dead}|#{pane_tty}';
     private const string STATUS = '#{pane_dead}|#{pane_dead_status}|#{pane_dead_signal}|#{history_size}|#{history_limit}|#{history_collected}|#{history_generation}|#{pane_width}|#{pane_height}|#{alternate_on}|#{cursor_x}|#{cursor_y}';
+    // Seconds a program has to end after the hang-up, after SIGTERM, and after SIGKILL.
+    private const float HANGUP_GRACE = 0.5;
+    private const float TERM_GRACE = 1.0;
+    private const float KILL_GRACE = 1.0;
     private const string INITIAL_SCREEN = '#{history_generation}|#{pane_width}|#{pane_height}|#{history_limit}|#{history_size}|#{cursor_x}|#{cursor_y}|#{alternate_on}|#{scroll-on-clear}';
     private readonly ProgramGate $gate;
     private ?string $historyMark = null;
@@ -41,6 +45,8 @@ final class ProgramExecution
     private ?WindowId $window = null;
     private ?TerminalPin $pin = null;
     private ?string $pid = null;
+    private ?string $started = null;
+    private int $device = 0;
     private ?ProgramJob $job = null;
     private ?ProgramResult $result = null;
     private DispatchState $staging = DispatchState::NotStarted;
@@ -225,8 +231,15 @@ final class ProgramExecution
                 throw new StaleReference('The staged program changed during PTY handoff.');
             }
             $pin->check();
+            // The pinned terminal cannot be another one with a reused number, so this process is the pane's.
+            $process = self::process($pid);
+            if ($process === null || $process['session'] !== $pid || $process['tty'] !== $pin->device) {
+                throw new UnverifiableTarget('The launched process does not lead a session on the pinned terminal.');
+            }
             $this->pin = $pin;
             $this->pid = $pid;
+            $this->started = $process['started'];
+            $this->device = $pin->device;
         } catch (Throwable $failure) {
             $pin->close();
             throw $failure;
@@ -541,6 +554,57 @@ final class ProgramExecution
         $this->guarded(['kill-session', '-t', (string) $this->session], $deadline, $cancelled, topology: true, livePid: $livePid, cleanup: true);
     }
 
+    /** @return array{session: string, tty: int, started: string}|null A live process's session, controlling terminal and start time. */
+    private static function process(string $pid): ?array
+    {
+        $stat = @file_get_contents("/proc/$pid/stat");
+        $fields = is_string($stat) ? explode(' ', substr($stat, (int) strrpos($stat, ') ') + 2)) : [];
+        // A zombie or dead task has ended. Only its parent can still collect it.
+        if (count($fields) < 20 || in_array($fields[0], ['Z', 'X'], true)) {
+            return null;
+        }
+        return ['session' => $fields[3], 'tty' => (int) $fields[4], 'started' => $fields[19]];
+    }
+
+    /**
+     * Whether the process checked at launch still runs. A hang-up detaches the terminal from its session leader.
+     * @phpstan-impure
+     */
+    private function running(): bool
+    {
+        $process = $this->pid === null ? null : self::process($this->pid);
+        return $process !== null && $process['started'] === $this->started && $process['session'] === $this->pid
+            && in_array($process['tty'], [0, $this->device], true);
+    }
+
+    /**
+     * End the launched process if it outlived the hang-up of its terminal: SIGTERM after half a second, SIGKILL one
+     * second later. Call it once tmux has closed the pane. Processes the program started are left alone.
+     */
+    public function terminate(): void
+    {
+        foreach ([[null, self::HANGUP_GRACE], ['TERM', self::TERM_GRACE], ['KILL', self::KILL_GRACE]] as [$signal, $grace]) {
+            if (!$this->running()) {
+                return;
+            }
+            if ($signal !== null) {
+                // A closed server handle refuses its command runner, so the signal has a child of its own.
+                $null = ['file', '/dev/null', 'r+'];
+                $kill = proc_open(['/bin/kill', '-' . $signal, (string) $this->pid], [$null, $null, $null], $pipes);
+                if ($kill === false || proc_close($kill) === -1) {
+                    throw new TransportFailure("Could not send SIG$signal to process " . $this->pid . '.', DispatchState::NotStarted);
+                }
+            }
+            $end = Deadline::afterSeconds($grace);
+            while ($this->running() && $end->remainingSeconds() > 0) {
+                $this->processes->delay(0.005);
+            }
+        }
+        if ($this->running()) {
+            throw new TransportFailure('Process ' . $this->pid . ' outlived SIGKILL.', DispatchState::Replied);
+        }
+    }
+
     public function remove(): void
     {
         $this->processes->assertOutsideCallback();
@@ -555,6 +619,7 @@ final class ProgramExecution
             $this->killing = true;
             try {
                 $this->killOwnedSession($end);
+                $this->terminate();
             } catch (Throwable $failure) {
                 $this->closeFailure = $failure;
             } finally {

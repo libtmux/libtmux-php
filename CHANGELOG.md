@@ -36,8 +36,11 @@ returns the status tmux recorded, and the screen once it stops changing.
 Sending input to such a pane throws `PaneDied`.
 [Wait for a job](docs/api.md#libtmux-programjob-wait)
 
-`ProgramJob::close()` says that tmux hangs up the program's terminal, and that
-a program which ignores `SIGHUP` keeps running.
+`ProgramJob::close()` and `Server::close()` previously left a program that
+ignores `SIGHUP` running after tmux hung up its terminal. They now send it
+`SIGTERM` half a second after the hang-up, and `SIGKILL` one second later.
+A program that needs longer to shut down must finish before its job is
+closed. Processes the program started are left alone.
 [Close a job](docs/api.md#libtmux-programjob-close)
 
 ## libtmux-php 0.0.1-alpha.1 (2026-12-05)

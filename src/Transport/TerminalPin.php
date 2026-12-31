@@ -22,7 +22,8 @@ final class TerminalPin
         fgets(STDIN);
         PHPCLI;
 
-    private function __construct(public readonly string $tty, private readonly ChildProcess $holder) {}
+    /** @param int $device The terminal's device number, as `/proc/PID/stat` reports a process's controlling terminal. */
+    private function __construct(public readonly string $tty, public readonly int $device, private readonly ChildProcess $holder) {}
 
     /** @param (callable(): bool)|null $cancelled */
     public static function open(ProcessScope $scope, string $tty, string $pid, Deadline $deadline, ?callable $cancelled): self
@@ -60,7 +61,7 @@ final class TerminalPin
             if ($reply !== "$identity\n" || self::identity("/proc/$pid/fd/0") !== $identity || self::identity($tty) !== $identity) {
                 throw new UnverifiableTarget('The program terminal changed during the descriptor handoff.');
             }
-            return new self($tty, $child);
+            return new self($tty, (int) substr($identity, (int) strrpos($identity, '/') + 1), $child);
         } catch (Throwable $failure) {
             $child->close();
             throw $failure;

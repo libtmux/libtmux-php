@@ -47,8 +47,9 @@ final readonly class ProgramJob
     }
 
     /**
-     * Remove this job's private session when its terminal and topology still match.
-     * tmux hangs up the terminal of a program that is still running. A program that ignores `SIGHUP` keeps running.
+     * Remove this job's private session when its terminal and topology still match, and end its program.
+     * tmux hangs up the terminal of a program that is still running. A program that still runs half a second later gets
+     * `SIGTERM`, and `SIGKILL` one second after that. Processes the program started are left alone.
      *
      * @throws \LibTmux\Exception\TimedOut An outstanding operation still holds the terminal. Retry close after that operation settles.
      * @throws \LibTmux\Exception\StaleReference The pane, window links or session topology changed. Inspect the surviving session.

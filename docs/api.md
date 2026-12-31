@@ -2429,14 +2429,15 @@ The pane that runs the program. Use it to send input or read the screen.
 public function close(): void
 ```
 
-Remove this job's private session when its terminal and topology still match.
-tmux hangs up the terminal of a program that is still running. A program that ignores `SIGHUP` keeps running.
+Remove this job's private session when its terminal and topology still match, and end its program.
+tmux hangs up the terminal of a program that is still running. A program that still runs half a second later gets
+`SIGTERM`, and `SIGKILL` one second after that. Processes the program started are left alone.
 
 Throws [`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). An outstanding operation still holds the terminal. Retry close after that operation settles.
 
 Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). The pane, window links or session topology changed. Inspect the surviving session.
 
-[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L56)
+[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L57)
 
 <a id="libtmux-programjob-wait"></a>
 
@@ -5142,7 +5143,7 @@ public function __destruct()
 
 Close the handle if it is still open. Only [`self::close()`](#libtmux-server-close) reports a failed cleanup.
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L479)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L489)
 
 <a id="libtmux-server-batch"></a>
 
@@ -5179,6 +5180,7 @@ public function close(): void
 ```
 
 Release this handle. Closing a private handle stops the daemon it owns. A borrowed daemon keeps running.
+A program from [`self::startProgram()`](#libtmux-server-startprogram) that outlives the daemon's hang-up is ended as [`ProgramJob::close()`](#libtmux-programjob-close) ends it.
 
 Example [`examples/ownership.php`](../examples/ownership.php).
 
@@ -5188,7 +5190,7 @@ Example [`examples/ownership.php`](../examples/ownership.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L452)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L453)
 
 <a id="libtmux-server-connect"></a>
 

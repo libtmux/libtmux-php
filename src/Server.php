@@ -445,6 +445,7 @@ final class Server
 
     /**
      * Release this handle. Closing a private handle stops the daemon it owns. A borrowed daemon keeps running.
+     * A program from {@see self::startProgram()} that outlives the daemon's hang-up is ended as {@see ProgramJob::close()} ends it.
      *
      * @example ../examples/ownership.php
      * @phpstan-impure
@@ -455,10 +456,19 @@ final class Server
         if (!$this->closed) {
             $this->closed = true;
             try {
+                $programs = array_values($this->programs);
                 // Stop the owned daemon before removing files its pane launchers may still write.
-                foreach ([...array_values($this->observers), $this->processes, ...array_values($this->programs), $this->lease, $this->owner] as $resource) {
+                foreach ([...array_values($this->observers), $this->processes, ...$programs, $this->lease, $this->owner] as $resource) {
                     try {
                         $resource?->close();
+                    } catch (Throwable $failure) {
+                        $this->cleanupFailure ??= $failure;
+                    }
+                }
+                // The stopped daemon hung up every pane. End the started programs that ignored it.
+                foreach ($programs as $program) {
+                    try {
+                        $program->terminate();
                     } catch (Throwable $failure) {
                         $this->cleanupFailure ??= $failure;
                     }

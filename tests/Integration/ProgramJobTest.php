@@ -125,6 +125,78 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    #[TestWith(['HUP', false])]
+    #[TestWith(['HUP TERM', false])]
+    #[TestWith(['HUP', true])]
+    public function testCloseEndsAProgramThatIgnoresTheHangUp(string $ignored, bool $closeServerOnly): void
+    {
+        $started = static function (string $pid): ?string {
+            $stat = @file_get_contents("/proc/$pid/stat");
+            $fields = is_string($stat) ? explode(' ', substr($stat, (int) strrpos($stat, ') ') + 2)) : [];
+            return isset($fields[19]) && $fields[0] !== 'Z' ? $fields[19] : null;
+        };
+        $server = Server::createPrivate(TmuxFixture::executable());
+        $pid = $birth = null;
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(10);
+            // The exec keeps the process ID and the ignored signals, and leaves no child behind.
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', "trap '' $ignored; echo ready; exec /bin/sleep 600"), $end);
+            $job->pane->waitForText('ready', $end);
+            $pid = trim(TmuxFixture::command($socket, 'display-message', '-p', '-t', $job->pane->id->value, '#{pane_pid}'));
+            $birth = $started($pid);
+            self::assertNotNull($birth);
+            if ($closeServerOnly) {
+                $server->close();
+            } else {
+                $job->close();
+                self::assertSame(0, $server->snapshot()->sessions()->count());
+            }
+            self::assertNotSame($birth, $started($pid), "Process $pid outlived the close.");
+        } finally {
+            try {
+                $server->close();
+            } finally {
+                if ($pid !== null && $birth !== null && $started($pid) === $birth) {
+                    (new Process(['/bin/kill', '-KILL', $pid]))->run();
+                }
+            }
+        }
+    }
+
+    public function testCloseSignalsOnlyTheProcessCheckedAtLaunch(): void
+    {
+        $bystander = new Process(['/bin/sleep', '600']);
+        $bystander->start();
+        $server = Server::createPrivate(TmuxFixture::executable());
+        $pid = null;
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(10);
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', "trap '' HUP; echo ready; exec /bin/sleep 600"), $end);
+            $job->pane->waitForText('ready', $end);
+            $pid = trim(TmuxFixture::command($socket, 'display-message', '-p', '-t', $job->pane->id->value, '#{pane_pid}'));
+            // The recorded start time, session and terminal describe the job's program, not this process.
+            $execution = (new \ReflectionProperty($job, 'execution'))->getValue($job);
+            self::assertIsObject($execution);
+            (new \ReflectionProperty($execution, 'pid'))->setValue($execution, (string) $bystander->getPid());
+            $job->close();
+            self::assertTrue($bystander->isRunning());
+        } finally {
+            try {
+                $server->close();
+            } finally {
+                $bystander->stop(0);
+                // The job no longer names its program, so this test ends it.
+                if ($pid !== null && str_contains((string) @file_get_contents("/proc/$pid/cmdline"), "sleep\x00600")) {
+                    (new Process(['/bin/kill', '-KILL', $pid]))->run();
+                }
+            }
+        }
+    }
+
     #[TestWith([false])]
     #[TestWith([true])]
     public function testExactArgvStatusAndSignal(bool $live): void
