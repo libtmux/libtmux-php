@@ -436,6 +436,7 @@ final class ProgramExecution
     public function wait(Deadline $deadline, ?callable $cancelled): ProgramResult
     {
         $settled = null;
+        $doubted = false;
         $pause = self::FIRST_POLL;
         while ($this->result === null) {
             $this->check($deadline, $cancelled);
@@ -446,7 +447,15 @@ final class ProgramExecution
                     $query = ['display-message', '-p', '-t', $target, self::STATUS];
                     $row = $this->guarded($query, $deadline, $cancelled)->stdout;
                     if (str_starts_with($row, '1|')) {
-                        $this->result = $this->capture($query, $row, $deadline, $cancelled);
+                        try {
+                            $this->result = $this->capture($query, $row, $deadline, $cancelled);
+                        } catch (ProgramStatusUnavailable $failure) {
+                            // tmux cuts a status row short as it does a guard. Read the pane once more before giving up.
+                            if ($doubted) {
+                                throw $failure;
+                            }
+                            $doubted = true;
+                        }
                     } elseif (preg_match('/\A0\|(?:[^|]+\||\|[^|]+\|)/', $row) === 1) {
                         // A pane whose program left unread output stays open while the terminal pin holds its terminal.
                         // tmux has collected the program, so its status is final. Read the screen once it stops changing.

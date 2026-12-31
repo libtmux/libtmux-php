@@ -607,6 +607,33 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    public function testAStatusThatTmuxCutsShortIsReadAgain(): void
+    {
+        $native = new SymfonyCommandRunner();
+        $read = new class {
+            public int $count = 0;
+        };
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($native, $read): CommandResult {
+            $reply = $native->run($argv, $end, $env, $stdin, $cancelled, $output);
+            // The second status row confirms the screen. tmux prints an empty row once its expansion has taken 100 ms.
+            if (!str_starts_with($reply->stdout, '1|7||') || ++$read->count !== 2) {
+                return $reply;
+            }
+            return new CommandResult($reply->argv, $reply->exitCode, "\n", $reply->stderr, $reply->durationSeconds, $reply->terminationSignal, $reply->dispatch);
+        }));
+        try {
+            $end = Deadline::afterSeconds(10);
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'echo out; exit 7'), $end);
+            $result = $job->wait($end);
+            self::assertSame(7, $result->exitCode);
+            self::assertSame('out', $result->completeLines()[0]);
+            self::assertSame(4, $read->count);
+            $job->close();
+        } finally {
+            $server->close();
+        }
+    }
+
     public function testInputIsRefusedIfTheProgramExitsBeforeTheNativeSend(): void
     {
         $race = new class {

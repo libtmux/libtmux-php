@@ -39,7 +39,8 @@ Starting, reading, waiting for and closing a job previously threw
 job had not changed. From tmux 3.7 a format expands to nothing once that has
 taken 100 ms, and the library's check then reads as false. A refused command
 does not run, so the library now sends it once more. A failed start carried
-the same error in `ProgramStartFailed`.
+the same error in `ProgramStartFailed`. `ProgramJob::wait()` threw
+`ProgramStatusUnavailable` for the same reason, and now reads the pane again.
 [Start a program](docs/api.md#libtmux-server-startprogram) ·
 [tmux 3.7](https://github.com/tmux/tmux/blob/3.7/format.c#L4194-L4206)
 
