@@ -44,8 +44,8 @@ final class Capabilities
         'program-owned' => [
             'name' => 'Run an owned program',
             'summary' => 'Run a program on its own terminal in a private server. Wait for its exit code or signal, read its final screen and up to 200 rows of history within 1 MiB, and close it to end the program and remove its session alone.',
-            // tmux 3.6 is the first release that collects every exited child when it is built with utempter.
-            'since' => '3.6', 'handling' => 'refuse', 'error' => UnsupportedFeature::class,
+            // tmux 3.7 is the first release that looks for unread output on every pane before it marks the pane dead.
+            'since' => '3.7', 'handling' => 'refuse', 'error' => UnsupportedFeature::class,
             'apis' => [Server::class . '::startProgram', ProgramJob::class . '::wait', ProgramJob::class . '::close'],
             // Every command a start, its recovery, a wait and a close send. Each travels inside the library's `if-shell` guard.
             'commands' => [

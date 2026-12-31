@@ -270,13 +270,13 @@ final class CapabilitiesTest extends TestCase
             $owned = Capabilities::FEATURES['program-owned'];
             self::assertSame(TmuxVersion::MINIMUM, $argv['since']);
             self::assertNotContains(Server::class . '::startProgram', $argv['apis']);
-            self::assertTrue(TmuxVersion::atLeast('3.5a', TmuxVersion::MINIMUM) && !TmuxVersion::atLeast('3.5a', $owned['since']));
+            self::assertTrue(TmuxVersion::atLeast('3.6b', TmuxVersion::MINIMUM) && !TmuxVersion::atLeast('3.6b', $owned['since']));
             // Program::argv() sends nothing. Waiting for a job and closing it need a job, which a refused start never gives.
             foreach ([
                 // Below the floor, admission refuses every call that starts a program.
                 ['3.3', $starts, $argv['error'], "found '3.3'"],
                 // From the floor up to the release of an owned program, the registry refuses the program run alone.
-                ['3.5a', array_intersect_key($starts, array_flip($owned['apis'])), $owned['error'], 'tmux 3.5a does not support program-owned.'],
+                ['3.6b', array_intersect_key($starts, array_flip($owned['apis'])), $owned['error'], 'tmux 3.6b does not support program-owned.'],
             ] as [$release, $calls, $error, $message]) {
                 self::assertNotSame([], $calls);
                 $daemon->release = $release;

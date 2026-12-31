@@ -2441,7 +2441,7 @@ Throws [`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). An outstand
 
 Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). The pane, window links or session topology changed. Inspect the surviving session. Every later close throws it again.
 
-[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L60)
+[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L59)
 
 <a id="libtmux-programjob-wait"></a>
 
@@ -2453,13 +2453,12 @@ public function wait(Deadline $deadline, ?callable $cancelled = null): ProgramRe
 
 Wait for this program's final screen and status. Repeated calls return the first verified result.
 
-On every tmux release that runs a program here, 3.6 through 3.8, the screen can lack the end of the output of a program that exits
-right after writing it. It happens more often before 3.7. The exit code and signal are exact.
-tmux [closes the terminal](https://github.com/tmux/tmux/blob/3.6/server-fn.c#L320-L329) when it collects the program.
-Through 3.6b it [looks for unread bytes first only on a piped pane](https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384).
-From 3.7 it [looks on every pane](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384), and the end can still be missing.
+On every tmux release that runs a program here, 3.7 through 3.8, the screen can lack the end of the output of a program that exits
+right after writing it. The exit code and signal are exact. tmux
+[looks for unread output](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384) before it marks the pane of a program
+it has collected dead, and the end can still be missing.
 
-From 3.7 tmux can also hold the pane open after the program has gone, when output was unread at the exit. By then it has
+tmux can also hold the pane open after the program has gone, when output was unread at the exit. By then it has
 [recorded the program's status](https://github.com/tmux/tmux/blob/3.8/server.c#L498-L503). The wait returns that status,
 and the screen once it stops changing.
 
@@ -2483,7 +2482,7 @@ Throws [`\LibTmux\Exception\TargetGone`](#libtmux-exception-targetgone). The job
  */
 ```
 
-[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L45)
+[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L44)
 
 <a id="libtmux-programresult"></a>
 
@@ -5523,10 +5522,10 @@ public function startProgram(Program $program, ?Deadline $deadline = null, ?call
 Start a program on its own terminal in this private server and retain the launch attempt's final screen and status.
 Exit 126 or 127 can also indicate that the launcher could not execute the requested program.
 
-The daemon must be tmux 3.6 or later, and the PHP CLI and daemon must share a Linux devpts mount. Processes under the same UID can
+The daemon must be tmux 3.7 or later, and the PHP CLI and daemon must share a Linux devpts mount. Processes under the same UID can
 change the private launch files. A PHP process crash releases its terminal pin and ends its ability to recover the job.
 
-Throws [`UnsupportedFeature`](#libtmux-exception-unsupportedfeature). Use a private server on tmux 3.6 or later from a Linux PHP CLI process.
+Throws [`UnsupportedFeature`](#libtmux-exception-unsupportedfeature). Use a private server on tmux 3.7 or later from a Linux PHP CLI process.
 
 Throws [`LengthException`](https://www.php.net/class.lengthexception). The program is too long for one tmux command, at about 1,400 bytes of executable and arguments. Nothing was started.
 

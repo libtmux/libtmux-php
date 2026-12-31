@@ -20,13 +20,13 @@ trait RunsPrograms
      * Start a program on its own terminal in this private server and retain the launch attempt's final screen and status.
      * Exit 126 or 127 can also indicate that the launcher could not execute the requested program.
      *
-     * The daemon must be tmux 3.6 or later, and the PHP CLI and daemon must share a Linux devpts mount. Processes under the same UID can
+     * The daemon must be tmux 3.7 or later, and the PHP CLI and daemon must share a Linux devpts mount. Processes under the same UID can
      * change the private launch files. A PHP process crash releases its terminal pin and ends its ability to recover the job.
      *
      * @param Program $program The program and its arguments.
      * @param ?Deadline $deadline When the program must have started. Null allows five seconds.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
-     * @throws UnsupportedFeature Use a private server on tmux 3.6 or later from a Linux PHP CLI process.
+     * @throws UnsupportedFeature Use a private server on tmux 3.7 or later from a Linux PHP CLI process.
      * @throws \LengthException The program is too long for one tmux command, at about 1,400 bytes of executable and arguments. Nothing was started.
      * @throws \LibTmux\Exception\ProgramStartFailed Recover the original operation before attempting another launch.
      * @throws \LibTmux\Exception\TransportFailure The launch was cancelled, ran out of time or could not reach the server.

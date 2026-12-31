@@ -154,7 +154,7 @@ answer=42
 
 ## Collect a short-lived program’s result
 
-A retained program needs tmux 3.6 or later. An older daemon refuses the start.
+A retained program needs tmux 3.7 or later. An older daemon refuses the start.
 
 [Open `examples/retained-program.php`](../../examples/retained-program.php)
 

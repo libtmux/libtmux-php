@@ -9,29 +9,22 @@ The capability manifest lists program runs under the IDs the ports share.
 `program-argv` covers a `Program::argv()` given to `Server::newSession()` or
 `PaneTarget::splitHorizontal()`, from tmux 3.3a. `program-owned` covers a
 retained program's exit code or signal, its bounded final screen and its
-removal, from tmux 3.6.
+removal, from tmux 3.7.
 [Capability manifest](capabilities.json)
 
 `Server::startProgram()` previously ran on tmux 3.3a and later. It now needs
-tmux 3.6, and throws `UnsupportedFeature` on an older daemon before it creates
-anything. tmux 3.6 is the first release that collects every exited child when
-it is built with utempter, which a job needs to see its program end.
+tmux 3.7, and throws `UnsupportedFeature` on an older daemon before it creates
+anything. tmux 3.7 is the first release that looks for unread output on every
+pane before it marks the pane dead.
 [Start a program](docs/api.md#libtmux-server-startprogram) ·
-[tmux 3.5](https://github.com/tmux/tmux/blob/3.5/server-fn.c#L318-L326) ·
-[tmux 3.6](https://github.com/tmux/tmux/blob/3.6/server-fn.c#L320-L329)
-
-On tmux 3.6 through 3.8, the final screen can lack the end of the output of a
-program that exits right after writing it. It happens more often before 3.7.
-The exit code and signal are exact. tmux closes the terminal when it collects
-the program. Before 3.7 it looks for unread bytes first only on a piped pane,
-and from 3.7 on every pane.
-[Wait for a job](docs/api.md#libtmux-programjob-wait) ·
-[tmux 3.6](https://github.com/tmux/tmux/blob/3.6/server-fn.c#L320-L329) ·
-[tmux 3.6b](https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384) ·
 [tmux 3.7](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384)
 
-`ProgramJob::wait()` previously ran to its deadline on tmux 3.7 and later when
-a program left unread output at its exit and tmux held its pane open. It now
+On tmux 3.7 through 3.8, the final screen can lack the end of the output of a
+program that exits right after writing it. The exit code and signal are exact.
+[Wait for a job](docs/api.md#libtmux-programjob-wait)
+
+`ProgramJob::wait()` previously ran to its deadline when a program left
+unread output at its exit and tmux held its pane open. It now
 returns the status tmux recorded, and the screen once it stops changing.
 Sending input to such a pane throws `PaneDied`.
 [Wait for a job](docs/api.md#libtmux-programjob-wait)
@@ -54,7 +47,7 @@ the status and the time on its last row. A job now clears
 `remain-on-exit-format` on its pane, so the screen and the history hold only
 the program's output.
 [Wait for a job](docs/api.md#libtmux-programjob-wait) ·
-[tmux 3.6](https://github.com/tmux/tmux/blob/3.6/server-fn.c#L350-L363)
+[tmux 3.7](https://github.com/tmux/tmux/blob/3.7/server-fn.c#L356-L369)
 
 `ProgramJob::close()` and `Server::close()` previously left a program that
 ignores `SIGHUP` running after tmux hung up its terminal. They now send it

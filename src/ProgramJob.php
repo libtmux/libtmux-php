@@ -22,13 +22,12 @@ final readonly class ProgramJob
     /**
      * Wait for this program's final screen and status. Repeated calls return the first verified result.
      *
-     * On every tmux release that runs a program here, 3.6 through 3.8, the screen can lack the end of the output of a program that exits
-     * right after writing it. It happens more often before 3.7. The exit code and signal are exact.
-     * tmux {@link https://github.com/tmux/tmux/blob/3.6/server-fn.c#L320-L329 closes the terminal} when it collects the program.
-     * Through 3.6b it {@link https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384 looks for unread bytes first only on a piped pane}.
-     * From 3.7 it {@link https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384 looks on every pane}, and the end can still be missing.
+     * On every tmux release that runs a program here, 3.7 through 3.8, the screen can lack the end of the output of a program that exits
+     * right after writing it. The exit code and signal are exact. tmux
+     * {@link https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384 looks for unread output} before it marks the pane of a program
+     * it has collected dead, and the end can still be missing.
      *
-     * From 3.7 tmux can also hold the pane open after the program has gone, when output was unread at the exit. By then it has
+     * tmux can also hold the pane open after the program has gone, when output was unread at the exit. By then it has
      * {@link https://github.com/tmux/tmux/blob/3.8/server.c#L498-L503 recorded the program's status}. The wait returns that status,
      * and the screen once it stops changing.
      *

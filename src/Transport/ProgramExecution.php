@@ -441,7 +441,7 @@ final class ProgramExecution
                     if (str_starts_with($row, '1|')) {
                         $this->result = $this->capture($query, $row, $deadline, $cancelled);
                     } elseif (preg_match('/\A0\|(?:[^|]+\||\|[^|]+\|)/', $row) === 1) {
-                        // From tmux 3.7 a pane whose program left unread output stays open while the terminal pin holds its terminal.
+                        // A pane whose program left unread output stays open while the terminal pin holds its terminal.
                         // tmux has collected the program, so its status is final. Read the screen once it stops changing.
                         if ($row === $settled) {
                             $this->result = $this->capture($query, $row, $deadline, $cancelled, open: true);

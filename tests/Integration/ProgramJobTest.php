@@ -86,7 +86,7 @@ final class ProgramJobTest extends TestCase
             $daemon = trim(TmuxFixture::command($socket, 'display-message', '-p', '#{pid}'));
             // 6000 bytes fit in the terminal's buffer and are more than tmux reads before it collects the program.
             $source = 'while (!file_exists($argv[1])) { usleep(1000); } echo str_repeat("x", 6000), "\nkept\n"; exit(7);';
-            // From tmux 3.7 the pane then stays open in most runs, and in the others tmux marks it dead.
+            // The pane then stays open in most runs, and in the others tmux marks it dead.
             for ($run = 0; $run < 4; ++$run) {
                 $go = "$dir/go-$run";
                 $end = Deadline::afterSeconds(10);

@@ -31,7 +31,7 @@ try {
     }
     echo $expected, PHP_EOL;
 } catch (UnsupportedFeature $refusal) {
-    // tmux older than 3.6 refuses to start the program.
+    // tmux older than 3.7 refuses to start the program.
     fwrite(STDERR, $refusal::class . ': ' . $refusal->getMessage() . "\n");
     $status = 78;
 } catch (Throwable $failure) {
