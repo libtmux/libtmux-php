@@ -15,8 +15,7 @@ removal, from tmux 3.6.
 `Server::startProgram()` previously ran on tmux 3.3a and later. It now needs
 tmux 3.6, and throws `UnsupportedFeature` on an older daemon before it creates
 anything. tmux 3.6 is the first release that collects every exited child when
-it is built with utempter. An earlier one can leave a finished program without
-an exit status until another child of the server exits.
+it is built with utempter, which a job needs to see its program end.
 [Start a program](docs/api.md#libtmux-server-startprogram) ·
 [tmux 3.5](https://github.com/tmux/tmux/blob/3.5/server-fn.c#L318-L326) ·
 [tmux 3.6](https://github.com/tmux/tmux/blob/3.6/server-fn.c#L320-L329)
