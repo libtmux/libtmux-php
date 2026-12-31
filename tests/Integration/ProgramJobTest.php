@@ -35,11 +35,17 @@ final class ProgramJobTest extends TestCase
     #[TestWith([true])]
     public function testImmediateExitRetainsItsStatusAndCompleteLine(bool $live): void
     {
+        $dir = TmuxFixture::privateDirectory();
+        $go = $dir . '/go';
         $end = Deadline::afterSeconds(5);
         $server = Server::createPrivate(TmuxFixture::executable(), $end, runner: $live ? new RevoltRunner() : new SymfonyCommandRunner());
         try {
-            $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', 'echo "42\n"; exit(23);'), $end);
+            // Before tmux 3.7 a pane can drop bytes still unread at the exit. The program exits once its line is on the screen.
+            $script = 'echo "42\n"; while (!file_exists($argv[1])) { usleep(1000); } exit(23);';
+            $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $script, '--', $go), $end);
             try {
+                $job->pane->waitForText('42', $end);
+                touch($go);
                 $result = $job->wait($end);
                 self::assertSame(23, $result->exitCode);
                 self::assertNull($result->terminationSignal);
@@ -51,6 +57,10 @@ final class ProgramJobTest extends TestCase
             self::assertSame($result, $job->wait($end));
         } finally {
             $server->close();
+            if (is_file($go)) {
+                unlink($go);
+            }
+            rmdir($dir);
         }
     }
 

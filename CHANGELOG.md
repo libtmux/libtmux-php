@@ -12,6 +12,15 @@ covers a retained program's exit code or signal, its bounded final screen and
 its removal. Both work from tmux 3.3a.
 [Capability manifest](capabilities.json)
 
+On tmux 3.3a through 3.6b, the final screen can lack output that a program
+writes just before it exits. The exit code and signal are exact. tmux closes
+the terminal when it collects the program and, before 3.7, waits for unread
+bytes only on a piped pane.
+[Wait for a job](docs/api.md#libtmux-programjob-wait) ·
+[tmux 3.3a](https://github.com/tmux/tmux/blob/3.3a/server-fn.c#L319-L327) ·
+[tmux 3.6b](https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384) ·
+[tmux 3.7](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384)
+
 `ProgramJob::close()` says that tmux hangs up the program's terminal, and that
 a program which ignores `SIGHUP` keeps running.
 [Close a job](docs/api.md#libtmux-programjob-close)
