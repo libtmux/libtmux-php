@@ -12,10 +12,11 @@ covers a retained program's exit code or signal, its bounded final screen and
 its removal. Both work from tmux 3.3a.
 [Capability manifest](capabilities.json)
 
-On tmux 3.3a through 3.6b, the final screen can lack output that a program
-writes just before it exits. The exit code and signal are exact. tmux closes
-the terminal when it collects the program and, before 3.7, waits for unread
-bytes only on a piped pane.
+On every tmux release tested, 3.3a through 3.8, the final screen can lack the
+end of the output of a program that exits right after writing it. It happens
+more often before 3.7. The exit code and signal are exact. tmux closes the
+terminal when it collects the program. Before 3.7 it looks for unread bytes
+first only on a piped pane, and from 3.7 on every pane.
 [Wait for a job](docs/api.md#libtmux-programjob-wait) ·
 [tmux 3.3a](https://github.com/tmux/tmux/blob/3.3a/server-fn.c#L319-L327) ·
 [tmux 3.6b](https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384) ·
