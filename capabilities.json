@@ -145,6 +145,7 @@
                     "command": "display-message",
                     "flags": [
                         "-p",
+                        "-I",
                         "-t"
                     ]
                 },

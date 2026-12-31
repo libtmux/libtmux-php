@@ -778,6 +778,47 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testAnEmptiedPaneIsNotTheProgramsResultAndIsKept(bool $ended): void
+    {
+        $release = TmuxFixture::release();
+        if (!TmuxVersion::atLeast($release, '3.8')) {
+            self::markTestSkipped("tmux $release cannot empty a pane.");
+        }
+        $server = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(10);
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', $ended ? 'echo mine; exit 7' : 'echo mine; exec /bin/sleep 600'), $end);
+            $target = $job->pane->id->value;
+            $untilDead = static function () use ($socket, $target, $end): void {
+                while (TmuxFixture::command($socket, 'display-message', '-p', '-t', $target, '#{pane_dead}') !== "1\n") {
+                    $end->check();
+                    usleep(5000);
+                }
+            };
+            $ended ? $untilDead() : $job->pane->waitForText('mine', $end);
+            TmuxFixture::command($socket, 'respawn-pane', '-k', '-E', '-t', $target);
+            if (!$ended) {
+                // tmux records how the program ended, and the emptied pane then reads like the program's dead one.
+                $untilDead();
+            }
+            (new Process([TmuxFixture::executable(), '-N', '-S', $socket, 'display-message', '-I', '-t', $target], env: TmuxFixture::environment(), input: "theirs\n"))->mustRun();
+            foreach ([static fn() => $job->wait(Deadline::afterSeconds(2)), $job->close(...)] as $call) {
+                try {
+                    $call();
+                    self::fail('An emptied pane passed for the pane of the program.');
+                } catch (StaleReference) {
+                }
+            }
+            self::assertStringContainsString('theirs', TmuxFixture::command($socket, 'capture-pane', '-p', '-t', $target));
+        } finally {
+            $server->close();
+        }
+    }
+
     #[TestWith(['new-session', false])]
     #[TestWith(['new-session', true])]
     #[TestWith(['set-option', true])]

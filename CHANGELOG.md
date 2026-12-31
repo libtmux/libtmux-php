@@ -76,6 +76,13 @@ other failure the close can be repeated. `Server::close()` ends the program
 in both cases. `ProgramJob::wait()` lists `TargetGone` for a removed pane.
 [Close a job](docs/api.md#libtmux-programjob-close)
 
+On tmux 3.8, another client can empty a job's pane with `respawn-pane -E` and
+put its own text there. `ProgramJob::wait()` previously returned that text as
+the program's screen, or ran to its deadline, and `ProgramJob::close()` removed
+the pane. Both now throw `StaleReference` and leave the pane in place.
+[Wait for a job](docs/api.md#libtmux-programjob-wait) ·
+[tmux 3.8](https://github.com/tmux/tmux/blob/3.8/spawn.c#L458-L464)
+
 ## libtmux-php 0.0.1-alpha.1 (2026-12-05)
 
 The PHP library is available under the [MIT License](LICENSE).

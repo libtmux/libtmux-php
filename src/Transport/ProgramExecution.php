@@ -33,7 +33,7 @@ final class ProgramExecution
 {
     private const string TARGET = '#{session_id}|#{window_id}|#{pane_id}';
     private const string LIVE = '#{pane_pid}|#{pane_dead}|#{pane_tty}';
-    private const string STATUS = '#{pane_dead}|#{pane_dead_status}|#{pane_dead_signal}|#{history_size}|#{history_limit}|#{history_collected}|#{history_generation}|#{pane_width}|#{pane_height}|#{alternate_on}|#{cursor_x}|#{cursor_y}';
+    private const string STATUS = '#{pane_dead}|#{pane_dead_status}|#{pane_dead_signal}|#{history_size}|#{history_limit}|#{history_collected}|#{history_generation}|#{pane_width}|#{pane_height}|#{alternate_on}|#{cursor_x}|#{cursor_y}|#{pane_pid}';
     // Seconds between two status polls of a wait: the first pause, and the longest.
     private const float FIRST_POLL = 0.01;
     private const float SLOWEST_POLL = 0.1;
@@ -463,6 +463,9 @@ final class ProgramExecution
                             $this->result = $this->capture($query, $row, $deadline, $cancelled, open: true);
                         }
                         $settled = $this->result === null ? $row : null;
+                    } elseif (str_ends_with($row, "|\n")) {
+                        // The terminal pin keeps the program's terminal open, and tmux then knows its process ID.
+                        $this->refuseEmptied($deadline, $cancelled);
                     }
                 } catch (TransportFailure $failure) {
                     if ($this->closed || $this->removing) {
@@ -489,7 +492,7 @@ final class ProgramExecution
     private function capture(array $query, string $row, Deadline $deadline, ?callable $cancelled, bool $open = false): ?ProgramResult
     {
         $fields = explode('|', rtrim($row, "\n"));
-        if (count($fields) !== 12 || ($fields[1] === '') === ($fields[2] === '')) {
+        if (count($fields) !== 13 || ($fields[1] === '') === ($fields[2] === '')) {
             throw new ProgramStatusUnavailable('tmux did not report one terminal status for the dead pane.');
         }
         [, $exitStatus, $signalName, $historySize, $historyLimit, $collected, $generation, $width, , $alternate] = $fields;
@@ -544,6 +547,7 @@ final class ProgramExecution
                 }
                 throw new ProgramStatusUnavailable('The terminal changed during result capture.');
             }
+            $this->refuseEmptied($deadline, $cancelled);
             $this->check($deadline, $cancelled);
             return $screen->result($exit, $signal, $visibleBytes, $clipped);
         } finally {
@@ -585,9 +589,32 @@ final class ProgramExecution
         throw new ProgramStatusUnavailable('Unknown termination signal ' . $name . '.');
     }
 
+    /**
+     * Refuse a pane that another client emptied with `respawn-pane -E`, from tmux 3.8. It keeps the program's terminal name
+     * and can keep its status, and no format says that it is empty. tmux takes input only for an empty pane, and a pane
+     * stays empty until a respawn gives it another terminal, so a check after a capture covers the capture too.
+     *
+     * @param (callable(): bool)|null $cancelled
+     */
+    private function refuseEmptied(Deadline $deadline, ?callable $cancelled, bool $cleanup = false): void
+    {
+        try {
+            $this->guarded(['display-message', '-I', '-t', (string) $this->pane], $deadline, $cancelled, cleanup: $cleanup);
+        } catch (CommandFailed $failure) {
+            if ($failure->diagnostics()['stderr'] === "pane is not empty\n") {
+                return;
+            }
+            throw $failure;
+        }
+        throw new StaleReference('Another client emptied the pane of this program.');
+    }
+
     /** @param (callable(): bool)|null $cancelled */
     private function killOwnedSession(Deadline $deadline, bool $livePid = false, ?callable $cancelled = null): void
     {
+        if (!$livePid) {
+            $this->refuseEmptied($deadline, $cancelled, cleanup: true);
+        }
         $this->guarded(['kill-session', '-t', (string) $this->session], $deadline, $cancelled, topology: true, livePid: $livePid, cleanup: true);
     }
 

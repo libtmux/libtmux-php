@@ -10,6 +10,9 @@ use LibTmux\Transport\ProgramExecution;
 /**
  * A running or completed program on the terminal allocated for this execution.
  * Sending input after the program exits throws {@link \LibTmux\Exception\PaneDied}. Read its result with {@link self::wait()}.
+ *
+ * On tmux 3.8 another client can empty the pane with `respawn-pane -E` and put its own text there. {@link self::wait()} and
+ * {@link self::close()} then throw {@link \LibTmux\Exception\StaleReference}, but reading the pane returns that text.
  */
 final readonly class ProgramJob
 {
@@ -37,7 +40,7 @@ final readonly class ProgramJob
      * @throws \LibTmux\Exception\TimedOut Wait again with a new deadline.
      * @throws \LibTmux\Exception\ProgramClosed The job closed before its result was collected.
      * @throws \LibTmux\Exception\ProgramStatusUnavailable tmux could not attribute a status to this execution.
-     * @throws \LibTmux\Exception\StaleReference A replacement occupies this pane. Take a fresh snapshot to inspect it.
+     * @throws \LibTmux\Exception\StaleReference Another client gave this pane another program, or emptied it. Take a fresh snapshot to inspect it.
      * @throws \LibTmux\Exception\TargetGone The job's pane was removed, and its status with it. Close the job.
      * @phpstan-impure
      */
