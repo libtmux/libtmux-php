@@ -834,20 +834,21 @@ final class ProgramJobTest extends TestCase
             $end = Deadline::afterSeconds(10);
             $job = $server->startProgram(Program::argv('/bin/sh', '-c', $ended ? 'echo mine; exit 7' : 'echo mine; exec /bin/sleep 600'), $end);
             $target = $job->pane->id->value;
-            $untilDead = static function () use ($socket, $target, $end): void {
-                while (TmuxFixture::command($socket, 'display-message', '-p', '-t', $target, '#{pane_dead}') !== "1\n") {
+            // tmux 3.8 marks the emptied pane of a running program dead. Later releases clear its terminal name.
+            $untilChanged = static function () use ($socket, $target, $end): void {
+                while (str_starts_with(TmuxFixture::command($socket, 'display-message', '-p', '-t', $target, '#{pane_dead}#{pane_tty}'), '0/dev/')) {
                     $end->check();
                     usleep(5000);
                 }
             };
-            $ended ? $untilDead() : $job->pane->waitForText('mine', $end);
+            $ended ? $untilChanged() : $job->pane->waitForText('mine', $end);
             TmuxFixture::command($socket, 'respawn-pane', '-k', '-E', '-t', $target);
             if (!$ended) {
-                // tmux records how the program ended, and the emptied pane then reads like the program's dead one.
-                $untilDead();
+                // On tmux 3.8 the emptied pane then reads like the program's dead one.
+                $untilChanged();
             }
             (new Process([TmuxFixture::executable(), '-N', '-S', $socket, 'display-message', '-I', '-t', $target], env: TmuxFixture::environment(), input: "theirs\n"))->mustRun();
-            foreach ([static fn() => $job->wait(Deadline::afterSeconds(2)), $job->close(...)] as $call) {
+            foreach ([static fn() => $job->pane->sendText('input'), static fn() => $job->wait(Deadline::afterSeconds(2)), $job->close(...)] as $call) {
                 try {
                     $call();
                     self::fail('An emptied pane passed for the pane of the program.');

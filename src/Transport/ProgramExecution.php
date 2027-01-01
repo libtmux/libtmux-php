@@ -353,6 +353,7 @@ final class ProgramExecution
                 // tmux can hold the pane of a collected program open. Its recorded status shows that the program is gone.
                 $ended = ['display-message', '-p', '-t', (string) $this->pane, '#{pane_dead}|#{pane_dead_status}|#{pane_dead_signal}'];
                 if ($input && $this->guarded($ended, $end, $cancelled)->stdout !== "0||\n") {
+                    $this->refuseEmptied($end, $cancelled);
                     throw new PaneDied('The program exited before it could receive input.', previous: $failure);
                 }
                 throw $failure;
