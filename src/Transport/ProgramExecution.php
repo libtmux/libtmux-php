@@ -301,15 +301,20 @@ final class ProgramExecution
         }
         $this->check($deadline, $cancelled);
         $this->revokeStaging($deadline, $cancelled);
-        $session = $this->command(['list-sessions', '-f', '#{==:#{LIBTMUX_PROGRAM},' . $this->token . '}', '-F', '#{session_id}'], $deadline, $cancelled)->stdout;
-        if ($session === '' && $this->program === DispatchState::NotStarted) {
+        do {
+            $this->check($deadline, $cancelled);
+            $sessions = $this->command(['list-sessions', '-F', '#{session_id}|#{LIBTMUX_PROGRAM}|.'], $deadline, $cancelled)->stdout;
+            // From tmux 3.7 a row ends at the field that took over 100 ms. Only a row with its last mark is whole.
+        } while (preg_match('/\A(?:\$[0-9]+\|.*\|\.\n)*\z/', $sessions) !== 1);
+        $owned = preg_match_all('/^(\$[0-9]+)\|' . $this->token . '\|\.$/m', $sessions, $found);
+        if ($owned === 0 && $this->program === DispatchState::NotStarted) {
             $this->close();
             return null;
         }
-        if (preg_match('/\A\$[0-9]+\n\z/', $session) !== 1) {
+        if ($owned !== 1) {
             throw new UnverifiableTarget('Cannot reconcile the job to one registered session.');
         }
-        $rows = $this->command(['list-panes', '-s', '-t', trim($session), '-F', self::TARGET], $deadline, $cancelled)->stdout;
+        $rows = $this->command(['list-panes', '-s', '-t', $found[1][0], '-F', self::TARGET], $deadline, $cancelled)->stdout;
         $this->identify($rows);
         if ($this->program !== DispatchState::NotStarted) {
             $this->guarded(['display-message', '-p', '-t', (string) $this->pane, '#{pane_id}'], $deadline, $cancelled);

@@ -55,7 +55,7 @@ final class Capabilities
                 ['command' => 'display-message', 'flags' => ['-p', '-I', '-t']],
                 ['command' => 'show-hooks', 'flags' => ['-g', '-w', '-p', '-t']],
                 ['command' => 'capture-pane', 'flags' => ['-p', '-e', '-J', '-S', '-E', '-t']],
-                ['command' => 'list-sessions', 'flags' => ['-f', '-F']],
+                ['command' => 'list-sessions', 'flags' => ['-F']],
                 ['command' => 'list-panes', 'flags' => ['-s', '-t', '-F']],
                 ['command' => 'kill-session', 'flags' => ['-t']],
             ],

@@ -172,7 +172,6 @@
                 {
                     "command": "list-sessions",
                     "flags": [
-                        "-f",
                         "-F"
                     ]
                 },

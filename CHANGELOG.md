@@ -53,8 +53,11 @@ the same error in `ProgramStartFailed`. `ProgramJob::wait()` threw
 
 `ProgramStartFailed::recover()` previously failed on every call once the
 launcher had waited 30 seconds and ended, and at times when it ran before the
-launcher was ready. It now removes the staged session in both cases.
+launcher was ready. It now removes the staged session in both cases. It also
+took a session list that tmux had cut short for a missing session, returned
+null and left the session behind. It now reads such a list again.
 [Recover a start](docs/api.md#libtmux-exception-programstartfailed-recover)
+
 `Server::startProgram()` previously threw `ProgramStartFailed` for a program
 of about 1,500 to 3,100 bytes, and left a staged session for `recover()` to
 remove. It now throws `LengthException` and leaves nothing, as it did for a

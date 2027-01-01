@@ -999,6 +999,44 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    public function testASessionListingThatTmuxCutsShortDoesNotLoseAStagedJob(): void
+    {
+        $fault = new class {
+            public bool $lose = true;
+            public bool $cut = true;
+        };
+        $native = new SymfonyCommandRunner();
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($native, $fault): CommandResult {
+            $reply = $native->run($argv, $end, $env, $stdin, $cancelled, $output);
+            $branch = $argv[count($argv) - 2] ?? '';
+            if ($fault->lose && str_starts_with($branch, CommandEncoding::branch(['new-session']) . ' ')) {
+                $fault->lose = false;
+                throw new TransportFailure('Injected loss of the client response.', DispatchState::Started);
+            }
+            if ($fault->cut && str_starts_with($branch, CommandEncoding::branch(['list-sessions']) . ' ')) {
+                $fault->cut = false;
+                // tmux prints a row up to the field that took too long, drops every row of a filter that did, and exits 0.
+                $filtered = str_contains($branch, ' ' . CommandEncoding::branch(['-f']) . ' ');
+                $stdout = $filtered ? '' : (string) preg_replace('/\|.*$/m', '|', $reply->stdout);
+                return new CommandResult($reply->argv, $reply->exitCode, $stdout, $reply->stderr, $reply->durationSeconds, $reply->terminationSignal, $reply->dispatch);
+            }
+            return $reply;
+        }));
+        try {
+            $end = Deadline::afterSeconds(10);
+            try {
+                $s->startProgram(Program::argv('/bin/true'), $end);
+                self::fail('The interrupted start returned a job.');
+            } catch (ProgramStartFailed $failure) {
+                self::assertNull($failure->recover($end));
+            }
+            self::assertFalse($fault->cut);
+            self::assertSame(0, $s->snapshot()->sessions()->count());
+        } finally {
+            $s->close();
+        }
+    }
+
     #[TestWith([false])]
     #[TestWith([true])]
     public function testConcurrentRecoverySharesPlaceholderCleanup(bool $interruptOwner): void
