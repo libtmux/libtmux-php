@@ -33,9 +33,11 @@ trait RunsPrograms
      * A job keeps its place until it is closed, also after its program has ended, and a failed start until it is recovered.
      * All server handles on one event loop share 31 places, and each private server takes one of them.
      *
-     * The private server does not read your tmux configuration. If another client sets a hook on it, that hook can make a start
-     * or a wait fail, or add its output to the result. A hook that splits the new window makes every start fail and leaves its
-     * session behind. Close the server to remove what such a start left.
+     * The private server does not read your tmux configuration. If another client sets a hook on it, that hook can make a start,
+     * a wait or a close fail, or add its output to the result. A hook that splits the new window makes every start fail and
+     * leaves its session behind. Close the server to remove what such a start left. On tmux 3.7 through 3.7c a hook can also end
+     * the daemon with every session on it: when a deadline or a cancellation ends the library's command while a `run-shell` of
+     * that hook still runs, and the `run-shell` then prints something or fails.
      *
      * @param Program $program The program and its arguments.
      * @param ?Deadline $deadline When the program must have started. Null allows five seconds.

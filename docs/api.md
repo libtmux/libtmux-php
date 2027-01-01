@@ -2570,7 +2570,7 @@ The exit code, or null when a signal ended the program.
 public bool $firstLineComplete
 ```
 
-Whether the first captured line is known to be whole.
+Whether the first captured line is known to start where the program started it. A lower window can still have cut its end.
 
 [Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L45)
 
@@ -2631,6 +2631,10 @@ public function completeLines(): array
 ```
 
 Read complete rendered rows with native soft wraps joined across the viewport boundary.
+The last row is left out while tmux marks it as wrapped, as it does once a text was too long for that row.
+
+Once the window got lower, a wrapped line can lack its end, or go on with what the program wrote later. Nothing marks
+such a line, but [`self::$clipped`](#libtmux-programresult-property-clipped) is true.
 
 ```php
 /**
@@ -2638,7 +2642,7 @@ Read complete rendered rows with native soft wraps joined across the viewport bo
  */
 ```
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L59)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L63)
 
 <a id="libtmux-query-boolfield"></a>
 
@@ -5568,9 +5572,11 @@ One server handle has room for six open jobs, and for one fewer with each sessio
 A job keeps its place until it is closed, also after its program has ended, and a failed start until it is recovered.
 All server handles on one event loop share 31 places, and each private server takes one of them.
 
-The private server does not read your tmux configuration. If another client sets a hook on it, that hook can make a start
-or a wait fail, or add its output to the result. A hook that splits the new window makes every start fail and leaves its
-session behind. Close the server to remove what such a start left.
+The private server does not read your tmux configuration. If another client sets a hook on it, that hook can make a start,
+a wait or a close fail, or add its output to the result. A hook that splits the new window makes every start fail and
+leaves its session behind. Close the server to remove what such a start left. On tmux 3.7 through 3.7c a hook can also end
+the daemon with every session on it: when a deadline or a cancellation ends the library's command while a `run-shell` of
+that hook still runs, and the `run-shell` then prints something or fails.
 
 Throws [`UnsupportedFeature`](#libtmux-exception-unsupportedfeature). Use a private server on tmux 3.7 or later from a Linux PHP CLI process.
 
@@ -5593,7 +5599,7 @@ Example [`examples/retained-program.php`](../examples/retained-program.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L51)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L53)
 
 <a id="libtmux-server-watchoutput"></a>
 

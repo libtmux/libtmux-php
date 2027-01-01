@@ -33,7 +33,7 @@ final readonly class ProgramResult
      * @param string $visibleScreen The text of the final screen. Wrapped rows are joined and trailing spaces are kept.
      * @param list<string> $history Logical rows above the viewport. A row can continue into the viewport.
      * @param bool $clipped Whether rows that the terminal showed are missing or may be missing.
-     * @param bool $firstLineComplete Whether the first captured line is known to be whole.
+     * @param bool $firstLineComplete Whether the first captured line is known to start where the program started it. A lower window can still have cut its end.
      * @param bool $lastLineComplete Whether the last captured line ends with a line break.
      */
     public function __construct(
@@ -53,6 +53,10 @@ final readonly class ProgramResult
 
     /**
      * Read complete rendered rows with native soft wraps joined across the viewport boundary.
+     * The last row is left out while tmux marks it as wrapped, as it does once a text was too long for that row.
+     *
+     * Once the window got lower, a wrapped line can lack its end, or go on with what the program wrote later. Nothing marks
+     * such a line, but {@link self::$clipped} is true.
      *
      * @return list<string>
      */

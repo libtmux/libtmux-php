@@ -39,9 +39,14 @@ before were missing. It is now true, as it is on tmux 3.8.
 `ProgramResult::$clipped` was previously false when another client had made
 the program's window lower, although tmux then deletes rows below the cursor.
 It is now true once a wait has seen the window get lower, also when no row was
-lost.
+lost. `completeLines()` can then return a wrapped line without its end.
 [Program result](docs/api.md#libtmux-programresult) ·
 [tmux 3.7](https://github.com/tmux/tmux/blob/3.7/screen.c#L409-L432)
+
+`ProgramResult::completeLines()` previously returned the last row of the screen
+also when tmux marks it as wrapped, as it does once a text was too long for that
+row. It now leaves the row out, and `$lastLineComplete` is false.
+[Complete lines](docs/api.md#libtmux-programresult-completelines)
 
 When another client copied the pane to a command with `pipe-pane`, closing a
 job after its wait previously cut off the output that the command had not read.
