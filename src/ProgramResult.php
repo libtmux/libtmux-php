@@ -20,7 +20,8 @@ use InvalidArgumentException;
  * a read of the program's status has seen the window get lower. A window that gets lower and higher again between two reads,
  * or while nothing waits for the program, can lose rows unnoticed.
  *
- * tmux can restore the main screen when a program exits the alternate screen.
+ * tmux can restore the main screen when a program exits the alternate screen. A visit to the alternate screen in the middle of
+ * a wrapped line makes {@link self::completeLines()} return the parts before and after it as two lines.
  * Exit codes 126 and 127 can come from the launcher or the program. The status alone cannot identify which ran.
  */
 final readonly class ProgramResult

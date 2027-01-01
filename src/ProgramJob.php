@@ -29,7 +29,8 @@ final readonly class ProgramJob
      * On every tmux release that runs a program here, 3.7 through 3.8b, the screen can lack the end of the output of a program that exits
      * right after writing it. The exit code and signal are exact. tmux
      * {@link https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384 looks for unread output} before it marks the pane of a program
-     * it has collected dead, and the end can still be missing.
+     * it has collected dead, and the end can still be missing. While another client in control mode does not read its output, tmux
+     * stops reading the pane, and what the program writes from then on can be missing too. `clipped` reports neither.
      *
      * tmux can also hold the pane open after the program has gone, when output was unread at the exit. By then it has
      * {@link https://github.com/tmux/tmux/blob/3.8/server.c#L498-L503 recorded the program's status}. The wait returns that status,
@@ -44,6 +45,7 @@ final readonly class ProgramJob
      * @throws \LibTmux\Exception\ProgramStatusUnavailable tmux could not attribute a status to this execution.
      * @throws \LibTmux\Exception\StaleReference Another client gave this pane another program, or emptied it. Take a fresh snapshot to inspect it.
      * @throws \LibTmux\Exception\TargetGone The job's pane was removed, and its status with it. Close the job.
+     * @throws \LibTmux\Exception\TransportFailure tmux did not answer, or its daemon has stopped and the status went with it. Close the job.
      * @phpstan-impure
      */
     public function wait(Deadline $deadline, ?callable $cancelled = null): ProgramResult

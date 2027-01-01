@@ -2457,7 +2457,7 @@ Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailu
 
 Throws [`RuntimeException`](https://www.php.net/class.runtimeexception). The session and the program are gone, and a private launch file could not be removed. Every later close throws it again.
 
-[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L69)
+[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L71)
 
 <a id="libtmux-programjob-wait"></a>
 
@@ -2472,7 +2472,8 @@ Wait for this program's final screen and status. Repeated calls return the first
 On every tmux release that runs a program here, 3.7 through 3.8b, the screen can lack the end of the output of a program that exits
 right after writing it. The exit code and signal are exact. tmux
 [looks for unread output](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384) before it marks the pane of a program
-it has collected dead, and the end can still be missing.
+it has collected dead, and the end can still be missing. While another client in control mode does not read its output, tmux
+stops reading the pane, and what the program writes from then on can be missing too. `clipped` reports neither.
 
 tmux can also hold the pane open after the program has gone, when output was unread at the exit. By then it has
 [recorded the program's status](https://github.com/tmux/tmux/blob/3.8/server.c#L498-L503). The wait returns that status,
@@ -2491,6 +2492,8 @@ Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference).
 
 Throws [`\LibTmux\Exception\TargetGone`](#libtmux-exception-targetgone). The job's pane was removed, and its status with it. Close the job.
 
+Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure). tmux did not answer, or its daemon has stopped and the status went with it. Close the job.
+
 ```php
 /**
  * @param Deadline $deadline When to stop waiting. The program keeps running.
@@ -2499,7 +2502,7 @@ Throws [`\LibTmux\Exception\TargetGone`](#libtmux-exception-targetgone). The job
  */
 ```
 
-[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L49)
+[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L51)
 
 <a id="libtmux-programresult"></a>
 
@@ -2522,10 +2525,11 @@ tmux deletes rows below the cursor when a window gets lower, and counts nothing.
 a read of the program's status has seen the window get lower. A window that gets lower and higher again between two reads,
 or while nothing waits for the program, can lose rows unnoticed.
 
-tmux can restore the main screen when a program exits the alternate screen.
+tmux can restore the main screen when a program exits the alternate screen. A visit to the alternate screen in the middle of
+a wrapped line makes [`self::completeLines()`](#libtmux-programresult-completelines) return the parts before and after it as two lines.
 Exit codes 126 and 127 can come from the launcher or the program. The status alone cannot identify which ran.
 
-[Source](../src/ProgramResult.php#L26)
+[Source](../src/ProgramResult.php#L27)
 
 <a id="libtmux-programresult-property-clipped"></a>
 
@@ -2537,7 +2541,7 @@ public bool $clipped
 
 Whether rows that the terminal showed are missing or may be missing.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L43)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L44)
 
 <a id="libtmux-programresult-property-exitcode"></a>
 
@@ -2549,7 +2553,7 @@ public ?int $exitCode
 
 The exit code, or null when a signal ended the program.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L39)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L40)
 
 <a id="libtmux-programresult-property-firstlinecomplete"></a>
 
@@ -2561,7 +2565,7 @@ public bool $firstLineComplete
 
 Whether the first captured line is known to be whole.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L44)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L45)
 
 <a id="libtmux-programresult-property-history"></a>
 
@@ -2573,7 +2577,7 @@ public array $history
 
 Logical rows above the viewport. A row can continue into the viewport.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L42)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L43)
 
 <a id="libtmux-programresult-property-lastlinecomplete"></a>
 
@@ -2585,7 +2589,7 @@ public bool $lastLineComplete
 
 Whether the last captured line ends with a line break.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L45)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L46)
 
 <a id="libtmux-programresult-property-terminationsignal"></a>
 
@@ -2597,7 +2601,7 @@ public ?int $terminationSignal
 
 The number of the signal that ended the program, or null when it exited.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L40)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L41)
 
 <a id="libtmux-programresult-property-visiblescreen"></a>
 
@@ -2609,7 +2613,7 @@ public string $visibleScreen
 
 The text of the final screen. Wrapped rows are joined and trailing spaces are kept.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L41)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L42)
 
 <a id="libtmux-programresult-completelines"></a>
 
@@ -2627,7 +2631,7 @@ Read complete rendered rows with native soft wraps joined across the viewport bo
  */
 ```
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L58)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L59)
 
 <a id="libtmux-query-boolfield"></a>
 
@@ -5550,7 +5554,8 @@ change the private launch files. A PHP process crash releases its terminal pin a
 `/bin/sh` waits on the terminal until the library has checked it, and then becomes the program. A shell sets its own
 variables anew, such as `IFS` and `OPTIND`, and dash drops a variable whose name is no shell name, such as `FOO-BAR`.
 Where `/bin/sh` is bash, the output can begin with its own lines: a warning when it cannot load the locale of `LC_ALL`,
-and a trace when `SHELLOPTS` holds `xtrace`.
+and a trace when `SHELLOPTS` holds `xtrace`. If you export `SHELLOPTS`, the program also finds the launcher's own options
+in it, `errexit`, `nounset` and `posix`.
 
 One server handle has room for six open jobs, and for one fewer with each session that [`Server::watchOutput()`](#libtmux-server-watchoutput) watches.
 A job keeps its place until it is closed, also after its program has ended, and a failed start until it is recovered.
@@ -5581,7 +5586,7 @@ Example [`examples/retained-program.php`](../examples/retained-program.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L50)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L51)
 
 <a id="libtmux-server-watchoutput"></a>
 

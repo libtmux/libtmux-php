@@ -26,7 +26,8 @@ trait RunsPrograms
      * `/bin/sh` waits on the terminal until the library has checked it, and then becomes the program. A shell sets its own
      * variables anew, such as `IFS` and `OPTIND`, and dash drops a variable whose name is no shell name, such as `FOO-BAR`.
      * Where `/bin/sh` is bash, the output can begin with its own lines: a warning when it cannot load the locale of `LC_ALL`,
-     * and a trace when `SHELLOPTS` holds `xtrace`.
+     * and a trace when `SHELLOPTS` holds `xtrace`. If you export `SHELLOPTS`, the program also finds the launcher's own options
+     * in it, `errexit`, `nounset` and `posix`.
      *
      * One server handle has room for six open jobs, and for one fewer with each session that {@see Server::watchOutput()} watches.
      * A job keeps its place until it is closed, also after its program has ended, and a failed start until it is recovered.
