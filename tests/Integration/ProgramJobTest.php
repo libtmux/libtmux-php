@@ -927,6 +927,39 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    public function testAnOpenPaneThatStillChangesAtTheCaptureIsReadAgain(): void
+    {
+        $native = new SymfonyCommandRunner();
+        $read = new class {
+            public int $captures = 0;
+        };
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($native, $read): CommandResult {
+            $receive = $output->onStdout;
+            // Report the pane as open in every status, and another cursor row with the first capture.
+            if ($receive === null || !str_contains($argv[count($argv) - 2] ?? '', CommandEncoding::branch(['capture-pane']) . ' ')) {
+                $reply = $native->run($argv, $end, $env, $stdin, $cancelled, $output);
+                return new CommandResult($reply->argv, $reply->exitCode, (string) preg_replace('/\A1\|7\|/', '0|7|', $reply->stdout), $reply->stderr, $reply->durationSeconds, $reply->terminationSignal, $reply->dispatch);
+            }
+            $text = '';
+            $reply = $native->run($argv, $end, $env, $stdin, $cancelled, new OutputPolicy($output->stdoutLimit, $output->stderrLimit, 0, static function (string $chunk) use (&$text): void {
+                $text .= $chunk;
+            }));
+            $text = (string) preg_replace('/\A1\|7\|/', '0|7|', $text);
+            $receive(++$read->captures === 1 ? (string) preg_replace('/\A((?:[^|\n]*\|){11})[0-9]+/', '${1}99', $text) : $text);
+            return $reply;
+        }));
+        try {
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'echo out; exit 7'));
+            $result = $job->wait(Deadline::afterSeconds(10));
+            self::assertSame(7, $result->exitCode);
+            self::assertContains('out', $result->completeLines());
+            self::assertSame(2, $read->captures);
+            $job->close();
+        } finally {
+            $server->close();
+        }
+    }
+
     public function testInputIsRefusedIfTheProgramExitsBeforeTheNativeSend(): void
     {
         $race = new class {

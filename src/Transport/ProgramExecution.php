@@ -477,7 +477,7 @@ final class ProgramExecution
                         $this->settling ??= Deadline::afterSeconds(self::SETTLE_SECONDS);
                         $waited = ++$this->polls >= self::SETTLE_POLLS && $this->settling->remainingSeconds() <= 0.0;
                         if ($status->dead || $row === $settled || $waited) {
-                            $this->result = $this->read($deadline, $cancelled);
+                            $this->result = $this->read($status->dead || $waited ? null : $row, $deadline, $cancelled);
                         }
                         $settled = $row;
                     } elseif ($status?->dead) {
@@ -519,11 +519,13 @@ final class ProgramExecution
     }
 
     /**
-     * Read the status, the screen and the history of an ended program in one reply. Null when tmux cut the reply short.
+     * Read the status, the screen and the history of an ended program in one reply. Null when tmux cut the reply short, or
+     * when the pane still changes.
      *
+     * @param ?string $settled The status row that the polls saw, or null when any will do.
      * @param (callable(): bool)|null $cancelled
      */
-    private function read(Deadline $deadline, ?callable $cancelled): ?ProgramResult
+    private function read(?string $settled, Deadline $deadline, ?callable $cancelled): ?ProgramResult
     {
         $target = (string) $this->pane;
         $screen = new RetainedScreen($this->historyMark);
@@ -540,7 +542,7 @@ final class ProgramExecution
                 then: $this->historyMark === null ? [$capture] : [$oldest, $capture],
             );
             $status = $this->observe($screen->status());
-            if ($status === null || !$status->ended() || !$screen->holds($status)) {
+            if ($status === null || !$status->ended() || !$screen->holds($status) || $screen->status() !== ($settled ?? $screen->status())) {
                 return null;
             }
             $signal = $status->signal === '' ? null : $this->signalNumber($status->signal, $deadline, $cancelled);
