@@ -2467,7 +2467,7 @@ public function wait(Deadline $deadline, ?callable $cancelled = null): ProgramRe
 
 Wait for this program's final screen and status. Repeated calls return the first verified result.
 
-On every tmux release that runs a program here, 3.7 through 3.8, the screen can lack the end of the output of a program that exits
+On every tmux release that runs a program here, 3.7 through 3.8b, the screen can lack the end of the output of a program that exits
 right after writing it. The exit code and signal are exact. tmux
 [looks for unread output](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384) before it marks the pane of a program
 it has collected dead, and the end can still be missing.

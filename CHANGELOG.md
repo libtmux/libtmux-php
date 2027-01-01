@@ -19,7 +19,7 @@ pane before it marks the pane dead.
 [Start a program](docs/api.md#libtmux-server-startprogram) ·
 [tmux 3.7](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384)
 
-On tmux 3.7 through 3.8, the final screen can lack the end of the output of a
+On tmux 3.7 through 3.8b, the final screen can lack the end of the output of a
 program that exits right after writing it. The exit code and signal are exact.
 [Wait for a job](docs/api.md#libtmux-programjob-wait)
 
