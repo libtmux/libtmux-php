@@ -602,17 +602,18 @@ final class ProgramExecution
             return;
         }
         $question = ['display-message', '-I', '-t', (string) $this->pane];
+        $failure = null;
         try {
-            $staged === null
+            $answer = ($staged === null
                 ? $this->guarded($question, $deadline, $cancelled, cleanup: $cleanup)
-                : $this->command($question, $deadline, $cancelled, (string) $this->pane, $staged);
+                : $this->command($question, $deadline, $cancelled, (string) $this->pane, $staged))->stderr;
         } catch (CommandFailed $failure) {
-            if ($failure->diagnostics()['stderr'] === "pane is not empty\n") {
-                return;
-            }
-            throw $failure;
+            $answer = $failure->diagnostics()['stderr'];
         }
-        throw new StaleReference('Another client emptied the pane of this program.');
+        // The exit code is that of the hook, if the `command-error` hook ran a shell command.
+        if (!str_starts_with($answer, "pane is not empty\n")) {
+            throw $failure ?? new StaleReference('Another client emptied the pane of this program.');
+        }
     }
 
     /** @param (callable(): bool)|null $cancelled */

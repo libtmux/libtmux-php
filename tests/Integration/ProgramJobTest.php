@@ -1153,6 +1153,28 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    #[TestWith(['exit 0'])]
+    #[TestWith(['echo hooked; exit 3'])]
+    public function testAHookForFailedCommandsDoesNotMakeAPaneLookEmptied(string $hook): void
+    {
+        $server = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            TmuxFixture::command($socket, 'new-session', '-d', '-s', 'keep', '/bin/sleep 600');
+            TmuxFixture::command($socket, 'set-hook', '-g', 'command-error', "run-shell '$hook'");
+            $end = Deadline::afterSeconds(10);
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'echo out; exit 7'), $end);
+            $result = $job->wait($end);
+            self::assertSame(7, $result->exitCode);
+            self::assertStringStartsWith("out\n", $result->visibleScreen);
+            $job->close();
+            self::assertSame("keep\n", TmuxFixture::command($socket, 'list-sessions', '-F', '#{session_name}'));
+        } finally {
+            $server->close();
+        }
+    }
+
     public function testTheUsersConfigurationDoesNotReachAPrivateServer(): void
     {
         $home = TmuxFixture::privateDirectory();
