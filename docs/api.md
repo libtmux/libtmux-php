@@ -2475,7 +2475,7 @@ it has collected dead, and the end can still be missing.
 tmux can also hold the pane open after the program has gone, when output was unread at the exit. By then it has
 [recorded the program's status](https://github.com/tmux/tmux/blob/3.8/server.c#L498-L503). The wait returns that status,
 and the screen once it stops changing. A process that the program left behind can keep writing there. If the screen still
-changes after one second and five reads, the wait returns the status with the visible screen alone, as `clipped`.
+changes after one second, the wait returns the status with the screen of that moment.
 
 Throws [`\LibTmux\Exception\Cancelled`](#libtmux-exception-cancelled). This wait was cancelled. Another waiter can still collect the result.
 
@@ -5163,7 +5163,7 @@ public function __destruct()
 
 Close the handle if it is still open. Only [`self::close()`](#libtmux-server-close) reports a failed cleanup.
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L490)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L497)
 
 <a id="libtmux-server-batch"></a>
 
@@ -5211,7 +5211,7 @@ Example [`examples/ownership.php`](../examples/ownership.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L454)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L461)
 
 <a id="libtmux-server-connect"></a>
 

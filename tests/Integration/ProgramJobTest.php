@@ -87,7 +87,7 @@ final class ProgramJobTest extends TestCase
         $native = new SymfonyCommandRunner();
         $server = Server::createPrivate(TmuxFixture::executable(), runner: new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($native, $seen): CommandResult {
             $reply = $native->run($argv, $end, $env, $stdin, $cancelled, $output);
-            if (str_starts_with($argv[count($argv) - 2] ?? '', CommandEncoding::branch(['capture-pane']) . ' ')) {
+            if (str_contains($argv[count($argv) - 2] ?? '', CommandEncoding::branch(['capture-pane']) . ' ')) {
                 $seen->order[] = 'capture';
             } elseif (str_starts_with($reply->stdout, '0|7|')) {
                 $seen->order[] = 'status';
@@ -154,8 +154,8 @@ final class ProgramJobTest extends TestCase
         touch($running);
         $server = Server::createPrivate(TmuxFixture::executable());
         try {
-            // The writer has a session of its own, so the end of the program does not hang it up.
-            $source = '/usr/bin/setsid /bin/sh -c \'while [ -f "$1" ]; do echo tick; done\' sh "$1" & /bin/sleep 0.3; exit 7';
+            // The writer has a session of its own, so the end of the program does not hang it up. It ends with its file or count.
+            $source = '/usr/bin/setsid /bin/sh -c \'n=0; while [ -f "$1" ] && [ $n -lt 3000000 ]; do echo tick; n=$((n+1)); done\' sh "$1" & /bin/sleep 0.3; exit 7';
             for ($run = 0; $run < 3; ++$run) {
                 $job = $server->startProgram(Program::argv('/bin/sh', '-c', $source, 'sh', $running), Deadline::afterSeconds(10));
                 $result = $job->wait(Deadline::afterSeconds(15));
@@ -187,6 +187,36 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    public function testTheHistoryEndsWhereTheScreenBeginsWhileAProcessRepaints(): void
+    {
+        $dir = TmuxFixture::privateDirectory();
+        $running = $dir . '/running';
+        touch($running);
+        $server = Server::createPrivate(TmuxFixture::executable());
+        try {
+            // The process repaints two rows with texts of other lengths, and leaves the cursor in the same place each time.
+            $repaint = '$text = ["short", str_repeat("long ", 12)]; for ($n = 0; is_file($argv[1]) && $n < 3000000; ++$n) { echo "\e[2A\e[2K", $text[$n % 2], "\n\e[2K", $text[intdiv($n, 2) % 2], "\n"; }';
+            $source = 'n=10; while [ $n -lt 60 ]; do echo "line $n"; n=$((n+1)); done; echo; echo; /usr/bin/setsid "$1" -n -r "$2" -- "$3" & /bin/sleep 0.3; exit 7';
+            for ($run = 0; $run < 5; ++$run) {
+                $job = $server->startProgram(Program::argv('/bin/sh', '-c', $source, 'sh', PHP_BINARY, $repaint, $running), Deadline::afterSeconds(10));
+                $result = $job->wait(Deadline::afterSeconds(15));
+                self::assertSame(7, $result->exitCode);
+                $screen = explode("\n", $result->visibleScreen);
+                self::assertSame('', array_pop($screen));
+                self::assertCount(24, $screen);
+                $rows = [...$result->history, ...$screen];
+                self::assertSame(array_map(static fn(int $n): string => "line $n", range(10, 59)), array_slice($rows, 0, 50));
+                self::assertCount(53, $rows);
+                self::assertFalse($result->clipped);
+                $job->close();
+            }
+        } finally {
+            unlink($running);
+            $server->close();
+            rmdir($dir);
+        }
+    }
+
     public function testTheManifestListsEveryCommandAndFlagAProgramRunSends(): void
     {
         $sent = new class {
@@ -200,19 +230,22 @@ final class ProgramJobTest extends TestCase
             $reply = $native->run($argv, $end, $env, $stdin, $cancelled, $output);
             // A command reaches tmux as the encoded branch of its admission guard.
             $branch = $argv[count($argv) - 2] ?? '';
-            if (!$sent->recording || preg_match('/\A"(?:\\\\[0-7]{3})+"(?: "(?:\\\\[0-7]{3})*")*\z/', $branch) !== 1) {
+            if (!$sent->recording || preg_match('/\A"(?:\\\\[0-7]{3})+"(?: (?:; )?"(?:\\\\[0-7]{3})*")*\z/', $branch) !== 1) {
                 return $reply;
             }
-            $words = array_map(stripcslashes(...), explode('" "', substr($branch, 1, -1)));
-            $command = array_shift($words);
-            $sent->flags[$command] ??= [];
-            foreach ($words as $word) {
-                if ($word === '--') {
-                    break;
-                }
-                if (preg_match('/\A-[A-Za-z]+\z/', $word) === 1) {
-                    foreach (str_split(substr($word, 1)) as $flag) {
-                        $sent->flags[$command][] = '-' . $flag;
+            $command = '';
+            foreach (explode(' ; ', $branch) as $encoded) {
+                $words = array_map(stripcslashes(...), explode('" "', substr($encoded, 1, -1)));
+                $command = array_shift($words);
+                $sent->flags[$command] ??= [];
+                foreach ($words as $word) {
+                    if ($word === '--') {
+                        break;
+                    }
+                    if (preg_match('/\A-[A-Za-z]+\z/', $word) === 1) {
+                        foreach (str_split(substr($word, 1)) as $flag) {
+                            $sent->flags[$command][] = '-' . $flag;
+                        }
                     }
                 }
             }
@@ -529,7 +562,7 @@ final class ProgramJobTest extends TestCase
             $end = Deadline::afterSeconds(10);
             // The program reports its own process ID, because tmux 3.8 prints none once a pane's terminal is closed.
             // The shell stays the program: some builds of sleep open closed standard descriptors again.
-            $source = "trap '' HUP; exec 0<&- 1>&- 2>&-; echo $$ > \"$1\"; while :; do /bin/sleep 0.2; done";
+            $source = "trap '' HUP; exec 0<&- 1>&- 2>&-; echo $$ > \"$1\"; n=0; while [ \$n -lt 300 ]; do n=\$((n+1)); /bin/sleep 0.2; done";
             $job = $server->startProgram(Program::argv('/bin/sh', '-c', $source, 'sh', $written), $end);
             do {
                 $end->check();
@@ -754,30 +787,48 @@ final class ProgramJobTest extends TestCase
         }
     }
 
-    public function testAStatusThatTmuxCutsShortIsReadAgain(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testAStatusThatTmuxCutsShortIsReadAgain(bool $open): void
     {
+        $dir = TmuxFixture::privateDirectory();
+        $running = $dir . '/running';
+        touch($running);
         $native = new SymfonyCommandRunner();
         $read = new class {
-            public int $count = 0;
+            public int $polls = 0;
+            public int $captures = 0;
         };
         $server = Server::createPrivate(TmuxFixture::executable(), runner: new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($native, $read): CommandResult {
-            $reply = $native->run($argv, $end, $env, $stdin, $cancelled, $output);
-            // The second status row confirms the screen. tmux prints an empty row once its expansion has taken 100 ms.
-            if (!str_starts_with($reply->stdout, '1|7||') || ++$read->count !== 2) {
-                return $reply;
+            $receive = $output->onStdout;
+            if ($receive === null || !str_contains($argv[count($argv) - 2] ?? '', CommandEncoding::branch(['capture-pane']) . ' ')) {
+                $reply = $native->run($argv, $end, $env, $stdin, $cancelled, $output);
+                // tmux prints a row up to the field that took over 100 ms. Cut every second status.
+                if (preg_match('/\A[01]\|7\|/', $reply->stdout) !== 1 || ++$read->polls % 2 === 0) {
+                    return $reply;
+                }
+                return new CommandResult($reply->argv, $reply->exitCode, substr($reply->stdout, 0, 4) . "\n", $reply->stderr, $reply->durationSeconds, $reply->terminationSignal, $reply->dispatch);
             }
-            return new CommandResult($reply->argv, $reply->exitCode, "\n", $reply->stderr, $reply->durationSeconds, $reply->terminationSignal, $reply->dispatch);
+            $text = '';
+            $reply = $native->run($argv, $end, $env, $stdin, $cancelled, new OutputPolicy($output->stdoutLimit, $output->stderrLimit, 0, static function (string $chunk) use (&$text): void {
+                $text .= $chunk;
+            }));
+            $receive(++$read->captures % 2 === 1 ? (string) preg_replace('/\A(.{4}).*/', '$1', $text) : $text);
+            return $reply;
         }));
         try {
-            $end = Deadline::afterSeconds(10);
-            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'echo out; exit 7'), $end);
+            $end = Deadline::afterSeconds(15);
+            $writer = '/usr/bin/setsid /bin/sh -c \'n=0; while [ -f "$1" ] && [ $n -lt 3000000 ]; do echo tick; n=$((n+1)); done\' sh "$1" & /bin/sleep 0.3; ';
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', ($open ? $writer : 'echo out; ') . 'exit 7', 'sh', $running), $end);
             $result = $job->wait($end);
             self::assertSame(7, $result->exitCode);
-            self::assertSame('out', $result->completeLines()[0]);
-            self::assertSame(4, $read->count);
+            self::assertContains($open ? 'tick' : 'out', $result->completeLines());
+            self::assertSame(2, $read->captures);
             $job->close();
         } finally {
+            unlink($running);
             $server->close();
+            rmdir($dir);
         }
     }
 
@@ -1403,13 +1454,13 @@ final class ProgramJobTest extends TestCase
             $socket = $server->socketPath;
             self::assertNotNull($socket);
             $script = 'while (!file_exists($argv[1])) { usleep(1000); } echo $argv[2], "\n", str_repeat("r\n", 3), $argv[3];';
+            TmuxFixture::command($socket, 'set-option', '-g', 'default-size', '8x5');
             foreach ([2000, 0] as $limit) {
                 TmuxFixture::command($socket, 'set-option', '-g', 'history-limit', (string) $limit);
                 foreach (['AAAAAAAA42', "AAAAAAAA\n42"] as $start) {
                     foreach (['', "\x1b[3J"] as $clear) {
                         $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $script, '--', $go, $start, $clear));
                         $pane = (string) $job->pane->id;
-                        TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '5', '-t', $pane);
                         self::assertSame("0|0\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{cursor_x}|#{cursor_y}'));
                         self::assertSame(str_repeat("\n", 5), TmuxFixture::command($socket, 'capture-pane', '-p', '-e', '-J', '-t', $pane));
                         touch($go);
@@ -1517,14 +1568,14 @@ final class ProgramJobTest extends TestCase
         try {
             $socket = $server->socketPath;
             self::assertNotNull($socket);
-            $script = 'while (!file_exists($argv[1])) { usleep(1000); } echo "first\n", str_repeat("r\n", 203);';
+            $script = 'while (!file_exists($argv[1])) { usleep(1000); } echo "first\n", str_repeat("r\n", 213);';
+            TmuxFixture::command($socket, 'set-option', '-g', 'default-size', '1x5');
             $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $script, '--', $go));
             $pane = (string) $job->pane->id;
-            TmuxFixture::command($socket, 'resize-window', '-x', '1', '-y', '5', '-t', $pane);
             TmuxFixture::command($socket, 'resize-window', '-x', '1', '-y', '15', '-t', $pane);
             self::assertSame("0|0\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{cursor_x}|#{cursor_y}'));
             self::assertSame(str_repeat("\n", 15), TmuxFixture::command($socket, 'capture-pane', '-p', '-e', '-J', '-t', $pane));
-            TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '5', '-t', $pane);
+            TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '15', '-t', $pane);
             touch($go);
             $result = $job->wait(Deadline::afterSeconds(3));
             self::assertCount(200, $result->history);
@@ -1553,12 +1604,12 @@ final class ProgramJobTest extends TestCase
             $socket = $server->socketPath;
             self::assertNotNull($socket);
             TmuxFixture::command($socket, 'set-option', '-g', 'history-limit', '6');
+            TmuxFixture::command($socket, 'set-option', '-g', 'default-size', '8x5');
             $script = 'while (!file_exists($argv[1])) { usleep(1000); } echo $argv[2], "\n", str_repeat("r\n", (int) $argv[3]);';
             foreach ([['AAAAAAAA42', 9], ["AAAAAAAA\n42", 9], ["AAAAAAAA\n42", 8]] as [$first, $rows]) {
                 $go = $dir . '/go';
                 $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $script, '--', $go, $first, (string) $rows));
                 $pane = (string) $job->pane->id;
-                TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '5', '-t', $pane);
                 touch($go);
                 $result = $job->wait(Deadline::afterSeconds(3));
                 self::assertSame("6|6\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{history_size}|#{history_limit}'));
@@ -1592,9 +1643,8 @@ final class ProgramJobTest extends TestCase
             $socket = $s->socketPath;
             self::assertNotNull($socket);
             $script = 'fgets(STDIN); echo "marker\n", str_repeat("x", 120), "\n";';
+            TmuxFixture::command($socket, 'set-option', '-g', 'default-size', '8x5');
             $job = $s->startProgram(Program::argv(PHP_BINARY, '-r', $script));
-            $pane = $job->pane->id->value;
-            TmuxFixture::command($socket, 'resize-window', '-x', '8', '-y', '5', '-t', $pane);
             $job->pane->sendKeys(Key::Enter);
             $result = $job->wait(Deadline::afterSeconds(3));
             self::assertContains('marker', $result->history);
@@ -1959,7 +2009,9 @@ final class ProgramJobTest extends TestCase
     {
         $runner = new SymfonyCommandRunner();
         return new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($hook, $runner): CommandResult {
-            $encoded = $argv[count($argv) - 2] ?? '';
+            // The last command of a list names it.
+            $commands = explode(' ; ', $argv[count($argv) - 2] ?? '');
+            $encoded = $commands[count($commands) - 1];
             $name = '';
             foreach (['new-session', 'respawn-pane', 'set-option', 'display-message', 'send-keys', 'capture-pane', 'kill-session'] as $command) {
                 if (str_starts_with($encoded, CommandEncoding::branch([$command]) . ' ')) {

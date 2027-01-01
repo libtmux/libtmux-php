@@ -367,9 +367,10 @@ final class Server
 
     /**
      * @param non-empty-list<string> $arguments Validated action or listing arguments.
+     * @param list<non-empty-list<string>> $then Validated commands for the same list. tmux stops at the first that fails.
      * @return array{non-empty-list<string>, string, string} Client argv and both refusal tokens.
      */
-    private function prepareCommand(array $arguments, DaemonIdentity $identity, ?string $paneId = null, ?string $targetGuard = null): array
+    private function prepareCommand(array $arguments, DaemonIdentity $identity, ?string $paneId = null, ?string $targetGuard = null, array $then = []): array
     {
         $this->requireOpen();
         $this->requireOrigin($identity->origin);
@@ -397,8 +398,12 @@ final class Server
             }
             $guard = '#{&&:' . $guard . ',' . $targetGuard . '}';
         }
+        $branch = CommandEncoding::branch($arguments);
+        foreach ($then as $next) {
+            $branch .= ' ; ' . CommandEncoding::branch(Capabilities::prepare($next, $identity->release));
+        }
         $identity->lease?->assertFresh();
-        $argv = $this->endpoint->argvAt($identity->lease?->alias, ...[...$flags, $guard, CommandEncoding::branch($arguments), $refusal]);
+        $argv = $this->endpoint->argvAt($identity->lease?->alias, ...[...$flags, $guard, $branch, $refusal]);
         if (strlen(implode("\0", $argv)) + 1 > CommandEncoding::MAX_COMMAND_BYTES) {
             throw new LengthException('The tmux command including admission guards exceeds its size limit.');
         }
@@ -409,6 +414,7 @@ final class Server
     /**
      * @param non-empty-list<string> $arguments Validated action or listing arguments.
      * @param (callable(): bool)|null $cancelled
+     * @param list<non-empty-list<string>> $then
      */
     private function guardedCommand(
         array $arguments,
@@ -418,8 +424,9 @@ final class Server
         ?string $paneId = null,
         ?string $targetGuard = null,
         OutputPolicy $output = new OutputPolicy(),
+        array $then = [],
     ): CommandResult {
-        [$argv, $stale, $gone] = $this->prepareCommand($arguments, $identity, $paneId, $targetGuard);
+        [$argv, $stale, $gone] = $this->prepareCommand($arguments, $identity, $paneId, $targetGuard, $then);
         $result = $this->runner->run($argv, $deadline, $this->endpoint->environment, cancelled: $cancelled, output: $output);
         if ($result->dispatch !== DispatchState::Replied) {
             throw new TransportFailure('The tmux client returned without a complete reply.', $result->dispatch);

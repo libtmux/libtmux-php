@@ -33,13 +33,12 @@ final class ProgramExecution
 {
     private const string TARGET = '#{session_id}|#{window_id}|#{pane_id}';
     private const string LIVE = '#{pane_pid}|#{pane_dead}|#{pane_tty}';
-    private const string STATUS = '#{pane_dead}|#{pane_dead_status}|#{pane_dead_signal}|#{history_size}|#{history_limit}|#{history_collected}|#{history_generation}|#{pane_width}|#{pane_height}|#{alternate_on}|#{cursor_x}|#{cursor_y}|#{pane_pid}';
     // Seconds between two status polls of a wait: the first pause, and the longest.
     private const float FIRST_POLL = 0.01;
     private const float SLOWEST_POLL = 0.1;
-    // An open pane with a recorded status: the reads until two equal ones are no longer needed, and the seconds until any
-    // screen will do. tmux answers a read only when it is not stopped, so the reads show that it had time for the output.
-    private const int SETTLE_READS = 5;
+    // An open pane with a recorded status is read after two equal polls, or after this many polls and seconds if it keeps
+    // changing. tmux answers a poll only when it is not stopped, so the polls show that it had time for the output.
+    private const int SETTLE_POLLS = 5;
     private const float SETTLE_SECONDS = 1.0;
     // Seconds a program has to end after the hang-up, after SIGTERM, and after SIGKILL.
     private const float HANGUP_GRACE = 0.5;
@@ -63,7 +62,7 @@ final class ProgramExecution
     private DispatchState $program = DispatchState::NotStarted;
     private bool $stagingPermitted = false;
     private bool $collecting = false;
-    private int $openReads = 0;
+    private int $polls = 0;
     private ?Deadline $settling = null;
     private bool $recovering = false;
     private bool $recovered = false;
@@ -77,7 +76,7 @@ final class ProgramExecution
     private int $inFlight = 0;
 
     /**
-     * @param Closure(non-empty-list<string>, DaemonIdentity, Deadline, (callable(): bool)|null, ?string, ?string, OutputPolicy): CommandResult $execute
+     * @param Closure(non-empty-list<string>, DaemonIdentity, Deadline, (callable(): bool)|null, ?string, ?string, OutputPolicy, list<non-empty-list<string>>): CommandResult $execute
      * @param Closure(PaneRef): PaneTarget $bind
      * @param Closure(): bool $serverClosed
      * @param Closure(): void $forget
@@ -388,30 +387,32 @@ final class ProgramExecution
     /**
      * @param non-empty-list<string> $arguments
      * @param (callable(): bool)|null $cancelled
+     * @param list<non-empty-list<string>> $then Further commands for the same list, under the same guard.
      */
-    private function command(array $arguments, Deadline $deadline, ?callable $cancelled, ?string $pane = null, ?string $guard = null, OutputPolicy $output = new OutputPolicy()): CommandResult
+    private function command(array $arguments, Deadline $deadline, ?callable $cancelled, ?string $pane = null, ?string $guard = null, OutputPolicy $output = new OutputPolicy(), array $then = []): CommandResult
     {
         try {
-            return ($this->execute)($arguments, $this->identity, $deadline, $cancelled, $pane, $guard, $output);
+            return ($this->execute)($arguments, $this->identity, $deadline, $cancelled, $pane, $guard, $output, $then);
         } catch (StaleReference|TargetGone) {
             // The guard refused, so nothing ran. From tmux 3.7 a guard also reads as false when its expansion takes over
             // 100 ms, which a busy machine can cause. A job that did change is refused again.
-            return ($this->execute)($arguments, $this->identity, $deadline, $cancelled, $pane, $guard, $output);
+            return ($this->execute)($arguments, $this->identity, $deadline, $cancelled, $pane, $guard, $output, $then);
         }
     }
 
     /**
      * @param non-empty-list<string> $arguments
      * @param (callable(): bool)|null $cancelled
+     * @param list<non-empty-list<string>> $then
      */
-    private function guarded(array $arguments, Deadline $deadline, ?callable $cancelled, bool $topology = false, bool $livePid = false, OutputPolicy $output = new OutputPolicy(), bool $cleanup = false): CommandResult
+    private function guarded(array $arguments, Deadline $deadline, ?callable $cancelled, bool $topology = false, bool $livePid = false, OutputPolicy $output = new OutputPolicy(), bool $cleanup = false, array $then = []): CommandResult
     {
         $pin = $this->pin ?? throw new UnverifiableTarget('The program has no verified terminal.');
         $pin->check();
         ++$this->inFlight;
         try {
             $stop = fn(): bool => ($cancelled !== null && $cancelled()) || $this->closed || (!$cleanup && $this->removing) || !$pin->alive();
-            $result = $this->command($arguments, $deadline, $stop, (string) $this->pane, $this->guard($topology, $livePid), $output);
+            $result = $this->command($arguments, $deadline, $stop, (string) $this->pane, $this->guard($topology, $livePid), $output, $then);
             $pin->check(DispatchState::Started);
             return $result;
         } catch (Cancelled $failure) {
@@ -448,31 +449,24 @@ final class ProgramExecution
             if (!$this->collecting) {
                 $this->collecting = true;
                 try {
-                    $target = (string) $this->pane;
-                    $query = ['display-message', '-p', '-t', $target, self::STATUS];
-                    $row = $this->guarded($query, $deadline, $cancelled)->stdout;
-                    if (str_starts_with($row, '1|')) {
-                        try {
-                            $this->result = $this->capture($query, $row, $deadline, $cancelled);
-                        } catch (ProgramStatusUnavailable $failure) {
-                            // tmux cuts a status row short as it does a guard. Read the pane once more before giving up.
-                            if ($doubted) {
-                                throw $failure;
-                            }
-                            $doubted = true;
-                        }
-                    } elseif (preg_match('/\A0\|(?:[^|]+\||\|[^|]+\|)/', $row) === 1) {
-                        // A pane whose program left unread output stays open while the terminal pin holds its terminal.
-                        // tmux has collected the program, so its status is final. Read the screen once it stops changing. A
-                        // process that the program left behind can write for ever, so it cannot hold the status back.
+                    $row = rtrim($this->guarded(['display-message', '-p', '-t', (string) $this->pane, PaneStatus::FORMAT], $deadline, $cancelled)->stdout, "\n");
+                    $status = PaneStatus::parse($row);
+                    if ($status?->ended()) {
+                        // tmux has collected the program, so its status is final. A pane that holds unread output stays open
+                        // while the terminal pin holds its terminal. Read that one once it stops changing. A process that the
+                        // program left behind can write for ever, so it cannot hold the status back.
                         $this->settling ??= Deadline::afterSeconds(self::SETTLE_SECONDS);
-                        $moving = ++$this->openReads >= self::SETTLE_READS;
-                        if ($row === $settled || $moving) {
-                            $visible = $row !== $settled && $this->settling->remainingSeconds() <= 0.0;
-                            $this->result = $this->capture($query, $row, $deadline, $cancelled, open: true, visible: $visible);
+                        $waited = ++$this->polls >= self::SETTLE_POLLS && $this->settling->remainingSeconds() <= 0.0;
+                        if ($status->dead || $row === $settled || $waited) {
+                            $this->result = $this->read($deadline, $cancelled);
                         }
-                        $settled = $this->result === null ? $row : null;
-                    } elseif (str_ends_with($row, "|\n")) {
+                        $settled = $row;
+                    } elseif ($status?->dead) {
+                        if ($doubted) {
+                            throw new ProgramStatusUnavailable('tmux did not report one terminal status for the dead pane.');
+                        }
+                        $doubted = true;
+                    } elseif ($status?->pid === '') {
                         // The terminal pin keeps the program's terminal open, and tmux then knows its process ID.
                         $this->refuseEmptied($deadline, $cancelled);
                     }
@@ -495,108 +489,44 @@ final class ProgramExecution
     }
 
     /**
-     * @param non-empty-list<string> $query
+     * Read the status, the screen and the history of an ended program in one reply. Null when tmux cut the reply short.
+     *
      * @param (callable(): bool)|null $cancelled
-     * @param bool $visible Take the visible screen alone, in one capture. Two captures of a moving screen do not fit together.
      */
-    private function capture(array $query, string $row, Deadline $deadline, ?callable $cancelled, bool $open = false, bool $visible = false): ?ProgramResult
+    private function read(Deadline $deadline, ?callable $cancelled): ?ProgramResult
     {
-        $fields = explode('|', rtrim($row, "\n"));
-        if (count($fields) !== 13 || ($fields[1] === '') === ($fields[2] === '')) {
-            throw new ProgramStatusUnavailable('tmux did not report one terminal status for the dead pane.');
-        }
-        [, $exitStatus, $signalName, $historySize, $historyLimit, $collected, $generation, $width, , $alternate] = $fields;
-        try {
-            $historySize = Scalar::integer($historySize);
-            $historyLimit = Scalar::integer($historyLimit);
-            $width = Scalar::integer($width);
-            $exit = $exitStatus === '' ? null : Scalar::integer($exitStatus);
-        } catch (UnexpectedValueException $failure) {
-            throw new ProgramStatusUnavailable('tmux reported an invalid terminal status or history dimension.', previous: $failure);
-        }
-        if ($exit !== null && $exit > 255) {
-            throw new ProgramStatusUnavailable('tmux reported an invalid exit status.');
-        }
-        $signal = $signalName === '' ? null : $this->signalNumber($signalName, $deadline, $cancelled);
-        $screen = new RetainedScreen();
-        $visibleBytes = 0;
         $target = (string) $this->pane;
-        $rows = $historySize;
-        $marked = false;
-        if ($this->initialGeneration !== null) {
-            // Restoring the main screen reflows it once if its width changed. An extra reset may have erased history.
-            $expected = $this->initialGeneration + (int) ($width !== $this->initialWidth);
-            $knownStart = $generation === (string) $expected && $collected === '0' && $alternate === '0';
-        } elseif ($visible) {
-            $knownStart = false;
-        } else {
-            $marked = $this->hasHistoryMark($rows, $deadline, $cancelled);
-            if ($marked) {
-                --$rows;
-            }
-            // tmux puts the main screen aside while a program uses the alternate one, so its rows are missing here.
-            $knownStart = $marked && $alternate === '0';
-        }
-        $clipped = $visible || !$knownStart || $historyLimit === 0 || $rows > RetainedScreen::HISTORY_ROWS;
+        $screen = new RetainedScreen($this->historyMark);
+        // Each physical row comes with its number and its wrap flag. Without -J, -N and -T keep the cells that -J prints.
+        $capture = ['capture-pane', '-p', '-F', '-L', '-N', '-T', '-S', (string) -RetainedScreen::HISTORY_ROWS, '-t', $target];
+        $oldest = ['capture-pane', '-p', '-e', '-J', '-S', '-', '-E', '-#{history_size}', '-t', $target];
         $this->processes->reserveBytes(RetainedScreen::BYTE_LIMIT);
         try {
-            if ($visible) {
-                $visibleBytes = PHP_INT_MAX;
-                $this->guarded(['capture-pane', '-p', '-J', '-t', $target], $deadline, $cancelled, output: new OutputPolicy(PHP_INT_MAX, 4096, 0, $screen->receive(...)));
-                $now = explode('|', $this->guarded($query, $deadline, $cancelled)->stdout);
-                if (array_slice($now, 1, 2) !== [$exitStatus, $signalName]) {
-                    return null;
-                }
-            } else {
-                $this->guarded(
-                    ['capture-pane', '-p', '-J', '-t', $target],
-                    $deadline,
-                    $cancelled,
-                    output: new OutputPolicy(PHP_INT_MAX, 4096, 0, static function (string $chunk) use (&$visibleBytes): void {
-                        $visibleBytes += strlen($chunk);
-                    }),
-                );
-                $this->guarded(
-                    ['capture-pane', '-p', '-J', '-S', (string) -min($rows, RetainedScreen::HISTORY_ROWS), '-t', $target],
-                    $deadline,
-                    $cancelled,
-                    output: new OutputPolicy(PHP_INT_MAX, 4096, 0, $screen->receive(...)),
-                );
-                if ($this->guarded($query, $deadline, $cancelled)->stdout !== $row
-                    || ($this->initialGeneration === null && $marked !== $this->hasHistoryMark($historySize, $deadline, $cancelled))) {
-                    if ($open) {
-                        // Output still arrived. The caller reads the pane again.
-                        return null;
-                    }
-                    throw new ProgramStatusUnavailable('The terminal changed during result capture.');
-                }
+            $this->guarded(
+                ['display-message', '-p', '-t', $target, PaneStatus::FORMAT],
+                $deadline,
+                $cancelled,
+                output: new OutputPolicy(PHP_INT_MAX, 4096, 0, $screen->receive(...)),
+                then: $this->historyMark === null ? [$capture] : [$oldest, $capture],
+            );
+            $status = PaneStatus::parse($screen->status());
+            if ($status === null || !$status->ended() || !$screen->holds($status)) {
+                return null;
             }
+            $signal = $status->signal === '' ? null : $this->signalNumber($status->signal, $deadline, $cancelled);
             $this->refuseEmptied($deadline, $cancelled);
             $this->check($deadline, $cancelled);
-            return $screen->result($exit, $signal, $visibleBytes, $clipped);
+            $marked = $screen->marked($status);
+            // Restoring the main screen reflows it once if its width changed. An extra reset may have erased history.
+            $whole = $this->initialGeneration === null ? $marked
+                : $status->generation === (string) ($this->initialGeneration + (int) ($status->width !== $this->initialWidth)) && $status->collected === '0';
+            // tmux puts the main screen aside while a program uses the alternate one, so its rows are missing here.
+            $fromStart = $whole && !$status->alternate && $status->historyLimit > 0
+                && $status->historySize - (int) $marked <= RetainedScreen::HISTORY_ROWS;
+            return $screen->result($status, $signal, $fromStart);
         } finally {
             $this->processes->releaseBytes(RetainedScreen::BYTE_LIMIT);
         }
-    }
-
-    /** @param (callable(): bool)|null $cancelled */
-    private function hasHistoryMark(int $rows, Deadline $deadline, ?callable $cancelled): bool
-    {
-        if ($this->historyMark === null || $rows < 1 || $rows > RetainedScreen::HISTORY_ROWS + 1) {
-            return false;
-        }
-        $oldest = (string) -$rows;
-        try {
-            $line = $this->guarded(
-                ['capture-pane', '-p', '-e', '-J', '-S', $oldest, '-E', $oldest, '-t', (string) $this->pane],
-                $deadline,
-                $cancelled,
-                output: new OutputPolicy(256, 4096),
-            )->stdout;
-        } catch (OutputLimitExceeded) {
-            return false;
-        }
-        return $line === $this->historyMark . "\n";
     }
 
     /** @param (callable(): bool)|null $cancelled */
