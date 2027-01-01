@@ -52,6 +52,28 @@ final class RetainedScreenTest extends TestCase
         self::assertInstanceOf(ProgramResult::class, $screen->result($parsed, null, true, false));
     }
 
+    /** @param int<1, max> $chunk */
+    #[TestWith([1_048_576, true])]
+    #[TestWith([1000, true])]
+    #[TestWith([1000, false])]
+    public function testOnlyWholeRowsAreKeptBeyondTheByteLimit(int $chunk, bool $atLine): void
+    {
+        // The limit falls into the third row, or right behind it.
+        $last = str_repeat('c', 600_000);
+        $fourth = str_repeat('d', 1_048_576 - 600_000 - ($atLine ? 2 : 3));
+        $screen = new RetainedScreen('mark');
+        $reply = "1|7||3|2000|||700000|2|0|0|1|||.\nmark\n-3 -  \n-2 - " . str_repeat('a', 400_000) . "\n-1 - bbbb\n0 - $fourth\n1 - $last\n";
+        foreach (str_split($reply, $chunk) as $part) {
+            $screen->receive($part);
+        }
+        $status = PaneStatus::parse($screen->status());
+        self::assertNotNull($status);
+        $result = $screen->result($status, null, true, false);
+        self::assertTrue($result->clipped);
+        self::assertSame([], $result->history);
+        self::assertTrue($result->completeLines() === [$fourth, $last]);
+    }
+
     public function testAStatusRowIsWholeOnlyWithItsLastMark(): void
     {
         self::assertNull(PaneStatus::parse(''));

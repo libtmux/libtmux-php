@@ -697,6 +697,38 @@ final class CommandRunnerTest extends TestCase
         }
     }
 
+    public function testAReservedPlaceOutlivesItsChildAndAFailedReservationTakesNone(): void
+    {
+        $runner = new RevoltRunner();
+        $end = Deadline::afterSeconds(10);
+        $places = 0;
+        try {
+            for ($command = 0; $command < 8; ++$command) {
+                EventLoop::queue(static function () use ($runner, $end): void {
+                    $runner->run(['/bin/sleep', '0.4'], $end);
+                });
+            }
+            $runner->processes->delay(0.05);
+            try {
+                $runner->processes->reserve(Deadline::afterSeconds(0.05), null);
+                self::fail('A place was given beyond the eighth child.');
+            } catch (TimedOut) {
+            }
+            for (; $places < 7; ++$places) {
+                $runner->processes->reserve($end, null);
+            }
+            $runner->processes->open(['/bin/cat'], $end, reserved: true)->close();
+            $this->expectException(TransportFailure::class);
+            $this->expectExceptionMessage('This server handle has no place left');
+            $runner->processes->reserve($end, null);
+        } finally {
+            for (; $places > 0; --$places) {
+                $runner->processes->release();
+            }
+            $runner->processes->close();
+        }
+    }
+
     public function testPendingInputRepliesAndSubscriptionsShareOneLoopBudget(): void
     {
         $a = (new RevoltRunner())->processes;

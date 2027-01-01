@@ -6,6 +6,7 @@ namespace LibTmux\Tests\Integration;
 
 use LibTmux\Exception\Cancelled;
 use LibTmux\Exception\CommandFailed;
+use LibTmux\Exception\OutputLimitExceeded;
 use LibTmux\Exception\PaneDied;
 use LibTmux\Exception\ProgramClosed;
 use LibTmux\Exception\ProgramStartFailed;
@@ -966,6 +967,98 @@ final class ProgramJobTest extends TestCase
             unlink($running);
             $server->close();
             rmdir($dir);
+        }
+    }
+
+    public function testADeadPaneWithoutAStatusIsReadAgain(): void
+    {
+        $native = new SymfonyCommandRunner();
+        $read = new class {
+            public int $left = 1;
+        };
+        // tmux can mark a pane dead before it has collected the program.
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($native, $read): CommandResult {
+            $reply = $native->run($argv, $end, $env, $stdin, $cancelled, $output);
+            if (preg_match('/\A[01]\|7\|/', $reply->stdout) !== 1 || $read->left === 0) {
+                return $reply;
+            }
+            --$read->left;
+            return new CommandResult($reply->argv, $reply->exitCode, '1||' . substr($reply->stdout, 4), $reply->stderr, $reply->durationSeconds, $reply->terminationSignal, $reply->dispatch);
+        }));
+        try {
+            $end = Deadline::afterSeconds(10);
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'echo out; exit 7'), $end);
+            self::assertSame(7, $job->wait($end)->exitCode);
+            self::assertSame(0, $read->left);
+            $job->close();
+            $read->left = 2;
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'echo out; exit 7'), $end);
+            try {
+                $job->wait($end);
+                self::fail('A dead pane without a status supplied a result.');
+            } catch (ProgramStatusUnavailable $failure) {
+                self::assertStringContainsString('dead pane', $failure->getMessage());
+            }
+            $job->close();
+        } finally {
+            $server->close();
+        }
+    }
+
+    public function testACaptureThatDoesNotFitItsStatusIsReadAgain(): void
+    {
+        $race = new class {
+            public ?string $socket = null;
+            public string $pane = '';
+            public int $captures = 0;
+        };
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: self::intercept(static function (string $name, bool $after) use ($race): void {
+            if ($name !== 'capture-pane' || $race->socket === null) {
+                return;
+            }
+            // A hook of another client runs between the status and the capture of one reply. It deletes 14 rows of the screen.
+            if (!$after && ++$race->captures === 1) {
+                TmuxFixture::command($race->socket, 'set-hook', '-g', 'after-display-message', "resize-window -t $race->pane -y 10");
+            } elseif ($after) {
+                TmuxFixture::command($race->socket, 'set-hook', '-gu', 'after-display-message');
+            }
+        }));
+        try {
+            $end = Deadline::afterSeconds(10);
+            $script = 'for ($task = 1; $task <= 20; ++$task) { echo "task$task\n"; } echo "\e[20A"; usleep(300000); exit(7);';
+            $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $script), $end);
+            $race->pane = $job->pane->id->value;
+            $race->socket = $server->socketPath;
+            $result = $job->wait($end);
+            self::assertSame(2, $race->captures);
+            self::assertNotContains('task20', $result->completeLines());
+            self::assertTrue($result->clipped);
+            $job->close();
+        } finally {
+            $server->close();
+        }
+    }
+
+    public function testAScreenIsReadOnlyWithRoomForIt(): void
+    {
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: new RevoltRunner());
+        $other = new RevoltRunner();
+        try {
+            $end = Deadline::afterSeconds(10);
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'echo out; exit 7'), $end);
+            $other->processes->reserveBytes(33_000_000);
+            try {
+                $job->wait($end);
+                self::fail('A screen was read without room for it.');
+            } catch (OutputLimitExceeded) {
+            } finally {
+                $other->processes->releaseBytes(33_000_000);
+            }
+            self::assertSame(7, $job->wait($end)->exitCode);
+            $job->close();
+        } finally {
+            $other->processes->close();
+            $server->close();
         }
     }
 

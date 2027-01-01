@@ -551,7 +551,7 @@ final class ProgramExecution
                 then: $this->historyMark === null ? [$capture] : [$oldest, $capture],
             );
             $status = $this->observe($screen->status());
-            if ($status === null || !$status->ended() || !$screen->holds($status) || $screen->status() !== ($settled ?? $screen->status())) {
+            if ($status === null || !$screen->holds($status) || $screen->status() !== ($settled ?? $screen->status())) {
                 return null;
             }
             $signal = $status->signal === '' ? null : $this->signalNumber($status->signal, $deadline, $cancelled);
@@ -631,8 +631,8 @@ final class ProgramExecution
         if ($failure instanceof CommandFailed) {
             return str_starts_with($failure->diagnostics()['stderr'], 'no server running on ');
         }
-        // A missing socket file does not show it alone, because a daemon keeps running without one.
-        return $failure instanceof StaleReference && $this->identity->lease?->removed() === true && self::process($this->identity->pid) === null;
+        // A missing socket file does not show it, because a daemon keeps running without one.
+        return $failure instanceof StaleReference && self::process($this->identity->pid) === null;
     }
 
     /** @return array{session: string, tty: int, started: string}|null A live process's session, controlling terminal and start time. */

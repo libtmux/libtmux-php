@@ -105,13 +105,12 @@ final class RetainedScreen
         if ($this->bytesClipped && !$this->startsAtLine) {
             $end = strpos($this->tail, "\n");
             $this->tail = $end === false ? '' : substr($this->tail, $end + 1);
-            $this->startsAtLine = true;
         }
         $cut = max(0, strlen($this->tail) - ($this->received - $this->aboveScreen));
         $visible = substr($this->tail, $cut);
         $preceding = substr($this->tail, 0, $cut);
         $history = self::rows($preceding);
-        $firstComplete = $this->bytesClipped ? $this->startsAtLine : $fromStart;
+        $firstComplete = $this->bytesClipped || $fromStart;
         $lastComplete = str_ends_with($this->tail, "\n");
         $wraps = $preceding !== '' && !str_ends_with($preceding, "\n");
         return new ProgramResult($status->exit, $signal, $visible, $history, !$fromStart || $lowered || $this->bytesClipped, $firstComplete, $lastComplete, $wraps);
