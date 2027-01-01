@@ -11,9 +11,12 @@ use UnexpectedValueException;
 /** @internal What one status row says about the pane of a program. */
 final readonly class PaneStatus
 {
-    public const string FORMAT = '#{pane_dead}|#{pane_dead_status}|#{pane_dead_signal}|#{history_size}|#{history_limit}|#{history_collected}|#{history_generation}|#{pane_width}|#{pane_height}|#{alternate_on}|#{cursor_x}|#{cursor_y}|#{pane_pid}|.';
+    public const string FORMAT = '#{pane_dead}|#{pane_dead_status}|#{pane_dead_signal}|#{history_size}|#{history_limit}|#{history_collected}|#{history_generation}|#{pane_width}|#{pane_height}|#{alternate_on}|#{cursor_x}|#{cursor_y}|#{pane_pid}|#{pane_pipe}|.';
 
-    /** @param string $signal The signal's name or number as tmux prints it, or an empty string. */
+    /**
+     * @param string $signal The signal's name or number as tmux prints it, or an empty string.
+     * @param bool $piped Whether another client has `pipe-pane` copy the output to a command.
+     */
     private function __construct(
         public bool $dead,
         public ?int $exit,
@@ -26,6 +29,7 @@ final readonly class PaneStatus
         public int $height,
         public bool $alternate,
         public string $pid,
+        public bool $piped,
     ) {}
 
     /** Null for a row that tmux cut short. From tmux 3.7 a row ends at the field that took over 100 ms, before its last mark. */
@@ -35,7 +39,7 @@ final readonly class PaneStatus
             return null;
         }
         $fields = explode('|', $row);
-        if (count($fields) !== 14 || ($fields[1] !== '' && $fields[2] !== '')) {
+        if (count($fields) !== 15 || ($fields[1] !== '' && $fields[2] !== '')) {
             throw new ProgramStatusUnavailable('tmux did not report one terminal status for the pane.');
         }
         try {
@@ -51,6 +55,7 @@ final readonly class PaneStatus
                 Scalar::integer($fields[8]),
                 $fields[9] === '1',
                 $fields[12],
+                $fields[13] === '1',
             );
         } catch (UnexpectedValueException $failure) {
             throw new ProgramStatusUnavailable('tmux reported an invalid terminal status or history dimension.', previous: $failure);

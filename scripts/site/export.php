@@ -614,7 +614,8 @@ function examplesGuide(): string
         }
         if ($file === 'retained-program.php') {
             $text .= "\nA retained program needs tmux " . Capabilities::FEATURES['program-owned']['since'] . " or later. An older daemon refuses the start.\n"
-                . "One server handle has room for six open jobs. Close a job to make room for the next, also when its program has ended.\n";
+                . "One server handle has room for six open jobs. Close a job to make room for the next, also when its program has ended.\n\n"
+                . "If another client copies the pane to a log with `pipe-pane`, wait for the job before you close it. Closing removes the pane, and the log loses what its command has not read.\n";
         }
         $text .= "\n[Open `examples/$file`](../../examples/$file)\n\n```console\n$ php examples/$file\n" . rtrim($stdout, "\n")
             . "\n```\n\n```php file=\"examples/$file\"\n```\n";

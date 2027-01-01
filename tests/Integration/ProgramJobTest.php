@@ -236,6 +236,48 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    /** @param float $limit Seconds that the wait has, or 0.0 to let the command of the pipe read in time. */
+    #[TestWith([0.0])]
+    #[TestWith([4.0])]
+    public function testAWaitLeavesThePaneOpenForTheCommandOfAPipe(float $limit): void
+    {
+        $dir = TmuxFixture::privateDirectory();
+        $server = Server::createPrivate(TmuxFixture::executable());
+        $reader = null;
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(30);
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'read line; seq 1 150000; sleep 0.3; exit 7'), $end);
+            $pane = $job->pane->id->value;
+            // The command starts to read late, and the output is larger than the pipe.
+            TmuxFixture::command($socket, 'pipe-pane', '-t', $pane, "while [ ! -f $dir/go ]; do sleep 0.02; done; cat > $dir/log; touch $dir/done");
+            $job->pane->sendKeys(Key::Enter, $end);
+            $job->pane->waitForText('150000', $end);
+            if ($limit === 0.0) {
+                $reader = new Process(['/bin/sh', '-c', 'sleep 2.5; touch "$1"', 'sh', "$dir/go"]);
+                $reader->start();
+            }
+            $result = $job->wait($limit === 0.0 ? $end : Deadline::afterSeconds($limit));
+            self::assertSame(7, $result->exitCode);
+            self::assertContains('150000', $result->completeLines());
+            self::assertSame($limit === 0.0, is_file("$dir/go"));
+            $job->close();
+            touch("$dir/go");
+            while (!is_file("$dir/done")) {
+                $end->check();
+                usleep(5000);
+            }
+            self::assertSame($limit === 0.0, str_contains((string) file_get_contents("$dir/log"), "\n150000\r\n"));
+        } finally {
+            $reader?->wait();
+            touch("$dir/go");
+            $server->close();
+            array_map(unlink(...), glob("$dir/*") ?: []);
+            rmdir($dir);
+        }
+    }
+
     public function testTheHistoryEndsWhereTheScreenBeginsWhileAProcessRepaints(): void
     {
         $dir = TmuxFixture::privateDirectory();

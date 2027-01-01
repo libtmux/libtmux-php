@@ -43,6 +43,13 @@ lost.
 [Program result](docs/api.md#libtmux-programresult) ·
 [tmux 3.7](https://github.com/tmux/tmux/blob/3.7/screen.c#L409-L432)
 
+When another client copied the pane to a command with `pipe-pane`, closing a
+job after its wait previously cut off the output that the command had not read.
+`ProgramJob::wait()` now waits until the command has read everything, or until
+one second before the deadline. `ProgramJob::close()` alone does not wait.
+[Wait for a job](docs/api.md#libtmux-programjob-wait) ·
+[tmux 3.7](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384)
+
 `ProgramJob::wait()` previously paused 10 ms between two reads of the
 program's status. The pause now starts at 10 ms and grows by half after each
 read, up to 100 ms. A wait can return up to 100 ms later for a long program.

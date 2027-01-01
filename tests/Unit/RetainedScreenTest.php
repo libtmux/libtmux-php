@@ -22,7 +22,7 @@ final class RetainedScreenTest extends TestCase
         // The wrapped line starts in the history and ends on the screen. The last row wraps into nothing.
         $rows = "-3 -  \n-2 - first\n-1 W aaaa\n0 - bb\n1 X 7 - text\n2 W cccc\n";
         $screen = new RetainedScreen('mark');
-        foreach (str_split("1|7||3|2000|||4|3|0|0|2||.\nmark\na hook printed this\n" . $rows, $chunk) as $part) {
+        foreach (str_split("1|7||3|2000|||4|3|0|0|2|||.\nmark\na hook printed this\n" . $rows, $chunk) as $part) {
             $screen->receive($part);
         }
         $status = PaneStatus::parse($screen->status());
@@ -42,7 +42,7 @@ final class RetainedScreenTest extends TestCase
     #[TestWith([''])]
     public function testAReplyWithoutEveryRowIsNotWhole(string $rows): void
     {
-        $status = '1|7||1|2000|0|0|4|2|0|0|1||.';
+        $status = '1|7||1|2000|0|0|4|2|0|0|1|||.';
         $screen = new RetainedScreen(null);
         $screen->receive("$status\n$rows");
         $parsed = PaneStatus::parse($status);
@@ -56,9 +56,9 @@ final class RetainedScreenTest extends TestCase
     {
         self::assertNull(PaneStatus::parse(''));
         self::assertNull(PaneStatus::parse('1|7||3|2000|0|0|80|24|0|0|2|'));
-        self::assertTrue(PaneStatus::parse('0||TERM|3|2000|0|0|80|24|0|0|2||.')?->ended());
-        self::assertFalse(PaneStatus::parse('0|||3|2000|0|0|80|24|0|0|2|42|.')?->ended());
+        self::assertTrue(PaneStatus::parse('0||TERM|3|2000|0|0|80|24|0|0|2|||.')?->ended());
+        self::assertFalse(PaneStatus::parse('0|||3|2000|0|0|80|24|0|0|2|42|0|.')?->ended());
         $this->expectException(ProgramStatusUnavailable::class);
-        PaneStatus::parse('1|256||3|2000|0|0|80|24|0|0|2||.');
+        PaneStatus::parse('1|256||3|2000|0|0|80|24|0|0|2|||.');
     }
 }

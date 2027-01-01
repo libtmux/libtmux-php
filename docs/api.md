@@ -2446,6 +2446,9 @@ tmux hangs up the terminal of a program that is still running. A program that st
 ignores the hang-up and has moved to another controlling terminal, because the job can then no longer tell that it is
 the program.
 
+Output that another client's `pipe-pane` command has not taken yet is lost with the pane. [`self::wait()`](#libtmux-programjob-wait) waits
+for that command, and a close does not.
+
 A job whose pane is already gone, or whose daemon no longer listens on its socket, closes without an error and
 still ends the program. So does a second close.
 
@@ -2457,7 +2460,7 @@ Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailu
 
 Throws [`RuntimeException`](https://www.php.net/class.runtimeexception). The session and the program are gone, and a private launch file could not be removed. Every later close throws it again.
 
-[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L71)
+[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L78)
 
 <a id="libtmux-programjob-wait"></a>
 
@@ -2479,6 +2482,10 @@ tmux can also hold the pane open after the program has gone, when output was unr
 [recorded the program's status](https://github.com/tmux/tmux/blob/3.8/server.c#L498-L503). The wait returns that status,
 and the screen once it stops changing. A process that the program left behind can keep writing there. If the screen still
 changes after one second, the wait returns the status with the screen of that moment.
+
+Another client can let `pipe-pane` copy the output to a command, such as a log. tmux keeps the pane open until that
+command has taken all of it. The wait lasts as long, and ends one second before the deadline at the latest. It then
+returns the status although the command is not done.
 
 Throws [`\LibTmux\Exception\Cancelled`](#libtmux-exception-cancelled). This wait was cancelled. Another waiter can still collect the result.
 
@@ -2502,7 +2509,7 @@ Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailu
  */
 ```
 
-[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L51)
+[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L55)
 
 <a id="libtmux-programresult"></a>
 

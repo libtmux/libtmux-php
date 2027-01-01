@@ -40,6 +40,8 @@ final class ProgramExecution
     // changing. tmux answers a poll only when it is not stopped, so the polls show that it had time for the output.
     private const int SETTLE_POLLS = 5;
     private const float SETTLE_SECONDS = 1.0;
+    // Seconds before its deadline at which a wait stops waiting for the command of a pipe.
+    private const float PIPE_MARGIN = 1.0;
     // Seconds a program has to end after the hang-up, after SIGTERM, and after SIGKILL.
     private const float HANGUP_GRACE = 0.5;
     private const float TERM_GRACE = 1.0;
@@ -476,7 +478,10 @@ final class ProgramExecution
                         // program left behind can write for ever, so it cannot hold the status back.
                         $this->settling ??= Deadline::afterSeconds(self::SETTLE_SECONDS);
                         $waited = ++$this->polls >= self::SETTLE_POLLS && $this->settling->remainingSeconds() <= 0.0;
-                        if ($status->dead || $row === $settled || $waited) {
+                        // tmux also keeps the pane open until the command of a pipe has taken all output, and removing the
+                        // pane would cut that off. Stop early enough to still return the status.
+                        $logging = $status->piped && $deadline->remainingSeconds() > self::PIPE_MARGIN;
+                        if ($status->dead || (!$logging && ($row === $settled || $waited))) {
                             $this->result = $this->read($status->dead || $waited ? null : $row, $deadline, $cancelled);
                         }
                         $settled = $row;

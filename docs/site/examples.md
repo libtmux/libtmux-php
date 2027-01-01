@@ -157,6 +157,8 @@ answer=42
 A retained program needs tmux 3.7 or later. An older daemon refuses the start.
 One server handle has room for six open jobs. Close a job to make room for the next, also when its program has ended.
 
+If another client copies the pane to a log with `pipe-pane`, wait for the job before you close it. Closing removes the pane, and the log loses what its command has not read.
+
 [Open `examples/retained-program.php`](../../examples/retained-program.php)
 
 ```console

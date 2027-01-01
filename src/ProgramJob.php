@@ -37,6 +37,10 @@ final readonly class ProgramJob
      * and the screen once it stops changing. A process that the program left behind can keep writing there. If the screen still
      * changes after one second, the wait returns the status with the screen of that moment.
      *
+     * Another client can let `pipe-pane` copy the output to a command, such as a log. tmux keeps the pane open until that
+     * command has taken all of it. The wait lasts as long, and ends one second before the deadline at the latest. It then
+     * returns the status although the command is not done.
+     *
      * @param Deadline $deadline When to stop waiting. The program keeps running.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws \LibTmux\Exception\Cancelled This wait was cancelled. Another waiter can still collect the result.
@@ -59,6 +63,9 @@ final readonly class ProgramJob
      * `SIGTERM`, and `SIGKILL` one second after that. Processes the program started are left alone. So is a program that
      * ignores the hang-up and has moved to another controlling terminal, because the job can then no longer tell that it is
      * the program.
+     *
+     * Output that another client's `pipe-pane` command has not taken yet is lost with the pane. {@link self::wait()} waits
+     * for that command, and a close does not.
      *
      * A job whose pane is already gone, or whose daemon no longer listens on its socket, closes without an error and
      * still ends the program. So does a second close.
