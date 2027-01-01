@@ -77,6 +77,10 @@ One server handle has room for six open jobs. `Server::startProgram()`
 previously threw `ProgramStartFailed` for the next one and left its session
 behind until `recover()` was called. It now throws `TransportFailure` before it
 creates anything. A job keeps its place until it is closed.
+
+While other commands of the same handle were running, `Server::startProgram()`
+and `Server::watchOutput()` could fail for lack of a place although there was
+room. They now wait for those commands, within the deadline.
 [Start a program](docs/api.md#libtmux-server-startprogram)
 
 `Server::startProgram()` previously threw `ProgramStartFailed` for a program

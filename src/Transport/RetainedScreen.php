@@ -9,7 +9,8 @@ use LibTmux\ProgramResult;
 /**
  * @internal Retain the newest rendered bytes of a pane while the ordinary client drains one reply.
  * The reply holds a status row, the pane's oldest row if the history can hold a mark, and the numbered rows of one capture.
- * tmux runs the commands of one list without reading the pane in between, so all of it is one moment.
+ * tmux runs the commands of one list without reading the pane in between, so all of it is one moment. A hook of another client
+ * can make it wait there. The rows still come from one capture then, and a status that does not fit their number is refused.
  */
 final class RetainedScreen
 {
