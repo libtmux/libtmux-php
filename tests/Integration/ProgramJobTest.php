@@ -15,6 +15,7 @@ use LibTmux\Exception\TargetGone;
 use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnsupportedFeature;
+use LibTmux\ProgramJob;
 use LibTmux\Server;
 use LibTmux\Support\Capabilities;
 use LibTmux\Support\TmuxVersion;
@@ -262,6 +263,52 @@ final class ProgramJobTest extends TestCase
             unlink($running);
             $server->close();
             rmdir($dir);
+        }
+    }
+
+    public function testASeventhJobIsRefusedBeforeAnythingIsCreated(): void
+    {
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: new RevoltRunner());
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $jobs = $refused = [];
+            $starts = [];
+            for ($start = 0; $start < 9; ++$start) {
+                $starts[] = self::later(0, static fn(): ProgramJob => $server->startProgram(Program::argv('/bin/sh', '-c', 'exit 7'), Deadline::afterSeconds(20)));
+            }
+            foreach ($starts as $start) {
+                try {
+                    $job = $start();
+                    self::assertInstanceOf(ProgramJob::class, $job);
+                    $jobs[] = $job;
+                } catch (TransportFailure $failure) {
+                    $refused[] = $failure;
+                }
+            }
+            self::assertCount(6, $jobs);
+            self::assertCount(3, $refused);
+            foreach ($refused as $failure) {
+                self::assertNotInstanceOf(ProgramStartFailed::class, $failure);
+                self::assertSame(DispatchState::NotStarted, $failure->dispatch);
+            }
+            self::assertSame(6, $server->snapshot()->sessions()->count());
+            self::assertCount(6, glob(dirname($socket) . '/job-*') ?: []);
+            // The end of a program does not give its place back. Closing its job does.
+            self::assertSame(7, $jobs[0]->wait(Deadline::afterSeconds(10))->exitCode);
+            try {
+                $server->startProgram(Program::argv('/bin/true'));
+                self::fail('A seventh job was started.');
+            } catch (TransportFailure $failure) {
+                self::assertNotInstanceOf(ProgramStartFailed::class, $failure);
+            }
+            $jobs[0]->close();
+            $jobs[0] = $server->startProgram(Program::argv('/bin/sh', '-c', 'exit 8'), Deadline::afterSeconds(10));
+            self::assertSame(8, $jobs[0]->wait(Deadline::afterSeconds(10))->exitCode);
+            array_map(static fn(ProgramJob $job) => $job->close(), $jobs);
+            self::assertSame(0, $server->snapshot()->sessions()->count());
+        } finally {
+            $server->close();
         }
     }
 

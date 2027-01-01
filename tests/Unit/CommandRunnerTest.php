@@ -672,6 +672,31 @@ final class CommandRunnerTest extends TestCase
         self::assertSame($watchers, EventLoop::getIdentifiers());
     }
 
+    public function testAChildThatStaysWaitsForShortCommandsInsteadOfBeingRefused(): void
+    {
+        $runner = new RevoltRunner();
+        $end = Deadline::afterSeconds(10);
+        try {
+            for ($command = 0; $command < 8; ++$command) {
+                EventLoop::queue(static function () use ($runner, $end): void {
+                    $runner->run(['/bin/sleep', '0.3'], $end);
+                });
+            }
+            $runner->processes->delay(0.05);
+            $child = $runner->processes->open(['/bin/cat'], $end);
+            for ($resident = 1; $resident < 7; ++$resident) {
+                $runner->processes->open(['/bin/cat'], $end);
+            }
+            $child->close();
+            $runner->processes->open(['/bin/cat'], $end);
+            $this->expectException(TransportFailure::class);
+            $this->expectExceptionMessage('This server handle has no place left');
+            $runner->processes->open(['/bin/cat'], $end);
+        } finally {
+            $runner->processes->close();
+        }
+    }
+
     public function testPendingInputRepliesAndSubscriptionsShareOneLoopBudget(): void
     {
         $a = (new RevoltRunner())->processes;

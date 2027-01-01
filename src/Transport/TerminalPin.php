@@ -46,6 +46,8 @@ final class TerminalPin
                 }
                 $reply .= $bytes;
             },
+            // The job's own place covers it. A start opens its second pin after it closed the first.
+            reserved: true,
         );
         try {
             while (true) {

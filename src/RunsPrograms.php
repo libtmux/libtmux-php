@@ -28,6 +28,10 @@ trait RunsPrograms
      * Where `/bin/sh` is bash, the output can begin with its own lines: a warning when it cannot load the locale of `LC_ALL`,
      * and a trace when `SHELLOPTS` holds `xtrace`.
      *
+     * One server handle has room for six open jobs, and for one fewer with each session that {@see Server::watchOutput()} watches.
+     * A job keeps its place until it is closed, also after its program has ended, and a failed start until it is recovered.
+     * All server handles on one event loop share 31 places, and each private server takes one of them.
+     *
      * The private server does not read your tmux configuration. If another client sets a hook on it, that hook can make a start
      * or a wait fail, or add its output to the result. A hook that splits the new window makes every start fail and leaves its
      * session behind. Close the server to remove what such a start left.
@@ -38,7 +42,7 @@ trait RunsPrograms
      * @throws UnsupportedFeature Use a private server on tmux 3.7 or later from a Linux PHP CLI process.
      * @throws \LengthException The program is too long for one tmux command, at about 1,400 bytes of executable and arguments. Nothing was started.
      * @throws \LibTmux\Exception\ProgramStartFailed Recover the original operation before attempting another launch.
-     * @throws \LibTmux\Exception\TransportFailure The launch was cancelled, ran out of time or could not reach the server.
+     * @throws \LibTmux\Exception\TransportFailure The server handle has no room for another job, or the launch was cancelled, ran out of time or could not reach the server. Nothing was started.
      * @see ProgramJob::wait()
      * @example ../examples/retained-program.php
      * @phpstan-impure

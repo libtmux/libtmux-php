@@ -155,6 +155,7 @@ answer=42
 ## Collect a short-lived program’s result
 
 A retained program needs tmux 3.7 or later. An older daemon refuses the start.
+One server handle has room for six open jobs. Close a job to make room for the next, also when its program has ended.
 
 [Open `examples/retained-program.php`](../../examples/retained-program.php)
 

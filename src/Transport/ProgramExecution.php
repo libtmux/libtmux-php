@@ -70,6 +70,7 @@ final class ProgramExecution
     private bool $recovered = false;
     private bool $removing = false;
     private bool $closed = false;
+    private bool $reserved = false;
     private bool $killing = false;
     private bool $cleanupStarted = false;
     private bool $cleanupFinished = false;
@@ -101,6 +102,9 @@ final class ProgramExecution
     public function start(Program $program, Deadline $deadline, ?callable $cancelled): ProgramJob
     {
         try {
+            // Every job holds one child until it closes. Without room for it, nothing is created.
+            $this->processes->reserve($deadline, $cancelled);
+            $this->reserved = true;
             $this->gate->prepare($this->runner, $deadline, $cancelled);
             $args = $this->gate->launch($program);
             CommandEncoding::branch($args);
@@ -730,6 +734,9 @@ final class ProgramExecution
             } catch (Throwable $failure) {
                 $this->closeFailure ??= $failure;
             }
+        }
+        if ($this->reserved) {
+            $this->processes->release();
         }
         $this->cleanupFinished = true;
         // After a stale close the program can still run. The server keeps this job and ends it with the daemon.

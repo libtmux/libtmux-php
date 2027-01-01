@@ -10,7 +10,10 @@ use LibTmux\Transport\Deadline;
 use LibTmux\Transport\DispatchState;
 use Throwable;
 
-/** A private job may still exist. Reconcile this operation before trying to launch another. */
+/**
+ * A private job may still exist. Reconcile this operation before trying to launch another.
+ * Until then it keeps its place among the six open jobs that one server handle has room for.
+ */
 final class ProgramStartFailed extends TransportFailure
 {
     /**

@@ -16,6 +16,8 @@ final class ProcessBudget
     private static ?WeakMap $loops = null;
     /** @var array<int, int> */
     private array $active = [];
+    /** @var array<int, int> The places of children that stay, by handle. */
+    private array $residents = [];
     /** @var array<int, array<int, true>> */
     private array $waiting = [];
     private int $next = 0;
@@ -34,19 +36,39 @@ final class ProcessBudget
         return self::$loops[$driver] ??= new self();
     }
 
-    /** @param (callable(): bool)|null $cancelled */
-    public function acquire(ProcessScope $scope, bool $persistent, Deadline $deadline, ?callable $cancelled, int $requestBytes): void
+    /**
+     * Take a place for one child. Short commands wait for theirs. A child that stays gets none beyond the seventh of a handle
+     * or the 31st of an event loop, so that one remains for short commands.
+     *
+     * @param (callable(): bool)|null $cancelled
+     */
+    public function acquire(ProcessScope $scope, bool $resident, Deadline $deadline, ?callable $cancelled, int $requestBytes): void
     {
         $scope->check($deadline, $cancelled);
         $id = spl_object_id($scope);
-        if ($persistent) {
-            if (($this->active[$id] ?? 0) >= 7 || $this->children >= 31) {
-                throw new TransportFailure('A resident child would use the slot reserved for finite commands.');
+        if ($resident) {
+            $full = match (true) {
+                ($this->residents[$id] ?? 0) >= 7 => 'server handle',
+                array_sum($this->residents) >= 31 => 'event loop',
+                default => null,
+            };
+            if ($full !== null) {
+                throw new TransportFailure("This $full has no place left for another program or output subscription. Close one first.");
             }
-            $this->admit($id);
-
-            return;
+            $this->residents[$id] = ($this->residents[$id] ?? 0) + 1;
         }
+        try {
+            $this->enter($scope, $deadline, $cancelled, $requestBytes);
+        } catch (\Throwable $failure) {
+            $this->leave($id, $resident);
+            throw $failure;
+        }
+    }
+
+    /** @param (callable(): bool)|null $cancelled */
+    private function enter(ProcessScope $scope, Deadline $deadline, ?callable $cancelled, int $requestBytes): void
+    {
+        $id = spl_object_id($scope);
         if ($this->waiting === [] && ($this->active[$id] ?? 0) < 8 && $this->children < 32) {
             $this->admit($id);
 
@@ -67,7 +89,7 @@ final class ProcessBudget
             }
         } catch (\Throwable $failure) {
             if (!$this->pending($id, $ticket)) {
-                $this->release($scope);
+                $this->release($scope, false);
             } else {
                 unset($this->waiting[$id][$ticket]);
                 --$this->queued;
@@ -86,9 +108,17 @@ final class ProcessBudget
         return isset($this->waiting[$id][$ticket]);
     }
 
-    public function release(ProcessScope $scope): void
+    private function leave(int $id, bool $resident): void
+    {
+        if ($resident && --$this->residents[$id] === 0) {
+            unset($this->residents[$id]);
+        }
+    }
+
+    public function release(ProcessScope $scope, bool $resident): void
     {
         $id = spl_object_id($scope);
+        $this->leave($id, $resident);
         if (--$this->active[$id] === 0) {
             unset($this->active[$id]);
         }

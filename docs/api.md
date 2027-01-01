@@ -346,8 +346,9 @@ final class ProgramStartFailed extends TransportFailure
 ```
 
 A private job may still exist. Reconcile this operation before trying to launch another.
+Until then it keeps its place among the six open jobs that one server handle has room for.
 
-[`LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure) · [Source](../src/Exception/ProgramStartFailed.php#L14)
+[`LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure) · [Source](../src/Exception/ProgramStartFailed.php#L17)
 
 <a id="libtmux-exception-programstartfailed-property-operationtoken"></a>
 
@@ -359,7 +360,7 @@ public readonly string $operationToken
 
 Identifies the launch. Its private session is named `libtmux-job-<token>`.
 
-[Declaring type](#libtmux-exception-programstartfailed) · [Source](../src/Exception/ProgramStartFailed.php#L24)
+[Declaring type](#libtmux-exception-programstartfailed) · [Source](../src/Exception/ProgramStartFailed.php#L27)
 
 <a id="libtmux-exception-programstartfailed-property-program"></a>
 
@@ -371,7 +372,7 @@ public readonly DispatchState $program
 
 How far the program got. `NotStarted` means that it was not released to run.
 
-[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/ProgramStartFailed.php#L26)
+[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/ProgramStartFailed.php#L29)
 
 <a id="libtmux-exception-programstartfailed-property-staging"></a>
 
@@ -383,7 +384,7 @@ public readonly DispatchState $staging
 
 How far tmux got with creating the private session.
 
-[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/ProgramStartFailed.php#L25)
+[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/ProgramStartFailed.php#L28)
 
 <a id="libtmux-exception-programstartfailed-recover"></a>
 
@@ -410,7 +411,7 @@ Throws [`self`](#libtmux-exception-programstartfailed). Recovery stopped or the 
  */
 ```
 
-[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/Exception/ProgramStartFailed.php#L46)
+[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/Exception/ProgramStartFailed.php#L49)
 
 <a id="libtmux-exception-programstatusunavailable"></a>
 
@@ -5551,6 +5552,10 @@ variables anew, such as `IFS` and `OPTIND`, and dash drops a variable whose name
 Where `/bin/sh` is bash, the output can begin with its own lines: a warning when it cannot load the locale of `LC_ALL`,
 and a trace when `SHELLOPTS` holds `xtrace`.
 
+One server handle has room for six open jobs, and for one fewer with each session that [`Server::watchOutput()`](#libtmux-server-watchoutput) watches.
+A job keeps its place until it is closed, also after its program has ended, and a failed start until it is recovered.
+All server handles on one event loop share 31 places, and each private server takes one of them.
+
 The private server does not read your tmux configuration. If another client sets a hook on it, that hook can make a start
 or a wait fail, or add its output to the result. A hook that splits the new window makes every start fail and leaves its
 session behind. Close the server to remove what such a start left.
@@ -5561,7 +5566,7 @@ Throws [`LengthException`](https://www.php.net/class.lengthexception). The progr
 
 Throws [`\LibTmux\Exception\ProgramStartFailed`](#libtmux-exception-programstartfailed). Recover the original operation before attempting another launch.
 
-Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure). The launch was cancelled, ran out of time or could not reach the server.
+Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure). The server handle has no room for another job, or the launch was cancelled, ran out of time or could not reach the server. Nothing was started.
 
 See [`ProgramJob::wait()`](#libtmux-programjob-wait).
 
@@ -5576,7 +5581,7 @@ Example [`examples/retained-program.php`](../examples/retained-program.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L46)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L50)
 
 <a id="libtmux-server-watchoutput"></a>
 

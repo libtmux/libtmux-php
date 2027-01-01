@@ -73,6 +73,12 @@ values when your environment had a variable named `state`, `attempts` or
 `BASH_ENV`, and its output was part of the result. Neither happens now.
 [Start a program](docs/api.md#libtmux-server-startprogram)
 
+One server handle has room for six open jobs. `Server::startProgram()`
+previously threw `ProgramStartFailed` for the next one and left its session
+behind until `recover()` was called. It now throws `TransportFailure` before it
+creates anything. A job keeps its place until it is closed.
+[Start a program](docs/api.md#libtmux-server-startprogram)
+
 `Server::startProgram()` previously threw `ProgramStartFailed` for a program
 of about 1,500 to 3,100 bytes, and left a staged session for `recover()` to
 remove. It now throws `LengthException` and leaves nothing, as it did for a
