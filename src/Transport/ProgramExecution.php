@@ -512,15 +512,18 @@ final class ProgramExecution
         $visibleBytes = 0;
         $target = (string) $this->pane;
         $rows = $historySize;
+        $marked = false;
         if ($this->initialGeneration !== null) {
             // Restoring the main screen reflows it once if its width changed. An extra reset may have erased history.
             $expected = $this->initialGeneration + (int) ($width !== $this->initialWidth);
             $knownStart = $generation === (string) $expected && $collected === '0' && $alternate === '0';
         } else {
-            $knownStart = $this->hasHistoryMark($rows, $deadline, $cancelled);
-            if ($knownStart) {
+            $marked = $this->hasHistoryMark($rows, $deadline, $cancelled);
+            if ($marked) {
                 --$rows;
             }
+            // tmux puts the main screen aside while a program uses the alternate one, so its rows are missing here.
+            $knownStart = $marked && $alternate === '0';
         }
         $clipped = !$knownStart || $historyLimit === 0 || $rows > RetainedScreen::HISTORY_ROWS;
         $this->processes->reserveBytes(RetainedScreen::BYTE_LIMIT);
@@ -540,7 +543,7 @@ final class ProgramExecution
                 output: new OutputPolicy(PHP_INT_MAX, 4096, 0, $screen->receive(...)),
             );
             if ($this->guarded($query, $deadline, $cancelled)->stdout !== $row
-                || ($this->initialGeneration === null && $knownStart !== $this->hasHistoryMark($historySize, $deadline, $cancelled))) {
+                || ($this->initialGeneration === null && $marked !== $this->hasHistoryMark($historySize, $deadline, $cancelled))) {
                 if ($open) {
                     // Output still arrived. The caller reads the pane again.
                     return null;

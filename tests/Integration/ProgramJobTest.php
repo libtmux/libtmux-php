@@ -127,6 +127,23 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    public function testRowsBehindTheAlternateScreenAreReportedAsMissing(): void
+    {
+        $server = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $source = 'for ($row = 1; $row <= 30; ++$row) { echo "row$row\n"; } echo "\e[?1049h", "full screen\n"; usleep(200000); exit(7);';
+            $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $source), Deadline::afterSeconds(10));
+            $result = $job->wait(Deadline::afterSeconds(10));
+            self::assertSame(7, $result->exitCode);
+            self::assertNotContains('row30', $result->completeLines());
+            self::assertTrue($result->clipped);
+            self::assertFalse($result->firstLineComplete);
+            $job->close();
+        } finally {
+            $server->close();
+        }
+    }
+
     public function testTheManifestListsEveryCommandAndFlagAProgramRunSends(): void
     {
         $sent = new class {

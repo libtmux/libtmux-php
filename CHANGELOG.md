@@ -29,6 +29,11 @@ status tmux recorded, and the screen once it stops changing. Sending input to
 such a pane throws `PaneDied`.
 [Wait for a job](docs/api.md#libtmux-programjob-wait)
 
+On tmux 3.7 through 3.7c, `ProgramResult::$clipped` was previously false for a
+program that ended on the alternate screen, although the rows it had printed
+before were missing. It is now true, as it is on tmux 3.8.
+[Program result](docs/api.md#libtmux-programresult)
+
 `ProgramJob::wait()` previously paused 10 ms between two reads of the
 program's status. The pause now starts at 10 ms and grows by half after each
 read, up to 100 ms. A wait can return up to 100 ms later for a long program.
