@@ -27,6 +27,8 @@ final class ProcessScope
     private bool $closing = false;
     private bool $closed = false;
     private ?Throwable $closeFailure = null;
+    /** How far the operation has got whose cancellation callback runs now. */
+    public private(set) DispatchState $progress = DispatchState::NotStarted;
 
     public function __construct(public readonly ?Driver $driver = null)
     {
@@ -39,7 +41,14 @@ final class ProcessScope
     {
         $this->assertOutsideCallback();
         $this->requireOpen($state);
-        $deadline->check($cancelled === null ? null : fn(): bool => $this->invoke($cancelled), $state);
+        $deadline->check($cancelled === null ? null : function () use ($cancelled, $state): bool {
+            $this->progress = $state;
+            try {
+                return $this->invoke($cancelled);
+            } finally {
+                $this->progress = DispatchState::NotStarted;
+            }
+        }, $state);
         if ($cancelled !== null) {
             // A user callback can suspend while another fiber closes this handle.
             $this->requireOpen($state);

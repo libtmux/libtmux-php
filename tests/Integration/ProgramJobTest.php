@@ -2229,10 +2229,20 @@ final class ProgramJobTest extends TestCase
             $pane = $job->pane->id->value;
             $race->replace = static fn() => TmuxFixture::command($socket, 'respawn-pane', '-k', '-t', $pane, '--', '/bin/cat', '-u');
             try {
-                $job->wait(Deadline::afterSeconds(4));
-                self::fail('Status and capture came from different executions.');
+                // Status and capture came in one reply, before the replacement.
+                $result = $job->wait(Deadline::afterSeconds(4));
+                self::assertSame(23, $result->exitCode);
+                self::assertSame('old', $result->completeLines()[0]);
+                self::assertFalse(TmuxVersion::atLeast(TmuxFixture::release(), '3.8'), 'A pane that can be emptied was not looked at again.');
             } catch (StaleReference) {
-                self::assertSame("0\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{pane_dead}'));
+                self::assertTrue(TmuxVersion::atLeast(TmuxFixture::release(), '3.8'));
+            }
+            self::assertNull($race->replace);
+            self::assertSame("0\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{pane_dead}'));
+            try {
+                $job->close();
+                self::fail('The replacement was removed.');
+            } catch (StaleReference) {
             }
         } finally {
             $s->close();
@@ -2257,6 +2267,37 @@ final class ProgramJobTest extends TestCase
             $job->close();
         } finally {
             $s->close();
+        }
+    }
+
+    #[TestWith(['command-error', 2.3])]
+    #[TestWith(['after-display-message', 0.6])]
+    public function testASlowHookOfAnotherClientDoesNotEndTheDaemonWithAClose(string $hook, float $seconds): void
+    {
+        $release = TmuxFixture::release();
+        if (TmuxVersion::atLeast($release, '3.8')) {
+            self::markTestSkipped("tmux $release does not end with a client that waits for a hook.");
+        }
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: new RevoltRunner());
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(20);
+            TmuxFixture::command($socket, 'new-session', '-d', '-s', 'keep', '/bin/sleep 600');
+            $job = $server->startProgram(Program::argv('/bin/sleep', '600'), $end);
+            TmuxFixture::command($socket, 'set-hook', '-g', $hook, "run-shell 'sleep $seconds; echo saved'");
+            $closed = self::later(0.3, $job->close(...));
+            try {
+                $job->wait($end);
+                self::fail('Closing an unsettled job supplied a result.');
+            } catch (ProgramClosed) {
+            }
+            $closed();
+            usleep((int) ($seconds * 1_000_000) + 300_000);
+            TmuxFixture::command($socket, 'set-hook', '-gu', $hook);
+            self::assertSame("keep\n", TmuxFixture::command($socket, 'list-sessions', '-F', '#{session_name}'));
+        } finally {
+            $server->close();
         }
     }
 

@@ -122,6 +122,12 @@ other failure the close can be repeated. `Server::close()` ends the program
 in both cases. `ProgramJob::wait()` lists `TargetGone` for a removed pane.
 [Close a job](docs/api.md#libtmux-programjob-close)
 
+`ProgramJob::close()` previously ended the tmux command that another fiber was
+running for the same job. On tmux 3.7 through 3.7c, that could end the daemon
+with every session on it, if the command was waiting for a hook of another
+client and the hook then printed something. A close now lets the command finish.
+[Close a job](docs/api.md#libtmux-programjob-close)
+
 From tmux 3.8, another client can empty a job's pane with `respawn-pane -E` and
 put its own text there. `ProgramJob::wait()` previously returned that text as
 the program's screen, or ran to its deadline, and `ProgramJob::close()` removed

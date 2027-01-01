@@ -25,6 +25,7 @@ use LibTmux\Model\WindowId;
 use LibTmux\PaneTarget;
 use LibTmux\ProgramJob;
 use LibTmux\ProgramResult;
+use LibTmux\Support\TmuxVersion;
 use Throwable;
 use UnexpectedValueException;
 
@@ -432,7 +433,10 @@ final class ProgramExecution
         $pin->check();
         ++$this->inFlight;
         try {
-            $stop = fn(): bool => ($cancelled !== null && $cancelled()) || $this->closed || (!$cleanup && $this->removing) || !$pin->alive();
+            // A removal lets a dispatched command end by itself. Below tmux 3.8 the daemon ends if the library ends a client that
+            // waits for a hook of another client, and the hook then prints something.
+            $stop = fn(): bool => (!$cleanup && $this->removing && $this->processes->progress === DispatchState::NotStarted)
+                || ($cancelled !== null && $cancelled()) || $this->closed || !$pin->alive();
             $result = $this->command($arguments, $deadline, $stop, (string) $this->pane, $this->guard($topology, $livePid), $output, $then);
             $pin->check(DispatchState::Started);
             return $result;
@@ -586,11 +590,17 @@ final class ProgramExecution
      * guard refuses first. tmux takes input only for an empty pane, and a pane stays empty until a respawn gives it another
      * terminal, so a check after a capture covers the capture too.
      *
+     * Earlier releases cannot empty a pane, and are not asked. tmux answers with an error, which runs the `command-error` hook
+     * of another client, and before 3.8 the daemon ends if the library ends a client whose hook still prints.
+     *
      * @param (callable(): bool)|null $cancelled
      * @param ?string $staged The guard of a job whose program was never released. Null uses the pinned terminal.
      */
     private function refuseEmptied(Deadline $deadline, ?callable $cancelled, bool $cleanup = false, ?string $staged = null): void
     {
+        if (!TmuxVersion::atLeast($this->identity->release, '3.8')) {
+            return;
+        }
         $question = ['display-message', '-I', '-t', (string) $this->pane];
         try {
             $staged === null
