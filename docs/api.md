@@ -2473,8 +2473,8 @@ it has collected dead, and the end can still be missing.
 
 tmux can also hold the pane open after the program has gone, when output was unread at the exit. By then it has
 [recorded the program's status](https://github.com/tmux/tmux/blob/3.8/server.c#L498-L503). The wait returns that status,
-and the screen once it stops changing. A process that the program left behind can keep writing there. After fifteen reads,
-which take one to two seconds, the wait returns the status with the visible screen of that moment alone, as `clipped`.
+and the screen once it stops changing. A process that the program left behind can keep writing there. If the screen still
+changes after one second and five reads, the wait returns the status with the visible screen alone, as `clipped`.
 
 Throws [`\LibTmux\Exception\Cancelled`](#libtmux-exception-cancelled). This wait was cancelled. Another waiter can still collect the result.
 

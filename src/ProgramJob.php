@@ -32,8 +32,8 @@ final readonly class ProgramJob
      *
      * tmux can also hold the pane open after the program has gone, when output was unread at the exit. By then it has
      * {@link https://github.com/tmux/tmux/blob/3.8/server.c#L498-L503 recorded the program's status}. The wait returns that status,
-     * and the screen once it stops changing. A process that the program left behind can keep writing there. After fifteen reads,
-     * which take one to two seconds, the wait returns the status with the visible screen of that moment alone, as `clipped`.
+     * and the screen once it stops changing. A process that the program left behind can keep writing there. If the screen still
+     * changes after one second and five reads, the wait returns the status with the visible screen alone, as `clipped`.
      *
      * @param Deadline $deadline When to stop waiting. The program keeps running.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.

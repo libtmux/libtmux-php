@@ -26,9 +26,9 @@ program that exits right after writing it. The exit code and signal are exact.
 `ProgramJob::wait()` previously ran to its deadline when a program left
 unread output at its exit and tmux held its pane open. It now returns the
 status tmux recorded, and the screen once it stops changing. A process that
-the program left behind can keep writing there. After fifteen reads the wait
-then returns the visible screen alone, as `clipped`. Sending input to such a
-pane throws `PaneDied`.
+the program left behind can keep writing there. If the screen still changes
+after one second and five reads, the wait returns the visible screen alone, as
+`clipped`. Sending input to such a pane throws `PaneDied`.
 [Wait for a job](docs/api.md#libtmux-programjob-wait)
 
 On tmux 3.7 through 3.7c, `ProgramResult::$clipped` was previously false for a

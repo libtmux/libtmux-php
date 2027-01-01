@@ -37,9 +37,10 @@ final class ProgramExecution
     // Seconds between two status polls of a wait: the first pause, and the longest.
     private const float FIRST_POLL = 0.01;
     private const float SLOWEST_POLL = 0.1;
-    // Reads of an open pane with a recorded status: until a quiet moment is no longer required, and until any screen will do.
-    private const int QUIET_READS = 10;
-    private const int LAST_READ = 15;
+    // An open pane with a recorded status: the reads until two equal ones are no longer needed, and the seconds until any
+    // screen will do. tmux answers a read only when it is not stopped, so the reads show that it had time for the output.
+    private const int SETTLE_READS = 5;
+    private const float SETTLE_SECONDS = 1.0;
     // Seconds a program has to end after the hang-up, after SIGTERM, and after SIGKILL.
     private const float HANGUP_GRACE = 0.5;
     private const float TERM_GRACE = 1.0;
@@ -63,6 +64,7 @@ final class ProgramExecution
     private bool $stagingPermitted = false;
     private bool $collecting = false;
     private int $openReads = 0;
+    private ?Deadline $settling = null;
     private bool $recovering = false;
     private bool $recovered = false;
     private bool $removing = false;
@@ -463,9 +465,11 @@ final class ProgramExecution
                         // A pane whose program left unread output stays open while the terminal pin holds its terminal.
                         // tmux has collected the program, so its status is final. Read the screen once it stops changing. A
                         // process that the program left behind can write for ever, so it cannot hold the status back.
-                        ++$this->openReads;
-                        if ($row === $settled || $this->openReads >= self::QUIET_READS) {
-                            $this->result = $this->capture($query, $row, $deadline, $cancelled, open: true, last: $this->openReads >= self::LAST_READ);
+                        $this->settling ??= Deadline::afterSeconds(self::SETTLE_SECONDS);
+                        $moving = ++$this->openReads >= self::SETTLE_READS;
+                        if ($row === $settled || $moving) {
+                            $last = $moving && $this->settling->remainingSeconds() <= 0.0;
+                            $this->result = $this->capture($query, $row, $deadline, $cancelled, open: true, last: $last);
                         }
                         $settled = $this->result === null ? $row : null;
                     } elseif (str_ends_with($row, "|\n")) {
