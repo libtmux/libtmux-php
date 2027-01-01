@@ -468,8 +468,8 @@ final class ProgramExecution
                         $this->settling ??= Deadline::afterSeconds(self::SETTLE_SECONDS);
                         $moving = ++$this->openReads >= self::SETTLE_READS;
                         if ($row === $settled || $moving) {
-                            $last = $moving && $this->settling->remainingSeconds() <= 0.0;
-                            $this->result = $this->capture($query, $row, $deadline, $cancelled, open: true, last: $last);
+                            $visible = $row !== $settled && $this->settling->remainingSeconds() <= 0.0;
+                            $this->result = $this->capture($query, $row, $deadline, $cancelled, open: true, visible: $visible);
                         }
                         $settled = $this->result === null ? $row : null;
                     } elseif (str_ends_with($row, "|\n")) {
@@ -497,8 +497,9 @@ final class ProgramExecution
     /**
      * @param non-empty-list<string> $query
      * @param (callable(): bool)|null $cancelled
+     * @param bool $visible Take the visible screen alone, in one capture. Two captures of a moving screen do not fit together.
      */
-    private function capture(array $query, string $row, Deadline $deadline, ?callable $cancelled, bool $open = false, bool $last = false): ?ProgramResult
+    private function capture(array $query, string $row, Deadline $deadline, ?callable $cancelled, bool $open = false, bool $visible = false): ?ProgramResult
     {
         $fields = explode('|', rtrim($row, "\n"));
         if (count($fields) !== 13 || ($fields[1] === '') === ($fields[2] === '')) {
@@ -526,6 +527,8 @@ final class ProgramExecution
             // Restoring the main screen reflows it once if its width changed. An extra reset may have erased history.
             $expected = $this->initialGeneration + (int) ($width !== $this->initialWidth);
             $knownStart = $generation === (string) $expected && $collected === '0' && $alternate === '0';
+        } elseif ($visible) {
+            $knownStart = false;
         } else {
             $marked = $this->hasHistoryMark($rows, $deadline, $cancelled);
             if ($marked) {
@@ -534,40 +537,38 @@ final class ProgramExecution
             // tmux puts the main screen aside while a program uses the alternate one, so its rows are missing here.
             $knownStart = $marked && $alternate === '0';
         }
-        $clipped = !$knownStart || $historyLimit === 0 || $rows > RetainedScreen::HISTORY_ROWS;
+        $clipped = $visible || !$knownStart || $historyLimit === 0 || $rows > RetainedScreen::HISTORY_ROWS;
         $this->processes->reserveBytes(RetainedScreen::BYTE_LIMIT);
         try {
-            $this->guarded(
-                ['capture-pane', '-p', '-J', '-t', $target],
-                $deadline,
-                $cancelled,
-                output: new OutputPolicy(PHP_INT_MAX, 4096, 0, static function (string $chunk) use (&$visibleBytes): void {
-                    $visibleBytes += strlen($chunk);
-                }),
-            );
-            $this->guarded(
-                ['capture-pane', '-p', '-J', '-S', (string) -min($rows, RetainedScreen::HISTORY_ROWS), '-t', $target],
-                $deadline,
-                $cancelled,
-                output: new OutputPolicy(PHP_INT_MAX, 4096, 0, $screen->receive(...)),
-            );
-            if ($this->guarded($query, $deadline, $cancelled)->stdout !== $row
-                || ($this->initialGeneration === null && $marked !== $this->hasHistoryMark($historySize, $deadline, $cancelled))) {
-                if (!$open) {
-                    throw new ProgramStatusUnavailable('The terminal changed during result capture.');
-                }
-                if (!$last) {
-                    // Output still arrived. The caller reads the pane again.
-                    return null;
-                }
-                // tmux prints one capture at one moment. Two that differ cannot be told into history and screen.
-                $screen = new RetainedScreen();
+            if ($visible) {
                 $visibleBytes = PHP_INT_MAX;
-                $clipped = true;
                 $this->guarded(['capture-pane', '-p', '-J', '-t', $target], $deadline, $cancelled, output: new OutputPolicy(PHP_INT_MAX, 4096, 0, $screen->receive(...)));
                 $now = explode('|', $this->guarded($query, $deadline, $cancelled)->stdout);
                 if (array_slice($now, 1, 2) !== [$exitStatus, $signalName]) {
                     return null;
+                }
+            } else {
+                $this->guarded(
+                    ['capture-pane', '-p', '-J', '-t', $target],
+                    $deadline,
+                    $cancelled,
+                    output: new OutputPolicy(PHP_INT_MAX, 4096, 0, static function (string $chunk) use (&$visibleBytes): void {
+                        $visibleBytes += strlen($chunk);
+                    }),
+                );
+                $this->guarded(
+                    ['capture-pane', '-p', '-J', '-S', (string) -min($rows, RetainedScreen::HISTORY_ROWS), '-t', $target],
+                    $deadline,
+                    $cancelled,
+                    output: new OutputPolicy(PHP_INT_MAX, 4096, 0, $screen->receive(...)),
+                );
+                if ($this->guarded($query, $deadline, $cancelled)->stdout !== $row
+                    || ($this->initialGeneration === null && $marked !== $this->hasHistoryMark($historySize, $deadline, $cancelled))) {
+                    if ($open) {
+                        // Output still arrived. The caller reads the pane again.
+                        return null;
+                    }
+                    throw new ProgramStatusUnavailable('The terminal changed during result capture.');
                 }
             }
             $this->refuseEmptied($deadline, $cancelled);
