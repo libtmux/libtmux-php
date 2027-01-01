@@ -80,7 +80,20 @@ final class ProgramJobTest extends TestCase
     public function testWaitReturnsWhenTmuxHoldsThePaneOfACollectedProgramOpen(): void
     {
         $dir = TmuxFixture::privateDirectory();
-        $server = Server::createPrivate(TmuxFixture::executable());
+        $seen = new class {
+            /** @var list<string> */
+            public array $order = [];
+        };
+        $native = new SymfonyCommandRunner();
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($native, $seen): CommandResult {
+            $reply = $native->run($argv, $end, $env, $stdin, $cancelled, $output);
+            if (str_starts_with($argv[count($argv) - 2] ?? '', CommandEncoding::branch(['capture-pane']) . ' ')) {
+                $seen->order[] = 'capture';
+            } elseif (str_starts_with($reply->stdout, '0|7|')) {
+                $seen->order[] = 'status';
+            }
+            return $reply;
+        }));
         try {
             $socket = $server->socketPath;
             self::assertNotNull($socket);
@@ -107,8 +120,14 @@ final class ProgramJobTest extends TestCase
                     (new Process(['/bin/kill', '-CONT', $daemon]))->mustRun();
                     unlink($go);
                 }
+                $from = count($seen->order);
                 $result = $job->wait(Deadline::afterSeconds(5));
                 self::assertSame([7, null], [$result->exitCode, $result->terminationSignal]);
+                $first = array_slice($seen->order, $from, 2);
+                if (($first[0] ?? '') === 'status') {
+                    // Output can still arrive after the status, so one read does not show that the screen is final.
+                    self::assertSame(['status', 'status'], $first);
+                }
                 if (TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{pane_dead}') === "0\n") {
                     // tmux read every byte before it stopped looking at the pane.
                     self::assertContains('kept', $result->completeLines());
@@ -601,6 +620,58 @@ final class ProgramJobTest extends TestCase
                 // The job no longer names its program, so this test ends it.
                 if ($pid !== null && str_contains((string) @file_get_contents("/proc/$pid/cmdline"), "sleep\x00600")) {
                     (new Process(['/bin/kill', '-KILL', $pid]))->run();
+                }
+            }
+        }
+    }
+
+    #[TestWith(['start time'])]
+    #[TestWith(['session'])]
+    #[TestWith(['terminal'])]
+    public function testOneDifferentFactOfTheLaunchKeepsACloseFromSignalling(string $different): void
+    {
+        $started = static function (string $pid): ?string {
+            $stat = @file_get_contents("/proc/$pid/stat");
+            $fields = is_string($stat) ? explode(' ', substr($stat, (int) strrpos($stat, ') ') + 2)) : [];
+            return isset($fields[19]) && $fields[0] !== 'Z' ? $fields[19] : null;
+        };
+        $server = Server::createPrivate(TmuxFixture::executable());
+        $left = [];
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(10);
+            $other = $server->newSession('other', Program::argv('/bin/cat', '-u'));
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', "trap '' HUP; /bin/sleep 600 & echo \"child $!.\"; wait"), $end);
+            $job->pane->waitForText('.', $end);
+            if (preg_match('/child ([0-9]+)\./', $job->pane->capture(), $child) !== 1) {
+                self::fail('The program did not name its child.');
+            }
+            $processOf = static fn(string $pane): string => trim(TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{pane_pid}'));
+            $left = [$processOf($job->pane->id->value), $child[1]];
+            // The child shares the program's terminal, and the other pane's process leads a session on another one.
+            $target = match ($different) {
+                'start time' => $left[0],
+                'session' => $child[1],
+                default => $processOf($other->pane->id->value),
+            };
+            $birth = $started($target);
+            self::assertNotNull($birth);
+            $execution = (new \ReflectionProperty($job, 'execution'))->getValue($job);
+            self::assertIsObject($execution);
+            (new \ReflectionProperty($execution, 'pid'))->setValue($execution, $target);
+            (new \ReflectionProperty($execution, 'started'))->setValue($execution, $different === 'start time' ? '1' : $birth);
+            $job->close();
+            self::assertSame($birth, $started($target), "Process $target was signalled.");
+        } finally {
+            try {
+                $server->close();
+            } finally {
+                // The job no longer names its program, so this test ends it.
+                foreach ($left as $pid) {
+                    if (str_contains((string) @file_get_contents("/proc/$pid/cmdline"), 'sleep')) {
+                        (new Process(['/bin/kill', '-KILL', $pid]))->run();
+                    }
                 }
             }
         }
