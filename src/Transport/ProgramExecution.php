@@ -285,7 +285,20 @@ final class ProgramExecution
             }
             $this->recovering = true;
             try {
-                $job = $this->reconcile($deadline, $cancelled);
+                try {
+                    $job = $this->reconcile($deadline, $cancelled);
+                } catch (TransportFailure $failure) {
+                    if (!$this->daemonGone($failure)) {
+                        throw $failure;
+                    }
+                    // The session went with the daemon. A program that was released can still run, and closing its job ends it.
+                    if ($this->program !== DispatchState::NotStarted) {
+                        $job = $this->handle();
+                    } else {
+                        $this->close();
+                        $job = null;
+                    }
+                }
                 $this->recovered = true;
                 return $job;
             } finally {
@@ -590,6 +603,16 @@ final class ProgramExecution
         $this->guarded(['kill-session', '-t', (string) $this->session], $deadline, $cancelled, topology: true, livePid: $livePid, cleanup: true);
     }
 
+    /** Whether a failed command shows that the daemon, and every session with it, is gone. */
+    private function daemonGone(TransportFailure $failure): bool
+    {
+        if ($failure instanceof CommandFailed) {
+            return str_starts_with($failure->diagnostics()['stderr'], 'no server running on ');
+        }
+        // A missing socket file does not show it alone, because a daemon keeps running without one.
+        return $failure instanceof StaleReference && $this->identity->lease?->removed() === true && self::process($this->identity->pid) === null;
+    }
+
     /** @return array{session: string, tty: int, started: string}|null A live process's session, controlling terminal and start time. */
     private static function process(string $pid): ?array
     {
@@ -658,9 +681,9 @@ final class ProgramExecution
                     $this->killOwnedSession($end);
                 } catch (TargetGone) {
                     // The pane was this job's only one, so its session holds nothing of the job.
-                } catch (CommandFailed $failure) {
-                    // No daemon listens on the socket any more. The job's session went with the daemon.
-                    if (!str_starts_with($failure->diagnostics()['stderr'], 'no server running on ')) {
+                } catch (TransportFailure $failure) {
+                    // The job's session went with the daemon.
+                    if (!$this->daemonGone($failure)) {
                         throw $failure;
                     }
                 }

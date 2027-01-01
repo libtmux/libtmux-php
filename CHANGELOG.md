@@ -62,7 +62,9 @@ the same error in `ProgramStartFailed`. `ProgramJob::wait()` threw
 launcher had waited 30 seconds and ended, and at times when it ran before the
 launcher was ready. It now removes the staged session in both cases. It also
 took a session list that tmux had cut short for a missing session, returned
-null and left the session behind. It now reads such a list again.
+null and left the session behind. It now reads such a list again. Once the
+daemon had stopped, every call failed. It now returns null if the program was
+never released, and otherwise the job, whose `close()` ends the program.
 [Recover a start](docs/api.md#libtmux-exception-programstartfailed-recover)
 
 A program from `Server::startProgram()` previously got the launcher's own

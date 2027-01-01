@@ -105,6 +105,14 @@ final class SocketLease
         }
     }
 
+    /** Whether nothing is left at the published path. */
+    public function removed(): bool
+    {
+        clearstatcache(true, $this->published);
+
+        return @lstat($this->published) === false;
+    }
+
     private static function inode(string $path, int $type): ?string
     {
         clearstatcache(true, $path);

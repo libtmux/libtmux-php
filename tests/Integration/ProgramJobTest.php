@@ -1170,6 +1170,77 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    #[TestWith(['new-session', 'kill-server'])]
+    #[TestWith(['respawn-pane', 'SIGKILL'])]
+    #[TestWith(['respawn-pane', 'socket removed'])]
+    #[TestWith(['released', 'kill-server'])]
+    #[TestWith(['released', 'SIGKILL'])]
+    #[TestWith(['released', 'socket removed'])]
+    public function testRecoverySettlesOnceTheDaemonIsGone(string $lost, string $stop): void
+    {
+        $fault = new class {
+            public ?string $directory = null;
+        };
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: self::intercept(static function (string $name, bool $after) use ($fault, $lost): void {
+            if ($after && $fault->directory !== null && ($lost === 'released' ? glob($fault->directory . '/job-*/go') !== [] : $name === $lost)) {
+                $fault->directory = null;
+                throw new TransportFailure('Injected loss of the client response.', DispatchState::Started);
+            }
+        }));
+        $program = '';
+        $runs = static fn(string $program): bool => str_contains((string) @file_get_contents("/proc/$program/cmdline"), "sleep\x0060");
+        try {
+            $socket = $s->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(10);
+            $daemon = trim(TmuxFixture::command($socket, 'start-server', ';', 'display-message', '-p', '#{pid}'));
+            $fault->directory = dirname($socket);
+            try {
+                $s->startProgram(Program::argv('/bin/sh', '-c', "trap '' HUP; exec /bin/sleep 60"), $end);
+                self::fail('The interrupted start returned a job.');
+            } catch (ProgramStartFailed $failure) {
+                $program = trim(TmuxFixture::command($socket, 'list-panes', '-a', '-F', '#{pane_pid}'));
+            }
+            while ($lost === 'released' && !$runs($program)) {
+                $end->check();
+                usleep(1000);
+            }
+            if ($stop === 'socket removed') {
+                // A daemon keeps running without its socket file, so the missing file alone settles nothing.
+                unlink($socket);
+                self::assertRecoveryStopped($failure, StaleReference::class, static fn() => $failure->recover(Deadline::afterSeconds(5)));
+                self::assertDirectoryExists("/proc/$daemon");
+            }
+            if ($stop === 'kill-server') {
+                TmuxFixture::command($socket, 'kill-server');
+            } else {
+                (new Process(['/bin/kill', '-KILL', $daemon]))->mustRun();
+            }
+            while (preg_match('/\) [ZX] /', (string) @file_get_contents("/proc/$daemon/stat")) !== 1 && is_dir("/proc/$daemon")) {
+                $end->check();
+                usleep(1000);
+            }
+            $job = $failure->recover(Deadline::afterSeconds(5));
+            if ($lost === 'released') {
+                self::assertNotNull($job);
+                self::assertTrue($runs($program));
+                $job->close();
+                self::assertFalse($runs($program), "Process $program outlived the close.");
+            } else {
+                self::assertNull($job);
+            }
+            self::assertSame([], glob(dirname($socket) . '/job-*'));
+        } finally {
+            try {
+                $s->close();
+            } finally {
+                if ($program !== '' && $runs($program)) {
+                    (new Process(['/bin/kill', '-KILL', $program]))->run();
+                }
+            }
+        }
+    }
+
     public function testASessionListingThatTmuxCutsShortDoesNotLoseAStagedJob(): void
     {
         $fault = new class {

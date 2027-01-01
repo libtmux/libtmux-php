@@ -33,6 +33,7 @@ final class ProgramStartFailed extends TransportFailure
     /**
      * Return the original job, or null when its program never started and its staging session is gone.
      * A released program may already have exited. Recovering never launches it again.
+     * A daemon that has stopped took the session with it. If the program was released, close the returned job to end it.
      * Concurrent callers share the confirmed outcome. Each caller can stop waiting independently.
      *
      * A call that throws can be repeated. It keeps throwing once another client has changed the job's pane, window or session.
