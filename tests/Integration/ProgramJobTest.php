@@ -127,6 +127,30 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+
+    public function testAProcessThatKeepsWritingCannotHoldTheStatusBack(): void
+    {
+        $directory = TmuxFixture::privateDirectory();
+        $running = $directory . '/running';
+        touch($running);
+        $server = Server::createPrivate(TmuxFixture::executable());
+        try {
+            // The writer has a session of its own, so the end of the program does not hang it up.
+            $source = '/usr/bin/setsid /bin/sh -c \'while [ -f "$1" ]; do echo tick; done\' sh "$1" & /bin/sleep 0.3; exit 7';
+            for ($run = 0; $run < 3; ++$run) {
+                $job = $server->startProgram(Program::argv('/bin/sh', '-c', $source, 'sh', $running), Deadline::afterSeconds(10));
+                $result = $job->wait(Deadline::afterSeconds(15));
+                self::assertSame([7, null], [$result->exitCode, $result->terminationSignal]);
+                self::assertStringContainsString('tick', $result->visibleScreen);
+                $job->close();
+            }
+        } finally {
+            unlink($running);
+            $server->close();
+            rmdir($directory);
+        }
+    }
+
     public function testRowsBehindTheAlternateScreenAreReportedAsMissing(): void
     {
         $server = Server::createPrivate(TmuxFixture::executable());

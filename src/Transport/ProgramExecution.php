@@ -37,6 +37,9 @@ final class ProgramExecution
     // Seconds between two status polls of a wait: the first pause, and the longest.
     private const float FIRST_POLL = 0.01;
     private const float SLOWEST_POLL = 0.1;
+    // Reads of an open pane with a recorded status: until a quiet moment is no longer required, and until any screen will do.
+    private const int QUIET_READS = 10;
+    private const int LAST_READ = 15;
     // Seconds a program has to end after the hang-up, after SIGTERM, and after SIGKILL.
     private const float HANGUP_GRACE = 0.5;
     private const float TERM_GRACE = 1.0;
@@ -60,6 +63,7 @@ final class ProgramExecution
     private bool $respawning = false;
     private bool $stagingPermitted = false;
     private bool $collecting = false;
+    private int $openReads = 0;
     private bool $recovering = false;
     private bool $recovered = false;
     private bool $removing = false;
@@ -458,9 +462,11 @@ final class ProgramExecution
                         }
                     } elseif (preg_match('/\A0\|(?:[^|]+\||\|[^|]+\|)/', $row) === 1) {
                         // A pane whose program left unread output stays open while the terminal pin holds its terminal.
-                        // tmux has collected the program, so its status is final. Read the screen once it stops changing.
-                        if ($row === $settled) {
-                            $this->result = $this->capture($query, $row, $deadline, $cancelled, open: true);
+                        // tmux has collected the program, so its status is final. Read the screen once it stops changing. A
+                        // process that the program left behind can write for ever, so it cannot hold the status back.
+                        ++$this->openReads;
+                        if ($row === $settled || $this->openReads >= self::QUIET_READS) {
+                            $this->result = $this->capture($query, $row, $deadline, $cancelled, open: true, last: $this->openReads >= self::LAST_READ);
                         }
                         $settled = $this->result === null ? $row : null;
                     } elseif (str_ends_with($row, "|\n")) {
@@ -489,7 +495,7 @@ final class ProgramExecution
      * @param non-empty-list<string> $query
      * @param (callable(): bool)|null $cancelled
      */
-    private function capture(array $query, string $row, Deadline $deadline, ?callable $cancelled, bool $open = false): ?ProgramResult
+    private function capture(array $query, string $row, Deadline $deadline, ?callable $cancelled, bool $open = false, bool $last = false): ?ProgramResult
     {
         $fields = explode('|', rtrim($row, "\n"));
         if (count($fields) !== 13 || ($fields[1] === '') === ($fields[2] === '')) {
@@ -544,11 +550,22 @@ final class ProgramExecution
             );
             if ($this->guarded($query, $deadline, $cancelled)->stdout !== $row
                 || ($this->initialGeneration === null && $marked !== $this->hasHistoryMark($historySize, $deadline, $cancelled))) {
-                if ($open) {
+                if (!$open) {
+                    throw new ProgramStatusUnavailable('The terminal changed during result capture.');
+                }
+                if (!$last) {
                     // Output still arrived. The caller reads the pane again.
                     return null;
                 }
-                throw new ProgramStatusUnavailable('The terminal changed during result capture.');
+                // tmux prints one capture at one moment. Two that differ cannot be told into history and screen.
+                $screen = new RetainedScreen();
+                $visibleBytes = PHP_INT_MAX;
+                $clipped = true;
+                $this->guarded(['capture-pane', '-p', '-J', '-t', $target], $deadline, $cancelled, output: new OutputPolicy(PHP_INT_MAX, 4096, 0, $screen->receive(...)));
+                $now = explode('|', $this->guarded($query, $deadline, $cancelled)->stdout);
+                if (array_slice($now, 1, 2) !== [$exitStatus, $signalName]) {
+                    return null;
+                }
             }
             $this->refuseEmptied($deadline, $cancelled);
             $this->check($deadline, $cancelled);

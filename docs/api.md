@@ -2449,7 +2449,7 @@ Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailu
 
 Throws [`RuntimeException`](https://www.php.net/class.runtimeexception). The session and the program are gone, and a private launch file could not be removed. Every later close throws it again.
 
-[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L65)
+[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L66)
 
 <a id="libtmux-programjob-wait"></a>
 
@@ -2468,7 +2468,8 @@ it has collected dead, and the end can still be missing.
 
 tmux can also hold the pane open after the program has gone, when output was unread at the exit. By then it has
 [recorded the program's status](https://github.com/tmux/tmux/blob/3.8/server.c#L498-L503). The wait returns that status,
-and the screen once it stops changing.
+and the screen once it stops changing. A process that the program left behind can keep writing there. After fifteen reads,
+which take one to two seconds, the wait returns the status with the visible screen of that moment alone, as `clipped`.
 
 Throws [`\LibTmux\Exception\Cancelled`](#libtmux-exception-cancelled). This wait was cancelled. Another waiter can still collect the result.
 
@@ -2490,7 +2491,7 @@ Throws [`\LibTmux\Exception\TargetGone`](#libtmux-exception-targetgone). The job
  */
 ```
 
-[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L47)
+[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L48)
 
 <a id="libtmux-programresult"></a>
 
