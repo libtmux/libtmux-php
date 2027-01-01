@@ -956,6 +956,49 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    #[TestWith(['not claimed'])]
+    #[TestWith(['ended'])]
+    public function testRecoveryRemovesALauncherInAnyState(string $launcher): void
+    {
+        $lose = true;
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: self::intercept(static function (string $name, bool $after) use (&$lose): void {
+            if ($name === 'respawn-pane' && $after && $lose) {
+                $lose = false;
+                throw new TransportFailure('Injected loss of the client response.', DispatchState::Started);
+            }
+        }));
+        try {
+            $socket = $s->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(10);
+            try {
+                $s->startProgram(Program::argv('/bin/true'), $end);
+                self::fail('The interrupted start returned a job.');
+            } catch (ProgramStartFailed $failure) {
+                $claim = dirname($socket) . '/job-' . $failure->operationToken . '/claimed/pid';
+            }
+            while (preg_match('/\A[1-9][0-9]*\n\z/', $pid = @file_get_contents($claim) ?: '') !== 1) {
+                $end->check();
+                usleep(1000);
+            }
+            if ($launcher === 'ended') {
+                // A launcher that waited too long exits, and tmux keeps its pane.
+                (new Process(['/bin/kill', '-KILL', trim($pid)]))->mustRun();
+                while (TmuxFixture::command($socket, 'display-message', '-p', '-t', 'libtmux-job-', '#{pane_dead}') !== "1\n") {
+                    $end->check();
+                    usleep(1000);
+                }
+            } else {
+                unlink($claim);
+            }
+            self::assertNull($failure->recover($end));
+            self::assertSame(0, $s->snapshot()->sessions()->count());
+            self::assertSame([], glob(dirname($socket) . '/job-*'));
+        } finally {
+            $s->close();
+        }
+    }
+
     #[TestWith([false])]
     #[TestWith([true])]
     public function testConcurrentRecoverySharesPlaceholderCleanup(bool $interruptOwner): void
@@ -1132,6 +1175,7 @@ final class ProgramJobTest extends TestCase
     #[TestWith(['swap-pane', true])]
     #[TestWith(['new-window', false])]
     #[TestWith(['swap-pane', false])]
+    #[TestWith(['respawn-pane', false])]
     public function testRemovingAJobKeepsWhatAnotherClientPutInItsSession(string $change, bool $started): void
     {
         $s = Server::createPrivate(TmuxFixture::executable(), runner: self::intercept(static function (string $name, bool $after) use ($started): void {
@@ -1154,6 +1198,7 @@ final class ProgramJobTest extends TestCase
             $own = trim(TmuxFixture::command($socket, 'list-panes', '-s', '-t', 'libtmux-job-', '-F', '#{pane_id}'));
             TmuxFixture::command($socket, ...match ($change) {
                 'new-window' => ['new-window', '-d', '-t', 'libtmux-job-', '--', '/bin/cat', '-u'],
+                'respawn-pane' => ['respawn-pane', '-k', '-t', $own, '--', '/bin/cat', '-u'],
                 default => ['swap-pane', '-d', '-s', $other->pane->id->value, '-t', $own],
             });
             $list = ['list-panes', '-a', '-F', '#{session_name}:#{window_id}:#{pane_id}:#{pane_pid}:#{pane_dead}'];

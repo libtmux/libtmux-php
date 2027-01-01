@@ -35,6 +35,9 @@ final class ProgramStartFailed extends TransportFailure
      * A released program may already have exited. Recovering never launches it again.
      * Concurrent callers share the confirmed outcome. Each caller can stop waiting independently.
      *
+     * A call that throws can be repeated. It keeps throwing once another client has changed the job's pane, window or session.
+     * Closing the server then removes what is left, with every other session on it.
+     *
      * @param Deadline $deadline When the call must finish.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws self Recovery stopped or the original operation still cannot be proved. Keep its token and both dispatch states.

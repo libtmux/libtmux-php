@@ -60,7 +60,6 @@ final class ProgramExecution
     private ?ProgramResult $result = null;
     private DispatchState $staging = DispatchState::NotStarted;
     private DispatchState $program = DispatchState::NotStarted;
-    private bool $respawning = false;
     private bool $stagingPermitted = false;
     private bool $collecting = false;
     private int $openReads = 0;
@@ -121,12 +120,10 @@ final class ProgramExecution
             $this->guarded(['set-option', '-p', '-t', (string) $this->pane, 'remain-on-exit', 'on'], $deadline, $cancelled, topology: true, livePid: true);
             // With the default format tmux scrolls a dead pane and draws its own line, which the program did not write.
             $this->guarded(['set-option', '-p', '-t', (string) $this->pane, 'remain-on-exit-format', ''], $deadline, $cancelled, topology: true, livePid: true);
-            $this->respawning = true;
             try {
                 $this->guarded(['respawn-pane', '-k', '-t', (string) $this->pane, '--', ...$args], $deadline, $cancelled, topology: true, livePid: true);
             } catch (LengthException $tooLong) {
                 // The command with its guards was too long to send, so only the placeholder runs. Remove its session.
-                $this->respawning = false;
                 $this->killOwnedSession($deadline, true, $cancelled);
                 $this->close();
                 // Nothing of this start is left, as before staging.
@@ -318,15 +315,11 @@ final class ProgramExecution
             $this->guarded(['display-message', '-p', '-t', (string) $this->pane, '#{pane_id}'], $deadline, $cancelled);
             return $this->handle();
         }
-        // A gated program has yet to run. Verify the launcher or placeholder before removing it.
-        if ($this->respawning && $this->gate->claimedPid(true) !== null) {
-            $this->pin?->close();
-            $this->pin = null;
-            $this->pinClaim(true, $deadline, $cancelled);
-        } elseif ($this->pin === null) {
-            $this->pinClaim(false, $deadline, $cancelled);
-        }
-        $this->killOwnedSession($deadline, true, $cancelled);
+        // The program was never released, so the placeholder or the launcher is all that ran here. The launcher can also have
+        // given up, or not have claimed its process yet. Both commands name this job's directory, and another client's do not.
+        $staged = '#{&&:' . $this->guard(true, pinned: false) . ',#{m:*/job-' . $this->token . '*,#{pane_start_command}}}';
+        $this->refuseEmptied($deadline, $cancelled, staged: $staged);
+        $this->command(['kill-session', '-t', (string) $this->session], $deadline, $cancelled, (string) $this->pane, $staged);
         $this->close();
         return null;
     }
@@ -364,10 +357,10 @@ final class ProgramExecution
         return $this->job = new ProgramJob($pane, $this);
     }
 
-    private function guard(bool $topology = false, bool $livePid = false): string
+    private function guard(bool $topology = false, bool $livePid = false, bool $pinned = true): string
     {
         $fields = ['session_id' => (string) $this->session, 'window_id' => (string) $this->window, 'LIBTMUX_PROGRAM' => $this->token];
-        if ($this->pin !== null) {
+        if ($pinned && $this->pin !== null) {
             $fields['pane_tty'] = $this->pin->tty;
         }
         if ($livePid) {
@@ -615,11 +608,15 @@ final class ProgramExecution
      * stays empty until a respawn gives it another terminal, so a check after a capture covers the capture too.
      *
      * @param (callable(): bool)|null $cancelled
+     * @param ?string $staged The guard of a job whose program was never released. Null uses the pinned terminal.
      */
-    private function refuseEmptied(Deadline $deadline, ?callable $cancelled, bool $cleanup = false): void
+    private function refuseEmptied(Deadline $deadline, ?callable $cancelled, bool $cleanup = false, ?string $staged = null): void
     {
+        $question = ['display-message', '-I', '-t', (string) $this->pane];
         try {
-            $this->guarded(['display-message', '-I', '-t', (string) $this->pane], $deadline, $cancelled, cleanup: $cleanup);
+            $staged === null
+                ? $this->guarded($question, $deadline, $cancelled, cleanup: $cleanup)
+                : $this->command($question, $deadline, $cancelled, (string) $this->pane, $staged);
         } catch (CommandFailed $failure) {
             if ($failure->diagnostics()['stderr'] === "pane is not empty\n") {
                 return;

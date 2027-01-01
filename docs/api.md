@@ -397,6 +397,9 @@ Return the original job, or null when its program never started and its staging 
 A released program may already have exited. Recovering never launches it again.
 Concurrent callers share the confirmed outcome. Each caller can stop waiting independently.
 
+A call that throws can be repeated. It keeps throwing once another client has changed the job's pane, window or session.
+Closing the server then removes what is left, with every other session on it.
+
 Throws [`self`](#libtmux-exception-programstartfailed). Recovery stopped or the original operation still cannot be proved. Keep its token and both dispatch states.
 
 ```php
@@ -406,7 +409,7 @@ Throws [`self`](#libtmux-exception-programstartfailed). Recovery stopped or the 
  */
 ```
 
-[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/Exception/ProgramStartFailed.php#L42)
+[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/Exception/ProgramStartFailed.php#L45)
 
 <a id="libtmux-exception-programstatusunavailable"></a>
 
