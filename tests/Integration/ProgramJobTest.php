@@ -187,6 +187,54 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    #[TestWith(['lower', true])]
+    #[TestWith(['lower and back', true])]
+    #[TestWith(['higher', false])]
+    public function testALowerWindowReportsThatRowsCanBeMissing(string $change, bool $clipped): void
+    {
+        $dir = TmuxFixture::privateDirectory();
+        $go = $dir . '/go';
+        $polls = new class {
+            public int $count = 0;
+            /** @var array<int, \Closure(): mixed> */
+            public array $at = [];
+        };
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: self::intercept(static function (string $name, bool $after) use ($polls): void {
+            if ($polls->at !== [] && $name === 'display-message' && !$after) {
+                ($polls->at[++$polls->count] ?? static fn() => null)();
+            }
+        }));
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(10);
+            // A tool that repaints a block of status lines leaves the cursor at its top.
+            $script = 'for ($task = 1; $task <= 20; ++$task) { echo "task$task\n"; } echo "\e[20A"; while (!file_exists($argv[1])) { usleep(1000); } exit(7);';
+            $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $script, '--', $go), $end);
+            $job->pane->waitForText('task20', $end);
+            $resize = static fn(int $rows): \Closure => static fn(): string => TmuxFixture::command($socket, 'resize-window', '-y', (string) $rows, '-t', $job->pane->id->value);
+            if ($change === 'lower and back') {
+                $polls->at = [2 => $resize(10), 4 => $resize(24), 6 => static fn(): bool => touch($go)];
+            } else {
+                $resize($change === 'lower' ? 10 : 40)();
+                touch($go);
+            }
+            $result = $job->wait($end);
+            self::assertSame(7, $result->exitCode);
+            self::assertSame(!$clipped, in_array('task20', $result->completeLines(), true));
+            self::assertSame($clipped, $result->clipped);
+            // The rows went missing below the cursor, so the first one is still whole.
+            self::assertContains('task1', $result->completeLines());
+            $job->close();
+        } finally {
+            $server->close();
+            if (is_file($go)) {
+                unlink($go);
+            }
+            rmdir($dir);
+        }
+    }
+
     public function testTheHistoryEndsWhereTheScreenBeginsWhileAProcessRepaints(): void
     {
         $dir = TmuxFixture::privateDirectory();

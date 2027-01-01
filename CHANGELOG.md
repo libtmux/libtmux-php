@@ -36,6 +36,13 @@ program that ended on the alternate screen, although the rows it had printed
 before were missing. It is now true, as it is on tmux 3.8.
 [Program result](docs/api.md#libtmux-programresult)
 
+`ProgramResult::$clipped` was previously false when another client had made
+the program's window lower, although tmux then deletes rows below the cursor.
+It is now true once a wait has seen the window get lower, also when no row was
+lost.
+[Program result](docs/api.md#libtmux-programresult) ·
+[tmux 3.7](https://github.com/tmux/tmux/blob/3.7/screen.c#L409-L432)
+
 `ProgramJob::wait()` previously paused 10 ms between two reads of the
 program's status. The pause now starts at 10 ms and grows by half after each
 read, up to 100 ms. A wait can return up to 100 ms later for a long program.

@@ -2516,10 +2516,14 @@ On tmux without history counters, the launcher can place one styled blank cell i
 The native history gains one row and can reach its limit one row earlier. The public capture and its budgets exclude that row.
 A small or disabled history, disabled scroll-on-clear, owner staging hooks, or a missing mark can leave the first line unverified.
 
+tmux deletes rows below the cursor when a window gets lower, and counts nothing. [`self::$clipped`](#libtmux-programresult-property-clipped) is therefore true once
+a read of the program's status has seen the window get lower. A window that gets lower and higher again between two reads,
+or while nothing waits for the program, can lose rows unnoticed.
+
 tmux can restore the main screen when a program exits the alternate screen.
 Exit codes 126 and 127 can come from the launcher or the program. The status alone cannot identify which ran.
 
-[Source](../src/ProgramResult.php#L22)
+[Source](../src/ProgramResult.php#L26)
 
 <a id="libtmux-programresult-property-clipped"></a>
 
@@ -2529,9 +2533,9 @@ Exit codes 126 and 127 can come from the launcher or the program. The status alo
 public bool $clipped
 ```
 
-Whether earlier output is missing or may be missing.
+Whether rows that the terminal showed are missing or may be missing.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L39)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L43)
 
 <a id="libtmux-programresult-property-exitcode"></a>
 
@@ -2543,7 +2547,7 @@ public ?int $exitCode
 
 The exit code, or null when a signal ended the program.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L35)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L39)
 
 <a id="libtmux-programresult-property-firstlinecomplete"></a>
 
@@ -2555,7 +2559,7 @@ public bool $firstLineComplete
 
 Whether the first captured line is known to be whole.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L40)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L44)
 
 <a id="libtmux-programresult-property-history"></a>
 
@@ -2567,7 +2571,7 @@ public array $history
 
 Logical rows above the viewport. A row can continue into the viewport.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L38)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L42)
 
 <a id="libtmux-programresult-property-lastlinecomplete"></a>
 
@@ -2579,7 +2583,7 @@ public bool $lastLineComplete
 
 Whether the last captured line ends with a line break.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L41)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L45)
 
 <a id="libtmux-programresult-property-terminationsignal"></a>
 
@@ -2591,7 +2595,7 @@ public ?int $terminationSignal
 
 The number of the signal that ended the program, or null when it exited.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L36)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L40)
 
 <a id="libtmux-programresult-property-visiblescreen"></a>
 
@@ -2603,7 +2607,7 @@ public string $visibleScreen
 
 The text of the final screen. Wrapped rows are joined and trailing spaces are kept.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L37)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L41)
 
 <a id="libtmux-programresult-completelines"></a>
 
@@ -2621,7 +2625,7 @@ Read complete rendered rows with native soft wraps joined across the viewport bo
  */
 ```
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L54)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L58)
 
 <a id="libtmux-query-boolfield"></a>
 

@@ -16,6 +16,10 @@ use InvalidArgumentException;
  * The native history gains one row and can reach its limit one row earlier. The public capture and its budgets exclude that row.
  * A small or disabled history, disabled scroll-on-clear, owner staging hooks, or a missing mark can leave the first line unverified.
  *
+ * tmux deletes rows below the cursor when a window gets lower, and counts nothing. {@link self::$clipped} is therefore true once
+ * a read of the program's status has seen the window get lower. A window that gets lower and higher again between two reads,
+ * or while nothing waits for the program, can lose rows unnoticed.
+ *
  * tmux can restore the main screen when a program exits the alternate screen.
  * Exit codes 126 and 127 can come from the launcher or the program. The status alone cannot identify which ran.
  */
@@ -27,7 +31,7 @@ final readonly class ProgramResult
      * @param ?int $terminationSignal The number of the signal that ended the program, or null when it exited.
      * @param string $visibleScreen The text of the final screen. Wrapped rows are joined and trailing spaces are kept.
      * @param list<string> $history Logical rows above the viewport. A row can continue into the viewport.
-     * @param bool $clipped Whether earlier output is missing or may be missing.
+     * @param bool $clipped Whether rows that the terminal showed are missing or may be missing.
      * @param bool $firstLineComplete Whether the first captured line is known to be whole.
      * @param bool $lastLineComplete Whether the last captured line ends with a line break.
      */

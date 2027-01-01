@@ -49,6 +49,8 @@ final class ProgramExecution
     private ?string $historyMark = null;
     private ?int $initialGeneration = null;
     private int $initialWidth = 0;
+    private int $height = 0;
+    private bool $lowered = false;
     private ?PaneId $pane = null;
     private ?SessionId $session = null;
     private ?WindowId $window = null;
@@ -169,19 +171,19 @@ final class ProgramExecution
         }
         [$generation, $width, $height, $limit, $history, $cursorX, $cursorY, $alternate, $scrollOnClear] = $fields;
         try {
+            $this->height = Scalar::integer($height);
             if ($generation !== '') {
                 $initialWidth = Scalar::integer($width);
                 $this->initialGeneration = Scalar::integer($generation);
                 $this->initialWidth = $initialWidth;
                 return;
             }
-            $height = Scalar::integer($height);
             $limit = Scalar::integer($limit);
         } catch (UnexpectedValueException) {
             return;
         }
         // The native collector drops a tenth of a full history. Leave the entire public row allowance after collection.
-        if ($limit - max(1, intdiv($limit, 10)) < RetainedScreen::HISTORY_ROWS || $height > 65536
+        if ($limit - max(1, intdiv($limit, 10)) < RetainedScreen::HISTORY_ROWS || $this->height > 65536
             || $history !== '0' || $cursorX !== '0' || $cursorY !== '0' || $alternate !== '0' || $scrollOnClear !== '1') {
             return;
         }
@@ -197,7 +199,7 @@ final class ProgramExecution
         } catch (OutputLimitExceeded) {
             return;
         }
-        if ($visible !== str_repeat("\n", $height) || $this->guarded($observe, $deadline, $cancelled)->stdout !== $state) {
+        if ($visible !== str_repeat("\n", $this->height) || $this->guarded($observe, $deadline, $cancelled)->stdout !== $state) {
             return;
         }
         $colors = array_map(ord(...), str_split(random_bytes(6)));
@@ -450,7 +452,7 @@ final class ProgramExecution
                 $this->collecting = true;
                 try {
                     $row = rtrim($this->guarded(['display-message', '-p', '-t', (string) $this->pane, PaneStatus::FORMAT], $deadline, $cancelled)->stdout, "\n");
-                    $status = PaneStatus::parse($row);
+                    $status = $this->observe($row);
                     if ($status?->ended()) {
                         // tmux has collected the program, so its status is final. A pane that holds unread output stays open
                         // while the terminal pin holds its terminal. Read that one once it stops changing. A process that the
@@ -488,6 +490,17 @@ final class ProgramExecution
         return $this->result;
     }
 
+    /** Parse a status row, or null for one that tmux cut short. A lower window can lose rows below the cursor, and nothing counts them. */
+    private function observe(string $row): ?PaneStatus
+    {
+        $status = PaneStatus::parse($row);
+        if ($status !== null) {
+            $this->lowered = $this->lowered || $status->height < $this->height;
+            $this->height = $status->height;
+        }
+        return $status;
+    }
+
     /**
      * Read the status, the screen and the history of an ended program in one reply. Null when tmux cut the reply short.
      *
@@ -509,7 +522,7 @@ final class ProgramExecution
                 output: new OutputPolicy(PHP_INT_MAX, 4096, 0, $screen->receive(...)),
                 then: $this->historyMark === null ? [$capture] : [$oldest, $capture],
             );
-            $status = PaneStatus::parse($screen->status());
+            $status = $this->observe($screen->status());
             if ($status === null || !$status->ended() || !$screen->holds($status)) {
                 return null;
             }
@@ -523,7 +536,7 @@ final class ProgramExecution
             // tmux puts the main screen aside while a program uses the alternate one, so its rows are missing here.
             $fromStart = $whole && !$status->alternate && $status->historyLimit > 0
                 && $status->historySize - (int) $marked <= RetainedScreen::HISTORY_ROWS;
-            return $screen->result($status, $signal, $fromStart);
+            return $screen->result($status, $signal, $fromStart, $this->lowered);
         } finally {
             $this->processes->releaseBytes(RetainedScreen::BYTE_LIMIT);
         }

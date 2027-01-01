@@ -29,7 +29,7 @@ final class RetainedScreenTest extends TestCase
         self::assertNotNull($status);
         self::assertTrue($screen->holds($status));
         self::assertTrue($screen->marked($status));
-        $result = $screen->result($status, null, true);
+        $result = $screen->result($status, null, true, false);
         self::assertSame(['first', 'aaaa'], $result->history);
         self::assertSame("bb\n7 - text\ncccc", $result->visibleScreen);
         self::assertSame(['first', 'aaaabb', '7 - text'], $result->completeLines());
@@ -49,7 +49,7 @@ final class RetainedScreenTest extends TestCase
         self::assertNotNull($parsed);
         self::assertFalse($screen->holds($parsed));
         $screen->receive("-1 - a\n0 - b\n1 - c\n");
-        self::assertInstanceOf(ProgramResult::class, $screen->result($parsed, null, true));
+        self::assertInstanceOf(ProgramResult::class, $screen->result($parsed, null, true, false));
     }
 
     public function testAStatusRowIsWholeOnlyWithItsLastMark(): void
