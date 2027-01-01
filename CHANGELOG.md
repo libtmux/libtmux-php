@@ -81,8 +81,9 @@ the status and the time on its last row. A job now clears
 `ProgramJob::close()` and `Server::close()` previously left a program that
 ignores `SIGHUP` running after tmux hung up its terminal. They now send it
 `SIGTERM` half a second after the hang-up, and `SIGKILL` one second later.
-A program that needs longer to shut down must finish before its job is
-closed. Processes the program started are left alone.
+`Server::close()` does this for one program after another. A program that
+needs longer to shut down must finish before its job is closed. Processes the
+program started are left alone.
 [Close a job](docs/api.md#libtmux-programjob-close)
 
 `ProgramJob::close()` previously kept its first failure as its lasting

@@ -445,7 +445,8 @@ final class Server
 
     /**
      * Release this handle. Closing a private handle stops the daemon it owns. A borrowed daemon keeps running.
-     * A program from {@see self::startProgram()} that outlives the daemon's hang-up is ended as {@see ProgramJob::close()} ends it.
+     * A program from {@see self::startProgram()} that outlives the daemon's hang-up is ended as {@see ProgramJob::close()} ends it,
+     * one program after another. Each one that ignores `SIGHUP` and `SIGTERM` adds a second and a half.
      *
      * @example ../examples/ownership.php
      * @phpstan-impure

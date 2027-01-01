@@ -53,7 +53,9 @@ final readonly class ProgramJob
     /**
      * Remove this job's private session when its terminal and topology still match, and end its program.
      * tmux hangs up the terminal of a program that is still running. A program that still runs half a second later gets
-     * `SIGTERM`, and `SIGKILL` one second after that. Processes the program started are left alone.
+     * `SIGTERM`, and `SIGKILL` one second after that. Processes the program started are left alone. So is a program that
+     * ignores the hang-up and has moved to another controlling terminal, because the job can then no longer tell that it is
+     * the program.
      *
      * A job whose pane is already gone, or whose daemon no longer listens on its socket, closes without an error and
      * still ends the program. So does a second close.

@@ -2439,7 +2439,9 @@ public function close(): void
 
 Remove this job's private session when its terminal and topology still match, and end its program.
 tmux hangs up the terminal of a program that is still running. A program that still runs half a second later gets
-`SIGTERM`, and `SIGKILL` one second after that. Processes the program started are left alone.
+`SIGTERM`, and `SIGKILL` one second after that. Processes the program started are left alone. So is a program that
+ignores the hang-up and has moved to another controlling terminal, because the job can then no longer tell that it is
+the program.
 
 A job whose pane is already gone, or whose daemon no longer listens on its socket, closes without an error and
 still ends the program. So does a second close.
@@ -2452,7 +2454,7 @@ Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailu
 
 Throws [`RuntimeException`](https://www.php.net/class.runtimeexception). The session and the program are gone, and a private launch file could not be removed. Every later close throws it again.
 
-[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L66)
+[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L68)
 
 <a id="libtmux-programjob-wait"></a>
 
@@ -5160,7 +5162,7 @@ public function __destruct()
 
 Close the handle if it is still open. Only [`self::close()`](#libtmux-server-close) reports a failed cleanup.
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L489)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L490)
 
 <a id="libtmux-server-batch"></a>
 
@@ -5197,7 +5199,8 @@ public function close(): void
 ```
 
 Release this handle. Closing a private handle stops the daemon it owns. A borrowed daemon keeps running.
-A program from [`self::startProgram()`](#libtmux-server-startprogram) that outlives the daemon's hang-up is ended as [`ProgramJob::close()`](#libtmux-programjob-close) ends it.
+A program from [`self::startProgram()`](#libtmux-server-startprogram) that outlives the daemon's hang-up is ended as [`ProgramJob::close()`](#libtmux-programjob-close) ends it,
+one program after another. Each one that ignores `SIGHUP` and `SIGTERM` adds a second and a half.
 
 Example [`examples/ownership.php`](../examples/ownership.php).
 
@@ -5207,7 +5210,7 @@ Example [`examples/ownership.php`](../examples/ownership.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L453)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L454)
 
 <a id="libtmux-server-connect"></a>
 
@@ -6685,10 +6688,11 @@ public static function argv(string $executable, string ...$arguments): self
 Keep each argument separate when tmux starts a program. Arguments must be free of NUL bytes. An executable with no arguments cannot contain an equals sign.
 
 A program travels in one tmux command of 15,000 bytes, beside the library's guards. Each byte of the executable and
-its arguments takes four bytes there. [`\LibTmux\Server::newSession()`](#libtmux-server-newsession) takes about 3,500 bytes of executable and
-arguments, and [`\LibTmux\PaneTarget::splitHorizontal()`](#libtmux-panetarget-splithorizontal) about 3,300. [`\LibTmux\Server::startProgram()`](#libtmux-server-startprogram) takes
-about 1,400, because its launcher travels in the same command. The call that starts a longer program throws
-`LengthException`, and nothing is started.
+its arguments takes four bytes there, and each argument three more. With few arguments,
+[`\LibTmux\Server::newSession()`](#libtmux-server-newsession) takes about 3,500 bytes of executable and arguments, and
+[`\LibTmux\PaneTarget::splitHorizontal()`](#libtmux-panetarget-splithorizontal) about 3,300. [`\LibTmux\Server::startProgram()`](#libtmux-server-startprogram) takes about 1,400,
+because its launcher travels in the same command. The call that starts a longer program throws `LengthException`, and
+nothing is started.
 
 Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). An argument contains a NUL byte, the executable is blank, or an
     executable without arguments contains an equals sign.
@@ -6700,7 +6704,7 @@ Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexc
  */
 ```
 
-[Declaring type](#libtmux-transport-program) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [Source](../src/Transport/Program.php#L32)
+[Declaring type](#libtmux-transport-program) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [Source](../src/Transport/Program.php#L33)
 
 <a id="libtmux-transport-revoltrunner"></a>
 
