@@ -58,6 +58,12 @@ took a session list that tmux had cut short for a missing session, returned
 null and left the session behind. It now reads such a list again.
 [Recover a start](docs/api.md#libtmux-exception-programstartfailed-recover)
 
+A program from `Server::startProgram()` previously got the launcher's own
+values when your environment had a variable named `state`, `attempts` or
+`marked`. Where `/bin/sh` is bash, the launcher also ran the file named in
+`BASH_ENV`, and its output was part of the result. Neither happens now.
+[Start a program](docs/api.md#libtmux-server-startprogram)
+
 `Server::startProgram()` previously threw `ProgramStartFailed` for a program
 of about 1,500 to 3,100 bytes, and left a staged session for `recover()` to
 remove. It now throws `LengthException` and leaves nothing, as it did for a
@@ -68,8 +74,7 @@ takes.
 The result of `ProgramJob::wait()` previously held a row the program did not
 write. tmux scrolled the dead pane by one row and drew `Pane is dead` with
 the status and the time on its last row. A job now clears
-`remain-on-exit-format` on its pane, so the screen and the history hold only
-the program's output.
+`remain-on-exit-format` on its pane, and the row is gone.
 [Wait for a job](docs/api.md#libtmux-programjob-wait) ·
 [tmux 3.7](https://github.com/tmux/tmux/blob/3.7/server-fn.c#L356-L369)
 

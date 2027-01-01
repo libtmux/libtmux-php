@@ -5537,6 +5537,11 @@ Exit 126 or 127 can also indicate that the launcher could not execute the reques
 The daemon must be tmux 3.7 or later, and the PHP CLI and daemon must share a Linux devpts mount. Processes under the same UID can
 change the private launch files. A PHP process crash releases its terminal pin and ends its ability to recover the job.
 
+`/bin/sh` waits on the terminal until the library has checked it, and then becomes the program. A shell sets its own
+variables anew, such as `IFS` and `OPTIND`, and dash drops a variable whose name is no shell name, such as `FOO-BAR`.
+Where `/bin/sh` is bash, the output can begin with its own lines: a warning when it cannot load the locale of `LC_ALL`,
+and a trace when `SHELLOPTS` holds `xtrace`.
+
 The private server does not read your tmux configuration. If another client sets a hook on it, that hook can make a start
 or a wait fail, or add its output to the result. A hook that splits the new window makes every start fail and leaves its
 session behind. Close the server to remove what such a start left.
@@ -5562,7 +5567,7 @@ Example [`examples/retained-program.php`](../examples/retained-program.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L41)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L46)
 
 <a id="libtmux-server-watchoutput"></a>
 
