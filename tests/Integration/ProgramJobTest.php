@@ -252,7 +252,7 @@ final class ProgramJobTest extends TestCase
             $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'read line; seq 1 150000; sleep 0.3; exit 7'), $end);
             $pane = $job->pane->id->value;
             // The command starts to read late, and the output is larger than the pipe.
-            TmuxFixture::command($socket, 'pipe-pane', '-t', $pane, "while [ ! -f $dir/go ]; do sleep 0.02; done; cat > $dir/log; touch $dir/done");
+            TmuxFixture::command($socket, 'pipe-pane', '-t', $pane, "n=0; while [ ! -f $dir/go ] && [ \$n -lt 1500 ]; do sleep 0.02; n=\$((n+1)); done; cat > $dir/log; touch $dir/done");
             $job->pane->sendKeys(Key::Enter, $end);
             $job->pane->waitForText('150000', $end);
             if ($limit === 0.0) {
