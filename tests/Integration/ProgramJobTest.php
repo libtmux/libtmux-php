@@ -1542,6 +1542,73 @@ final class ProgramJobTest extends TestCase
         }
     }
 
+    public function testRecoveryKeepsAnEmptiedPane(): void
+    {
+        $release = TmuxFixture::release();
+        if (!TmuxVersion::atLeast($release, '3.8')) {
+            self::markTestSkipped("tmux $release cannot empty a pane.");
+        }
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: self::intercept(static function (string $name, bool $after): void {
+            if ($name === 'respawn-pane' && !$after) {
+                throw new \LibTmux\Exception\CancelledBeforeDispatch('The program was never launched.');
+            }
+        }));
+        try {
+            $socket = $s->socketPath;
+            self::assertNotNull($socket);
+            try {
+                $s->startProgram(Program::argv('/bin/cat', '-u'));
+                self::fail('The interrupted start returned a job.');
+            } catch (ProgramStartFailed $failure) {
+                $pane = trim(TmuxFixture::command($socket, 'list-panes', '-a', '-F', '#{pane_id}'));
+            }
+            TmuxFixture::command($socket, 'respawn-pane', '-k', '-E', '-t', $pane);
+            (new Process([TmuxFixture::executable(), '-N', '-S', $socket, 'display-message', '-I', '-t', $pane], env: TmuxFixture::environment(), input: "theirs\n"))->mustRun();
+            self::assertRecoveryStopped($failure, StaleReference::class, static fn() => $failure->recover(Deadline::afterSeconds(5)));
+            self::assertStringContainsString('theirs', TmuxFixture::command($socket, 'capture-pane', '-p', '-t', $pane));
+        } finally {
+            $s->close();
+        }
+    }
+
+    #[TestWith(['split-window', true])]
+    #[TestWith(['new-window', true])]
+    #[TestWith(['split-window', false])]
+    #[TestWith(['new-window', false])]
+    public function testAPaneThatArrivesDuringTheRemovalIsKept(string $arrival, bool $started): void
+    {
+        $race = new class {
+            public ?\Closure $arrive = null;
+        };
+        $s = Server::createPrivate(TmuxFixture::executable(), runner: self::intercept(static function (string $name, bool $after) use ($race, $started): void {
+            if ($name === 'respawn-pane' && !$after && !$started) {
+                throw new \LibTmux\Exception\CancelledBeforeDispatch('The program was never launched.');
+            }
+            if ($name === 'kill-session' && !$after && $race->arrive !== null) {
+                ($race->arrive)();
+                $race->arrive = null;
+            }
+        }));
+        try {
+            $socket = $s->socketPath;
+            self::assertNotNull($socket);
+            $race->arrive = static fn(): string => TmuxFixture::command($socket, $arrival, '-d', '-t', 'libtmux-job-', '--', '/bin/cat', '-u');
+            try {
+                $s->startProgram(Program::argv('/bin/cat', '-u'))->close();
+                self::fail('The session of another client was removed.');
+            } catch (StaleReference) {
+                self::assertTrue($started);
+            } catch (ProgramStartFailed $failure) {
+                self::assertFalse($started);
+                self::assertRecoveryStopped($failure, StaleReference::class, static fn() => $failure->recover(Deadline::afterSeconds(5)));
+            }
+            self::assertNull($race->arrive);
+            self::assertSame(2, $s->snapshot()->panes()->count());
+        } finally {
+            $s->close();
+        }
+    }
+
     public function testCancellationAfterRegistrationWithdrawsCreationPermission(): void
     {
         $runner = self::intercept(static function (string $name, bool $after): void {
