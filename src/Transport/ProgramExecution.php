@@ -613,9 +613,10 @@ final class ProgramExecution
     }
 
     /**
-     * Refuse a pane that another client emptied with `respawn-pane -E`, from tmux 3.8. It keeps the program's terminal name
-     * and can keep its status, and no format says that it is empty. tmux takes input only for an empty pane, and a pane
-     * stays empty until a respawn gives it another terminal, so a check after a capture covers the capture too.
+     * Refuse a pane that another client emptied with `respawn-pane -E`, from tmux 3.8. On 3.8 itself it keeps the program's
+     * terminal name and can keep its status, and no format says that it is empty. Later releases clear the name, so the
+     * guard refuses first. tmux takes input only for an empty pane, and a pane stays empty until a respawn gives it another
+     * terminal, so a check after a capture covers the capture too.
      *
      * @param (callable(): bool)|null $cancelled
      * @param ?string $staged The guard of a job whose program was never released. Null uses the pinned terminal.

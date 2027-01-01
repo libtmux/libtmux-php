@@ -2412,10 +2412,11 @@ final readonly class ProgramJob
 A running or completed program on the terminal allocated for this execution.
 Sending input after the program exits throws [`\LibTmux\Exception\PaneDied`](#libtmux-exception-panedied). Read its result with [`self::wait()`](#libtmux-programjob-wait).
 
-On tmux 3.8 another client can empty the pane with `respawn-pane -E` and put its own text there. [`self::wait()`](#libtmux-programjob-wait) and
-[`self::close()`](#libtmux-programjob-close) then throw [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference), but reading the pane returns that text.
+From tmux 3.8 another client can empty the pane with `respawn-pane -E` and put its own text there. Input,
+[`self::wait()`](#libtmux-programjob-wait) and [`self::close()`](#libtmux-programjob-close) then throw [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). On tmux 3.8 itself,
+reading the pane returns that text.
 
-[Source](../src/ProgramJob.php#L17)
+[Source](../src/ProgramJob.php#L18)
 
 <a id="libtmux-programjob-property-pane"></a>
 
@@ -2427,7 +2428,7 @@ public PaneTarget $pane
 
 The pane that runs the program. Use it to send input or read the screen.
 
-[Declaring type](#libtmux-programjob) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/ProgramJob.php#L23)
+[Declaring type](#libtmux-programjob) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/ProgramJob.php#L24)
 
 <a id="libtmux-programjob-close"></a>
 
@@ -2454,7 +2455,7 @@ Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailu
 
 Throws [`RuntimeException`](https://www.php.net/class.runtimeexception). The session and the program are gone, and a private launch file could not be removed. Every later close throws it again.
 
-[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L68)
+[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L69)
 
 <a id="libtmux-programjob-wait"></a>
 
@@ -2496,7 +2497,7 @@ Throws [`\LibTmux\Exception\TargetGone`](#libtmux-exception-targetgone). The job
  */
 ```
 
-[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L48)
+[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L49)
 
 <a id="libtmux-programresult"></a>
 

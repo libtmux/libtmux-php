@@ -11,8 +11,9 @@ use LibTmux\Transport\ProgramExecution;
  * A running or completed program on the terminal allocated for this execution.
  * Sending input after the program exits throws {@link \LibTmux\Exception\PaneDied}. Read its result with {@link self::wait()}.
  *
- * On tmux 3.8 another client can empty the pane with `respawn-pane -E` and put its own text there. {@link self::wait()} and
- * {@link self::close()} then throw {@link \LibTmux\Exception\StaleReference}, but reading the pane returns that text.
+ * From tmux 3.8 another client can empty the pane with `respawn-pane -E` and put its own text there. Input,
+ * {@link self::wait()} and {@link self::close()} then throw {@link \LibTmux\Exception\StaleReference}. On tmux 3.8 itself,
+ * reading the pane returns that text.
  */
 final readonly class ProgramJob
 {
