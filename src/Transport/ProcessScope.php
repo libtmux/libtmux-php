@@ -27,8 +27,8 @@ final class ProcessScope
     private bool $closing = false;
     private bool $closed = false;
     private ?Throwable $closeFailure = null;
-    /** How far the operation has got whose cancellation callback runs now. */
-    public private(set) DispatchState $progress = DispatchState::NotStarted;
+    /** How far the command has got whose cancellation callback runs now, on any server handle. */
+    private static ?DispatchState $progress = null;
 
     public function __construct(public readonly ?Driver $driver = null)
     {
@@ -41,14 +41,7 @@ final class ProcessScope
     {
         $this->assertOutsideCallback();
         $this->requireOpen($state);
-        $deadline->check($cancelled === null ? null : function () use ($cancelled, $state): bool {
-            $this->progress = $state;
-            try {
-                return $this->invoke($cancelled);
-            } finally {
-                $this->progress = DispatchState::NotStarted;
-            }
-        }, $state);
+        $deadline->check($cancelled === null ? null : fn(): bool => $this->invoke($cancelled), $state);
         if ($cancelled !== null) {
             // A user callback can suspend while another fiber closes this handle.
             $this->requireOpen($state);
@@ -59,6 +52,28 @@ final class ProcessScope
     {
         if ($this->closing) {
             throw new EndpointUnavailable('The tmux server handle is closing.', $state);
+        }
+    }
+
+    /** How far the command has got whose cancellation callback asks. Null when a runner of the caller's own did not say. */
+    public static function progress(): ?DispatchState
+    {
+        return self::$progress;
+    }
+
+    /**
+     * Ask a cancellation callback. It reads {@see self::progress()} first, before another fiber can run.
+     *
+     * @param callable(): bool $cancelled
+     */
+    public static function ask(callable $cancelled, DispatchState $state): bool
+    {
+        $previous = self::$progress;
+        self::$progress = $state;
+        try {
+            return $cancelled();
+        } finally {
+            self::$progress = $previous;
         }
     }
 

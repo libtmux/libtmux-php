@@ -9,12 +9,12 @@ use LengthException;
 use LibTmux\Exception\Cancelled;
 use LibTmux\Exception\CommandFailed;
 use LibTmux\Exception\PaneDied;
-use LibTmux\Exception\OutputLimitExceeded;
 use LibTmux\Exception\ProgramClosed;
 use LibTmux\Exception\ProgramStartFailed;
 use LibTmux\Exception\ProgramStatusUnavailable;
 use LibTmux\Exception\StaleReference;
 use LibTmux\Exception\TargetGone;
+use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnverifiableTarget;
 use LibTmux\Format\Scalar;
@@ -41,8 +41,6 @@ final class ProgramExecution
     // changing. tmux answers a poll only when it is not stopped, so the polls show that it had time for the output.
     private const int SETTLE_POLLS = 5;
     private const float SETTLE_SECONDS = 1.0;
-    // Seconds before its deadline at which a wait stops waiting for the command of a pipe.
-    private const float PIPE_MARGIN = 1.0;
     // Seconds a program has to end after the hang-up, after SIGTERM, and after SIGKILL.
     private const float HANGUP_GRACE = 0.5;
     private const float TERM_GRACE = 1.0;
@@ -63,6 +61,10 @@ final class ProgramExecution
     private int $device = 0;
     private ?ProgramJob $job = null;
     private ?ProgramResult $result = null;
+    // What a wait returns if its time runs out: the status, and the screen as far as it was read.
+    private ?ProgramResult $known = null;
+    private bool $settled = false;
+    private ?int $signal = null;
     private DispatchState $staging = DispatchState::NotStarted;
     private DispatchState $program = DispatchState::NotStarted;
     private bool $stagingPermitted = false;
@@ -155,7 +157,11 @@ final class ProgramExecution
         } catch (Throwable $failure) {
             if ($this->staging === DispatchState::NotStarted) {
                 try {
-                    $this->revokeStaging(Deadline::afterSeconds(2), null);
+                    try {
+                        $this->revokeStaging($this->mayEndClients() ? Deadline::afterSeconds(2) : $deadline, null);
+                    } catch (TimedOut) {
+                        // No command was sent that the option could still permit.
+                    }
                     $this->close();
                 } catch (Throwable $cleanup) {
                     throw $this->uncertain($cleanup);
@@ -194,18 +200,17 @@ final class ProgramExecution
             || $history !== '0' || $cursorX !== '0' || $cursorY !== '0' || $alternate !== '0' || $scrollOnClear !== '1') {
             return;
         }
-        try {
-            foreach ([['-g'], ['-gw'], ['-t', $pane], ['-w', '-t', $pane], ['-p', '-t', $pane]] as $scope) {
-                $hooks = $this->guarded(['show-hooks', ...$scope], $deadline, $cancelled, output: new OutputPolicy(65536, 4096))->stdout;
-                // An unset hook is a bare name. A configured hook carries an array index and a command.
-                if (str_contains($hooks, ' ')) {
-                    return;
-                }
+        // Keep the end of a long reply instead of ending its client.
+        $drop = static function (string $chunk): void {};
+        $tail = new OutputPolicy(PHP_INT_MAX, PHP_INT_MAX, 65537, $drop, $drop);
+        foreach ([['-g'], ['-gw'], ['-t', $pane], ['-w', '-t', $pane], ['-p', '-t', $pane]] as $scope) {
+            $hooks = $this->guarded(['show-hooks', ...$scope], $deadline, $cancelled, output: $tail)->stdout;
+            // An unset hook is a bare name. A configured hook carries an array index and a command.
+            if (str_contains($hooks, ' ') || strlen($hooks) > 65536) {
+                return;
             }
-            $visible = $this->guarded(['capture-pane', '-p', '-e', '-J', '-t', $pane], $deadline, $cancelled, output: new OutputPolicy(65536, 4096))->stdout;
-        } catch (OutputLimitExceeded) {
-            return;
         }
+        $visible = $this->guarded(['capture-pane', '-p', '-e', '-J', '-t', $pane], $deadline, $cancelled, output: $tail)->stdout;
         if ($visible !== str_repeat("\n", $this->height) || $this->guarded($observe, $deadline, $cancelled)->stdout !== $state) {
             return;
         }
@@ -433,10 +438,8 @@ final class ProgramExecution
         $pin->check();
         ++$this->inFlight;
         try {
-            // A removal lets a dispatched command end by itself. Below tmux 3.8 the daemon ends if the library ends a client that
-            // waits for a hook of another client, and the hook then prints something.
-            $stop = fn(): bool => (!$cleanup && $this->removing && $this->processes->progress === DispatchState::NotStarted)
-                || ($cancelled !== null && $cancelled()) || $this->closed || !$pin->alive();
+            $stop = fn(): bool => (($this->mayEndClients() || ProcessScope::progress() === DispatchState::NotStarted) && ((!$cleanup && $this->removing) || !$pin->alive()))
+                || ($cancelled !== null && $cancelled()) || $this->closed;
             $result = $this->command($arguments, $deadline, $stop, (string) $this->pane, $this->guard($topology, $livePid), $output, $then);
             $pin->check(DispatchState::Started);
             return $result;
@@ -454,6 +457,16 @@ final class ProgramExecution
         }
     }
 
+    /**
+     * Whether the library may end a tmux client for a reason of its own. Below tmux 3.8 the daemon ends with every session on
+     * it if the client was waiting for a hook of another client, and a `run-shell` of that hook then prints something or
+     * fails. Only the caller's deadline, cancellation or close of the server ends a client there.
+     */
+    private function mayEndClients(): bool
+    {
+        return TmuxVersion::atLeast($this->identity->release, '3.8');
+    }
+
     /** @param (callable(): bool)|null $cancelled */
     private function check(Deadline $deadline, ?callable $cancelled): void
     {
@@ -466,29 +479,50 @@ final class ProgramExecution
     /** @param (callable(): bool)|null $cancelled */
     public function wait(Deadline $deadline, ?callable $cancelled): ProgramResult
     {
-        $settled = null;
+        try {
+            return $this->collect($deadline, $cancelled);
+        } catch (TimedOut $failure) {
+            // The next wait can still read the rest.
+            return $this->known ?? throw $failure;
+        }
+    }
+
+    /** @param (callable(): bool)|null $cancelled */
+    private function collect(Deadline $deadline, ?callable $cancelled): ProgramResult
+    {
+        $last = null;
         $doubted = false;
         $pause = self::FIRST_POLL;
         while ($this->result === null) {
             $this->check($deadline, $cancelled);
             if (!$this->collecting) {
                 $this->collecting = true;
+                $before = $deadline->remainingSeconds();
                 try {
                     $row = rtrim($this->guarded(['display-message', '-p', '-t', (string) $this->pane, PaneStatus::FORMAT], $deadline, $cancelled)->stdout, "\n");
                     $status = $this->observe($row);
                     if ($status?->ended()) {
                         // tmux has collected the program, so its status is final. A pane that holds unread output stays open
-                        // while the terminal pin holds its terminal. Read that one once it stops changing. A process that the
-                        // program left behind can write for ever, so it cannot hold the status back.
+                        // while the terminal pin holds its terminal. Its screen is final once it stops changing. A process that
+                        // the program left behind can write for ever, so it cannot hold the status back.
+                        $this->signal ??= $status->signal === '' ? null : $this->signalNumber($status->signal, $deadline, $cancelled);
+                        $this->known ??= new ProgramResult($status->exit, $this->signal, '', [], true, false, false, false);
                         $this->settling ??= Deadline::afterSeconds(self::SETTLE_SECONDS);
                         $waited = ++$this->polls >= self::SETTLE_POLLS && $this->settling->remainingSeconds() <= 0.0;
-                        // tmux also keeps the pane open until the command of a pipe has taken all output, and removing the
-                        // pane would cut that off. Stop early enough to still return the status.
-                        $logging = $status->piped && $deadline->remainingSeconds() > self::PIPE_MARGIN;
-                        if ($status->dead || (!$logging && ($row === $settled || $waited))) {
-                            $this->result = $this->read($status->dead || $waited ? null : $row, $deadline, $cancelled);
+                        $quiet = $status->dead || $row === $last;
+                        $read = $status->dead || !$this->settled
+                            ? $this->read($quiet && !$status->dead && !$waited ? $row : null, $quiet || $waited, $deadline, $cancelled)
+                            : $this->known;
+                        if ($read !== null) {
+                            $this->known = $read;
+                            $this->settled = $this->settled || $quiet || $waited;
+                            // tmux also keeps the pane open until the command of a pipe has taken all output, and removing the
+                            // pane would cut that off.
+                            if ($this->settled && ($status->dead || !$status->piped)) {
+                                $this->result = $read;
+                            }
                         }
-                        $settled = $row;
+                        $last = $row;
                     } elseif ($status?->dead) {
                         if ($doubted) {
                             throw new ProgramStatusUnavailable('tmux did not report one terminal status for the dead pane.');
@@ -502,9 +536,19 @@ final class ProgramExecution
                     if ($this->closed || $this->removing) {
                         throw new ProgramClosed('The job closed before its result was collected.', previous: $failure);
                     }
+                    if (!$failure instanceof TimedOut && !$failure instanceof Cancelled) {
+                        // The pane may no longer be the one that was read.
+                        $this->known = null;
+                        $this->settled = false;
+                    }
                     throw $failure;
                 } finally {
                     $this->collecting = false;
+                }
+                // Return before a look that could outlast the deadline. Ending its client can end the daemon below tmux 3.8.
+                $left = $deadline->remainingSeconds();
+                if ($this->known !== null && $left <= $pause + 2 * ($before - $left)) {
+                    return $this->result ?? $this->known;
                 }
             }
             if ($this->result === null) {
@@ -532,9 +576,10 @@ final class ProgramExecution
      * when the pane still changes.
      *
      * @param ?string $settled The status row that the polls saw, or null when any will do.
+     * @param bool $final Whether the program's output is all there, as far as the polls can tell.
      * @param (callable(): bool)|null $cancelled
      */
-    private function read(?string $settled, Deadline $deadline, ?callable $cancelled): ?ProgramResult
+    private function read(?string $settled, bool $final, Deadline $deadline, ?callable $cancelled): ?ProgramResult
     {
         $target = (string) $this->pane;
         $screen = new RetainedScreen($this->historyMark);
@@ -554,8 +599,14 @@ final class ProgramExecution
             if ($status === null || !$screen->holds($status) || $screen->status() !== ($settled ?? $screen->status())) {
                 return null;
             }
-            $signal = $status->signal === '' ? null : $this->signalNumber($status->signal, $deadline, $cancelled);
-            $this->refuseEmptied($deadline, $cancelled);
+            // A hook of another client can hold tmux between the commands of one list. If the pane got another program
+            // meanwhile, the rows are not from the program of the status.
+            if (TmuxVersion::atLeast($this->identity->release, '3.8')) {
+                $this->refuseEmptied($deadline, $cancelled);
+            } else {
+                // This command does nothing and succeeds, and no hook follows it.
+                $this->guarded(['start-server'], $deadline, $cancelled);
+            }
             $this->check($deadline, $cancelled);
             $marked = $screen->marked($status);
             // Restoring the main screen reflows it once if its width changed. An extra reset may have erased history.
@@ -564,7 +615,7 @@ final class ProgramExecution
             // tmux puts the main screen aside while a program uses the alternate one, so its rows are missing here.
             $fromStart = $whole && !$status->alternate && $status->historyLimit > 0
                 && $status->historySize - (int) $marked <= RetainedScreen::HISTORY_ROWS;
-            return $screen->result($status, $signal, $fromStart, $this->lowered);
+            return $screen->result($status, $this->signal, $fromStart, $this->lowered || !$final);
         } finally {
             $this->processes->releaseBytes(RetainedScreen::BYTE_LIMIT);
         }
@@ -586,7 +637,7 @@ final class ProgramExecution
 
     /**
      * Refuse a pane that another client emptied with `respawn-pane -E`, from tmux 3.8. On 3.8 itself it keeps the program's
-     * terminal name and can keep its status, and no format says that it is empty. Later releases clear the name, so the
+     * terminal name and can keep its status, and no format reports that it is empty. Later releases clear the name, so the
      * guard refuses first. tmux takes input only for an empty pane, and a pane stays empty until a respawn gives it another
      * terminal, so a check after a capture covers the capture too.
      *

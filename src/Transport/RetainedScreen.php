@@ -94,9 +94,9 @@ final class RetainedScreen
 
     /**
      * @param bool $fromStart Whether the reply reaches back to the first row of the program.
-     * @param bool $lowered Whether tmux may have deleted rows further down.
+     * @param bool $incomplete Whether rows further down may be missing.
      */
-    public function result(PaneStatus $status, ?int $signal, bool $fromStart, bool $lowered): ProgramResult
+    public function result(PaneStatus $status, ?int $signal, bool $fromStart, bool $incomplete): ProgramResult
     {
         if ($this->marked($status) && $status->historySize <= self::HISTORY_ROWS && !$this->bytesClipped) {
             // The mark is a row with one blank cell, which the program did not write.
@@ -113,7 +113,7 @@ final class RetainedScreen
         $firstComplete = $this->bytesClipped || $fromStart;
         $lastComplete = str_ends_with($this->tail, "\n");
         $wraps = $preceding !== '' && !str_ends_with($preceding, "\n");
-        return new ProgramResult($status->exit, $signal, $visible, $history, !$fromStart || $lowered || $this->bytesClipped, $firstComplete, $lastComplete, $wraps);
+        return new ProgramResult($status->exit, $signal, $visible, $history, !$fromStart || $incomplete || $this->bytesClipped, $firstComplete, $lastComplete, $wraps);
     }
 
     /** @return list<string> */

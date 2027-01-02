@@ -9,7 +9,12 @@ use LibTmux\Exception\Cancelled;
 use LibTmux\Exception\CancelledBeforeDispatch;
 use LibTmux\Exception\TimedOut;
 
-/** The time by which an operation and every command it sends must finish. */
+/**
+ * The time by which an operation and every command it sends must finish.
+ *
+ * Leave time for the hooks that are set on the server. On tmux 3.5 through 3.7c, the whole daemon ends if a deadline or a
+ * cancellation ends any command that waits for a `run-shell` of a hook, and that `run-shell` then prints something or fails.
+ */
 final readonly class Deadline
 {
     private function __construct(private float $expiresAt) {}
@@ -46,7 +51,7 @@ final readonly class Deadline
      */
     public function check(?callable $cancelled = null, DispatchState $dispatch = DispatchState::NotStarted): void
     {
-        if ($cancelled !== null && $cancelled()) {
+        if ($cancelled !== null && ProcessScope::ask($cancelled, $dispatch)) {
             if ($dispatch === DispatchState::NotStarted) {
                 throw new CancelledBeforeDispatch('The operation was cancelled before dispatch.');
             }
