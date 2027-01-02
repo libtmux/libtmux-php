@@ -1087,7 +1087,7 @@ final class ProgramJobTest extends TestCase
         };
         $server = Server::createPrivate(TmuxFixture::executable(), runner: new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($native, $read): CommandResult {
             $receive = $output->onStdout;
-            if ($receive === null || !str_contains($argv[count($argv) - 2] ?? '', CommandEncoding::branch(['capture-pane']) . ' ')) {
+            if ($receive === null || !str_contains($argv[count($argv) - 2] ?? '', CommandEncoding::branch(['capture-pane', '-p', '-F']) . ' ')) {
                 $reply = $native->run($argv, $end, $env, $stdin, $cancelled, $output);
                 // tmux prints a row up to the field that took over 100 ms. Cut every second status.
                 if (preg_match('/\A[01]\|7\|/', $reply->stdout) !== 1 || ++$read->polls % 2 === 0) {
@@ -1219,7 +1219,7 @@ final class ProgramJobTest extends TestCase
         $server = Server::createPrivate(TmuxFixture::executable(), runner: new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($native, $read): CommandResult {
             $receive = $output->onStdout;
             // Report the pane as open in every status, and another cursor row with the first capture.
-            if ($receive === null || !str_contains($argv[count($argv) - 2] ?? '', CommandEncoding::branch(['capture-pane']) . ' ')) {
+            if ($receive === null || !str_contains($argv[count($argv) - 2] ?? '', CommandEncoding::branch(['capture-pane', '-p', '-F']) . ' ')) {
                 $reply = $native->run($argv, $end, $env, $stdin, $cancelled, $output);
                 return new CommandResult($reply->argv, $reply->exitCode, (string) preg_replace('/\A1\|7\|/', '0|7|', $reply->stdout), $reply->stderr, $reply->durationSeconds, $reply->terminationSignal, $reply->dispatch);
             }

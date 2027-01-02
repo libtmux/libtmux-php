@@ -510,17 +510,17 @@ final class ProgramExecution
                         $this->settling ??= Deadline::afterSeconds(self::SETTLE_SECONDS);
                         $waited = ++$this->polls >= self::SETTLE_POLLS && $this->settling->remainingSeconds() <= 0.0;
                         $quiet = $status->dead || $row === $last;
-                        $read = $status->dead || !$this->settled
+                        $read = $status->dead || (!$this->settled && ($quiet || $waited))
                             ? $this->read($quiet && !$status->dead && !$waited ? $row : null, $quiet || $waited, $deadline, $cancelled)
-                            : $this->known;
+                            : null;
                         if ($read !== null) {
                             $this->known = $read;
                             $this->settled = $this->settled || $quiet || $waited;
-                            // tmux also keeps the pane open until the command of a pipe has taken all output, and removing the
-                            // pane would cut that off.
-                            if ($this->settled && ($status->dead || !$status->piped)) {
-                                $this->result = $read;
-                            }
+                        }
+                        // tmux also keeps the pane open until the command of a pipe has taken all output, and removing the
+                        // pane would cut that off.
+                        if ($this->settled && (($status->dead && $read !== null) || !$status->piped)) {
+                            $this->result = $this->known;
                         }
                         $last = $row;
                     } elseif ($status?->dead) {
