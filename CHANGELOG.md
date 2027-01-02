@@ -27,8 +27,10 @@ program that exits right after writing it. The exit code and signal are exact.
 unread output at its exit and tmux held its pane open. It now returns the
 status tmux recorded, and the screen once it stops changing. A process that
 the program left behind can keep writing there. If the screen still changes
-after one second, the wait returns the screen of that moment. Sending input to
-such a pane throws `PaneDied`.
+after one second, the wait returns the screen of that moment. Shortly before its
+deadline the wait returns the status with the screen as last read, and
+`$clipped` is true if that screen was not final. Sending input to such a pane
+throws `PaneDied`.
 [Wait for a job](docs/api.md#libtmux-programjob-wait)
 
 On tmux 3.7 through 3.7c, `ProgramResult::$clipped` was previously false for a
@@ -51,7 +53,7 @@ row. It now leaves the row out, and `$lastLineComplete` is false.
 When another client copied the pane to a command with `pipe-pane`, closing a
 job after its wait previously cut off the output that the command had not read.
 `ProgramJob::wait()` now waits until the command has read everything, or until
-one second before the deadline. `ProgramJob::close()` alone does not wait.
+shortly before the deadline. `ProgramJob::close()` alone does not wait.
 [Wait for a job](docs/api.md#libtmux-programjob-wait) ·
 [tmux 3.7](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384)
 
@@ -130,14 +132,23 @@ in both cases. `ProgramJob::wait()` lists `TargetGone` for a removed pane.
 `ProgramJob::close()` previously ended the tmux command that another fiber was
 running for the same job. On tmux 3.7 through 3.7c, that could end the daemon
 with every session on it, if the command was waiting for a hook of another
-client and the hook then printed something. A close now lets the command finish.
+client and the hook then printed something. On those releases a close now lets
+the command finish, and throws `TimedOut` if that takes more than two seconds.
+Only your own deadline or cancellation still ends a command there.
 [Close a job](docs/api.md#libtmux-programjob-close)
+
+`ProgramJob::wait()` now checks the pane guard again after capturing output,
+so a replacement made during a blocking `after-display-message` or
+`after-capture-pane` hook cannot mix another program's rows with this
+program's status on tmux 3.7 through 3.7c.
 
 From tmux 3.8, another client can empty a job's pane with `respawn-pane -E` and
 put its own text there. `ProgramJob::wait()` previously returned that text as
 the program's screen, or ran to its deadline, and `ProgramJob::close()` removed
 the pane. Both now throw `StaleReference`, as input to the pane does, and leave
-the pane in place.
+the pane in place. On tmux 3.8 itself, an `after-display-message` hook that runs
+`display-message -I` against a non-empty pane can mask an emptied pane; tmux
+3.8b clears `pane_tty` and refuses it first.
 [Wait for a job](docs/api.md#libtmux-programjob-wait) ·
 [tmux 3.8](https://github.com/tmux/tmux/blob/3.8/spawn.c#L458-L464)
 

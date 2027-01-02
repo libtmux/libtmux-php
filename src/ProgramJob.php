@@ -13,7 +13,9 @@ use LibTmux\Transport\ProgramExecution;
  *
  * From tmux 3.8 another client can empty the pane with `respawn-pane -E` and put its own text there. Input,
  * {@link self::wait()} and {@link self::close()} then throw {@link \LibTmux\Exception\StaleReference}. On tmux 3.8 itself,
- * reading the pane returns that text.
+ * reading the pane returns that text, and an `after-display-message` hook that runs `display-message -I` against a non-empty
+ * pane can mask an emptied pane because tmux emits the same error text. tmux 3.8b clears `pane_tty` on an emptied pane and
+ * refuses it before running `display-message -I`.
  */
 final readonly class ProgramJob
 {
@@ -24,7 +26,7 @@ final readonly class ProgramJob
     public function __construct(public PaneTarget $pane, private ProgramExecution $execution) {}
 
     /**
-     * Wait for this program's final screen and status. Repeated calls return the first verified result.
+     * Wait for this program's final screen and status. Once the screen is final, repeated calls return the same result.
      *
      * On every tmux release that runs a program here, 3.7 through 3.8b, the screen can lack the end of the output of a program that exits
      * right after writing it. The exit code and signal are exact. tmux
@@ -38,13 +40,16 @@ final readonly class ProgramJob
      * changes after one second, the wait returns the status with the screen of that moment.
      *
      * Another client can let `pipe-pane` copy the output to a command, such as a log. tmux keeps the pane open until that
-     * command has taken all of it. The wait lasts as long, and ends one second before the deadline at the latest. It then
-     * returns the status although the command is not done.
+     * command has taken all of it, and the wait lasts as long.
+     *
+     * A status that the wait has seen is not lost to the deadline. Shortly before it, the wait returns the status with the
+     * screen as last read, although the screen still changes or the command of a pipe is not done. `clipped` is true if the
+     * screen was not final, and the lines are empty if there was no time to read any. Wait again for the rest.
      *
      * @param Deadline $deadline When to stop waiting. The program keeps running.
      * @param (callable(): bool)|null $cancelled Checked while the library waits. Return true to cancel the call.
      * @throws \LibTmux\Exception\Cancelled This wait was cancelled. Another waiter can still collect the result.
-     * @throws \LibTmux\Exception\TimedOut Wait again with a new deadline.
+     * @throws \LibTmux\Exception\TimedOut tmux had not reported the end of the program. Wait again with a new deadline.
      * @throws \LibTmux\Exception\ProgramClosed The job closed before its result was collected.
      * @throws \LibTmux\Exception\ProgramStatusUnavailable tmux could not attribute a status to this execution.
      * @throws \LibTmux\Exception\StaleReference Another client gave this pane another program, or emptied it. Take a fresh snapshot to inspect it.
@@ -66,6 +71,10 @@ final readonly class ProgramJob
      *
      * Output that another client's `pipe-pane` command has not taken yet is lost with the pane. {@link self::wait()} waits
      * for that command, and a close does not.
+     *
+     * On tmux 3.7 through 3.7c, a close first lets the command end that another fiber is running for this job, because ending
+     * it could end the daemon. If a hook of another client holds that command for more than two seconds, the close throws
+     * {@link \LibTmux\Exception\TimedOut}. The other fiber then goes on until the hook ends or its own deadline passes.
      *
      * A job whose pane is already gone, or whose daemon no longer listens on its socket, closes without an error and
      * still ends the program. So does a second close.

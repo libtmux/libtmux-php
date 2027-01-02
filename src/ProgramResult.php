@@ -10,6 +10,9 @@ use InvalidArgumentException;
  * The final rendered terminal and status of one released launch attempt.
  *
  * The capture includes up to 200 physical history rows and 1 MiB of the newest terminal rows. An oversized row is omitted.
+ * When the 1 MiB bound trims the front of the capture, the partial first line is dropped so the cut never splits a UTF-8 code
+ * point. Text comes from tmux's rendered screen: carriage returns overwrite from column 0 instead of appearing in the string,
+ * wide and combining cells stay as UTF-8 bytes, and invalid UTF-8 bytes appear as tmux's replacement character (`U+FFFD`).
  * Clearing or evicting history can remove the beginning of a wrapped line. An unverified first line stays out of {@link self::completeLines()}.
  *
  * On tmux without history counters, the launcher can place one styled blank cell in a pristine pane's scrollback.
@@ -56,7 +59,7 @@ final readonly class ProgramResult
      * The last row is left out while tmux marks it as wrapped, as it does once a text was too long for that row.
      *
      * Once the window got lower, a wrapped line can lack its end, or go on with what the program wrote later. Nothing marks
-     * such a line, but {@link self::$clipped} is true.
+     * such a line. {@link self::$clipped} is true only if a read of the program's status saw the lower window.
      *
      * @return list<string>
      */

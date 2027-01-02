@@ -24,10 +24,13 @@ try {
     $job->pane->sendKeys(Key::Enter, $end);
     $result = $job->wait($end);
     // The launcher can return 126 or 127 if it cannot execute the program.
+    // Wait or close throws StaleReference if another client replaced the pane,
+    // or TargetGone if another client removed it (wait only; close succeeds).
     $matched = in_array($expected, $result->completeLines(), true);
-    if ($result->exitCode !== 23 || !$matched) {
-        throw new RuntimeException("Expected the line $expected and "
-            . "exit code 23.");
+    if ($result->exitCode !== 23 || $result->terminationSignal !== null
+        || $result->clipped || !$matched) {
+        throw new RuntimeException("Expected the complete line $expected and "
+            . 'exit code 23.');
     }
     echo $expected, PHP_EOL;
 } catch (UnsupportedFeature $refusal) {
