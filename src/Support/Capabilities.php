@@ -5,13 +5,18 @@ declare(strict_types=1);
 namespace LibTmux\Support;
 
 use LibTmux\Exception\UnsupportedFeature;
+use LibTmux\Exception\UnsupportedVersion;
 use LibTmux\PaneTarget;
+use LibTmux\ProgramJob;
 use LibTmux\Server;
+use LibTmux\Transport\Program;
 
 /** @internal */
 final class Capabilities
 {
     private const array RAW_APIS = [Server::class . '::raw', Server::class . '::batch'];
+    // These work from the floor. TmuxVersion::requireCore() refuses an older daemon before any command is sent.
+    private const array FLOOR = ['since' => TmuxVersion::MINIMUM, 'handling' => 'refuse', 'error' => UnsupportedVersion::class];
 
     public const array FEATURES = [
         'pane-output' => [
@@ -29,6 +34,33 @@ final class Capabilities
             'name' => 'Rename a named buffer', 'summary' => 'Rename the requested paste buffer by name.',
             'since' => '3.4', 'handling' => 'refuse', 'error' => UnsupportedFeature::class,
             'apis' => self::RAW_APIS, 'commands' => [['command' => 'set-buffer', 'flags' => ['-b', '-n']]],
+        ],
+        'program-argv' => [
+            'name' => 'Start a program from literal arguments', 'summary' => 'Start a program from an executable and literal arguments. No shell parses them.',
+            ...self::FLOOR,
+            'apis' => [Program::class . '::argv', Server::class . '::newSession', PaneTarget::class . '::splitHorizontal'],
+            'commands' => [['command' => 'new-session'], ['command' => 'split-window']],
+        ],
+        'program-owned' => [
+            'name' => 'Run an owned program',
+            'summary' => 'Run a program on its own terminal in a private server from Linux PHP CLI. Wait for its exit code or signal, read its final screen and up to 200 rows of history within 1 MiB, and close it to end the program and remove its session alone.',
+            // tmux 3.7 is the first release that looks for unread output on every pane before it marks the pane dead.
+            // It is also the first with `capture-pane -F` and `-L`, which a wait uses.
+            'since' => '3.7', 'handling' => 'refuse', 'error' => UnsupportedFeature::class,
+            'apis' => [Server::class . '::startProgram', ProgramJob::class . '::wait', ProgramJob::class . '::close'],
+            // Every command a start, its recovery, a wait and a close send. Each travels inside the library's `if-shell` guard.
+            'commands' => [
+                ['command' => 'set-option', 'flags' => ['-s', '-u', '-q', '-p', '-t']],
+                ['command' => 'new-session', 'flags' => ['-d', '-P', '-F', '-e', '-s']],
+                ['command' => 'respawn-pane', 'flags' => ['-k', '-t']],
+                ['command' => 'display-message', 'flags' => ['-p', '-I', '-t']],
+                ['command' => 'show-hooks', 'flags' => ['-g', '-w', '-p', '-t']],
+                ['command' => 'capture-pane', 'flags' => ['-p', '-e', '-F', '-J', '-L', '-N', '-T', '-S', '-E', '-t']],
+                ['command' => 'list-sessions', 'flags' => ['-F']],
+                ['command' => 'list-panes', 'flags' => ['-s', '-t', '-F']],
+                ['command' => 'kill-session', 'flags' => ['-t']],
+                ['command' => 'start-server'],
+            ],
         ],
     ];
     public const array WORKAROUNDS = [
@@ -56,6 +88,14 @@ final class Capabilities
         }
     }
 
+    /** @param key-of<self::FEATURES> $id */
+    public static function requireFeature(string $id, string $release): void
+    {
+        if (!TmuxVersion::atLeast($release, self::FEATURES[$id]['since'])) {
+            throw new UnsupportedFeature("tmux $release does not support $id.");
+        }
+    }
+
     /**
      * @param non-empty-list<string> $arguments
      * @return non-empty-list<string>
@@ -73,9 +113,8 @@ final class Capabilities
         if ($id === null) {
             return $arguments;
         }
-        $feature = self::FEATURES[$id] ?? null;
-        if ($feature !== null && !TmuxVersion::atLeast($release, $feature['since'])) {
-            throw new UnsupportedFeature("tmux $release does not support $id.");
+        if (isset(self::FEATURES[$id])) {
+            self::requireFeature($id, $release);
         }
         $workaround = self::WORKAROUNDS[$id] ?? null;
         if ($workaround === null || !in_array($release, $workaround['releases'], true)) {

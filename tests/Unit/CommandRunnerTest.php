@@ -15,6 +15,7 @@ use LibTmux\Transport\CommandRunner;
 use LibTmux\Transport\Deadline;
 use LibTmux\Transport\DispatchState;
 use LibTmux\Transport\OutputPolicy;
+use LibTmux\Transport\ProcessScope;
 use LibTmux\Transport\RevoltRunner;
 use LibTmux\Transport\ScopedCommandRunner;
 use LibTmux\Transport\SymfonyCommandRunner;
@@ -672,6 +673,127 @@ final class CommandRunnerTest extends TestCase
         self::assertSame($watchers, EventLoop::getIdentifiers());
     }
 
+    public function testACancellationCallbackCanAskHowFarItsCommandHasGot(): void
+    {
+        $seen = [];
+        $ask = static function () use (&$seen): bool {
+            $seen[] = ProcessScope::progress();
+            return false;
+        };
+        $runner = new RevoltRunner();
+        try {
+            $runner->run(['/bin/sleep', '0.1'], Deadline::afterSeconds(5), cancelled: $ask);
+        } finally {
+            $runner->processes->close();
+        }
+        self::assertSame(DispatchState::NotStarted, $seen[0] ?? null);
+        self::assertSame(DispatchState::Started, $seen[count($seen) - 1] ?? null);
+        $ask();
+        self::assertNull($seen[count($seen) - 1], 'A callback that no runner asks has no state.');
+    }
+
+    public function testDispatchProgressStaysIsolatedAcrossSuspendedFibers(): void
+    {
+        $seen = [];
+        /** @var list<DispatchState|null> $runnerStates */
+        $runnerStates = [];
+        $fiberA = new \Fiber(static function () use (&$seen): void {
+            ProcessScope::ask(static function () use (&$seen): bool {
+                $seen['a_before'] = ProcessScope::progress();
+                \Fiber::suspend();
+                $seen['a_after'] = ProcessScope::progress();
+                return false;
+            }, DispatchState::NotStarted);
+            $seen['a_outside'] = ProcessScope::progress();
+        });
+        $fiberA->start();
+        self::assertSame(DispatchState::NotStarted, $seen['a_before']);
+        self::assertNull(ProcessScope::progress(), 'Progress from a suspended fiber must not leak outside it.');
+
+        $runner = new RevoltRunner();
+        try {
+            $done = EventLoop::getSuspension();
+            EventLoop::queue(static function () use ($runner, &$seen, &$runnerStates, $done): void {
+                try {
+                    ProcessScope::ask(static function () use (&$seen): bool {
+                        $seen['b_inner'] = ProcessScope::progress();
+                        return false;
+                    }, DispatchState::Started);
+                    $seen['b_after'] = ProcessScope::progress();
+                    $runner->run(['/bin/sleep', '0.05'], Deadline::afterSeconds(5), cancelled: static function () use (&$runnerStates): bool {
+                        $runnerStates[] = ProcessScope::progress();
+                        return false;
+                    });
+                } finally {
+                    $done->resume();
+                }
+            });
+            $done->suspend();
+        } finally {
+            $runner->processes->close();
+        }
+        $fiberA->resume();
+
+        self::assertSame(DispatchState::Started, $seen['b_inner']);
+        self::assertNull($seen['b_after']);
+        self::assertSame(DispatchState::NotStarted, $runnerStates[0] ?? null);
+        self::assertSame(DispatchState::Started, $runnerStates[count($runnerStates) - 1] ?? null);
+        self::assertSame(DispatchState::NotStarted, $seen['a_after'], 'Resuming a suspended fiber must see its own dispatch state.');
+        self::assertNull($seen['a_outside']);
+        self::assertNull(ProcessScope::progress());
+    }
+
+    public function testAChildThatStaysWaitsForShortCommandsInsteadOfBeingRefused(): void
+    {
+        $runner = new RevoltRunner();
+        $end = Deadline::afterSeconds(10);
+        try {
+            $settle = self::sleepers($runner, '0.3', $end);
+            $runner->processes->delay(0.05);
+            $child = $runner->processes->open(['/bin/cat'], $end);
+            for ($resident = 1; $resident < 7; ++$resident) {
+                $runner->processes->open(['/bin/cat'], $end);
+            }
+            $child->close();
+            $runner->processes->open(['/bin/cat'], $end);
+            $settle();
+            $this->expectException(TransportFailure::class);
+            $this->expectExceptionMessage('This server handle has no place left');
+            $runner->processes->open(['/bin/cat'], $end);
+        } finally {
+            $runner->processes->close();
+        }
+    }
+
+    public function testAReservedPlaceOutlivesItsChildAndAFailedReservationTakesNone(): void
+    {
+        $runner = new RevoltRunner();
+        $end = Deadline::afterSeconds(10);
+        $places = 0;
+        try {
+            $settle = self::sleepers($runner, '0.4', $end);
+            $runner->processes->delay(0.05);
+            try {
+                $runner->processes->reserve(Deadline::afterSeconds(0.05), null);
+                self::fail('A place was given beyond the eighth child.');
+            } catch (TimedOut) {
+            }
+            for (; $places < 7; ++$places) {
+                $runner->processes->reserve($end, null);
+            }
+            $runner->processes->open(['/bin/cat'], $end, reserved: true)->close();
+            $settle();
+            $this->expectException(TransportFailure::class);
+            $this->expectExceptionMessage('This server handle has no place left');
+            $runner->processes->reserve($end, null);
+        } finally {
+            for (; $places > 0; --$places) {
+                $runner->processes->release();
+            }
+            $runner->processes->close();
+        }
+    }
+
     public function testPendingInputRepliesAndSubscriptionsShareOneLoopBudget(): void
     {
         $a = (new RevoltRunner())->processes;
@@ -771,5 +893,29 @@ final class CommandRunnerTest extends TestCase
         self::assertSame(array_fill(0, 32, DispatchState::Started), $states);
         self::assertSame(array_fill(0, 256, DispatchState::NotStarted), $waiting);
         self::assertSame($watchers, EventLoop::getIdentifiers());
+    }
+
+    /**
+     * Start eight short commands, which take all eight places of a handle.
+     *
+     * @return \Closure(): void Wait until all of them have ended. Their fibers would throw if the handle closed first.
+     */
+    private static function sleepers(RevoltRunner $runner, string $seconds, Deadline $end): \Closure
+    {
+        /** @var \ArrayObject<int, true> $running */
+        $running = new \ArrayObject();
+        for ($command = 0; $command < 8; ++$command) {
+            $running[$command] = true;
+            EventLoop::queue(static function () use ($runner, $seconds, $end, $running, $command): void {
+                $runner->run(['/bin/sleep', $seconds], $end);
+                unset($running[$command]);
+            });
+        }
+        return static function () use ($runner, $end, $running): void {
+            while (count($running) > 0) {
+                $end->check();
+                $runner->processes->delay(0.005);
+            }
+        };
     }
 }

@@ -79,6 +79,124 @@
                     ]
                 }
             ]
+        },
+        {
+            "id": "program-argv",
+            "name": "Start a program from literal arguments",
+            "summary": "Start a program from an executable and literal arguments. No shell parses them.",
+            "since": "3.3a",
+            "handling": "refuse",
+            "error": "LibTmux\\Exception\\UnsupportedVersion",
+            "apis": [
+                "LibTmux\\Transport\\Program::argv",
+                "LibTmux\\Server::newSession",
+                "LibTmux\\PaneTarget::splitHorizontal"
+            ],
+            "commands": [
+                {
+                    "command": "new-session"
+                },
+                {
+                    "command": "split-window"
+                }
+            ]
+        },
+        {
+            "id": "program-owned",
+            "name": "Run an owned program",
+            "summary": "Run a program on its own terminal in a private server from Linux PHP CLI. Wait for its exit code or signal, read its final screen and up to 200 rows of history within 1 MiB, and close it to end the program and remove its session alone.",
+            "since": "3.7",
+            "handling": "refuse",
+            "error": "LibTmux\\Exception\\UnsupportedFeature",
+            "apis": [
+                "LibTmux\\Server::startProgram",
+                "LibTmux\\ProgramJob::wait",
+                "LibTmux\\ProgramJob::close"
+            ],
+            "commands": [
+                {
+                    "command": "set-option",
+                    "flags": [
+                        "-s",
+                        "-u",
+                        "-q",
+                        "-p",
+                        "-t"
+                    ]
+                },
+                {
+                    "command": "new-session",
+                    "flags": [
+                        "-d",
+                        "-P",
+                        "-F",
+                        "-e",
+                        "-s"
+                    ]
+                },
+                {
+                    "command": "respawn-pane",
+                    "flags": [
+                        "-k",
+                        "-t"
+                    ]
+                },
+                {
+                    "command": "display-message",
+                    "flags": [
+                        "-p",
+                        "-I",
+                        "-t"
+                    ]
+                },
+                {
+                    "command": "show-hooks",
+                    "flags": [
+                        "-g",
+                        "-w",
+                        "-p",
+                        "-t"
+                    ]
+                },
+                {
+                    "command": "capture-pane",
+                    "flags": [
+                        "-p",
+                        "-e",
+                        "-F",
+                        "-J",
+                        "-L",
+                        "-N",
+                        "-T",
+                        "-S",
+                        "-E",
+                        "-t"
+                    ]
+                },
+                {
+                    "command": "list-sessions",
+                    "flags": [
+                        "-F"
+                    ]
+                },
+                {
+                    "command": "list-panes",
+                    "flags": [
+                        "-s",
+                        "-t",
+                        "-F"
+                    ]
+                },
+                {
+                    "command": "kill-session",
+                    "flags": [
+                        "-t"
+                    ]
+                },
+                {
+                    "command": "start-server"
+                }
+            ]
         }
     ],
     "workarounds": [

@@ -5,9 +5,16 @@ declare(strict_types=1);
 namespace LibTmux\Tests\Integration;
 
 use LibTmux\Exception\UnsupportedVersion;
+use LibTmux\Model\PaneId;
 use LibTmux\Server;
+use LibTmux\Support\TmuxVersion;
+use LibTmux\Tests\Support\CallbackRunner;
 use LibTmux\Tests\Support\TmuxFixture;
+use LibTmux\Transport\CommandResult;
 use LibTmux\Transport\Deadline;
+use LibTmux\Transport\OutputPolicy;
+use LibTmux\Transport\Program;
+use LibTmux\Transport\SymfonyCommandRunner;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
@@ -79,6 +86,49 @@ final class AdmissionRejectionTest extends TestCase
                 unlink($socket);
             }
             rmdir($directory);
+        }
+    }
+
+    public function testAnOwnedDaemonBelowTheFloorStartsNoProgram(): void
+    {
+        $native = new SymfonyCommandRunner();
+        $creation = new class {
+            public bool $reportsFloor = true;
+        };
+        // Private creation refuses 3.3. Report the floor until a handle owns the real daemon.
+        $runner = new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled, OutputPolicy $output) use ($native, $creation): CommandResult {
+            $reply = $native->run($argv, $end, $env, $stdin, $cancelled, $output);
+            if (!$creation->reportsFloor) {
+                return $reply;
+            }
+            $stdout = $reply->stdout === "tmux 3.3\n" ? 'tmux ' . TmuxVersion::MINIMUM . "\n" : $reply->stdout;
+            $stderr = (string) preg_replace('~\A(unknown command: libtmux-private-[0-9a-f]{32}-)3\.3/~', '${1}' . TmuxVersion::MINIMUM . '/', $reply->stderr);
+            return new CommandResult($reply->argv, $reply->exitCode, $stdout, $stderr, $reply->durationSeconds, $reply->terminationSignal, $reply->dispatch);
+        });
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: $runner);
+        try {
+            $creation->reportsFloor = false;
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            TmuxFixture::command($socket, 'new-session', '-d', '-s', 'keep');
+            self::assertSame("3.3\n", TmuxFixture::command($socket, 'display-message', '-p', '#{version}'));
+            $program = Program::argv('/bin/cat', '-u');
+            foreach ([
+                static fn() => $server->startProgram($program),
+                static fn() => $server->newSession('refused', $program),
+                static fn() => $server->pane(new PaneId('%0'))->splitHorizontal($program),
+            ] as $start) {
+                try {
+                    $start();
+                    self::fail('A daemon below the floor started a program.');
+                } catch (UnsupportedVersion $refusal) {
+                    self::assertStringContainsString("found '3.3'", $refusal->getMessage());
+                }
+            }
+            self::assertSame("keep:%0\n", TmuxFixture::command($socket, 'list-panes', '-a', '-F', '#{session_name}:#{pane_id}'));
+            self::assertSame([], glob(dirname($socket) . '/job-*'));
+        } finally {
+            $server->close();
         }
     }
 

@@ -12,10 +12,11 @@ use RuntimeException;
 final class ProgramGate
 {
     private const string PID = '[1-9][0-9]{0,18}';
+    // Under this name bash reads no file named in BASH_ENV. Its path would start it as bash.
+    private const string SHELL = '/bin/sh';
     /** @var array<string, string> */
     private static array $qualified = [];
     private bool $registered = false;
-    private string $shell;
     private string $exec;
 
     public function __construct(public readonly string $directory) {}
@@ -23,7 +24,7 @@ final class ProgramGate
     /** @param (callable(): bool)|null $cancelled */
     public function prepare(CommandRunner $runner, Deadline $deadline, ?callable $cancelled): void
     {
-        foreach (['/bin/sh', '/bin/cat', '/bin/mkdir', '/bin/sleep', '/bin/kill'] as $executable) {
+        foreach ([self::SHELL, '/bin/cat', '/bin/mkdir', '/bin/sleep', '/bin/kill'] as $executable) {
             if (!is_executable($executable)) {
                 throw new UnsupportedFeature("The retained program launcher requires $executable.");
             }
@@ -33,12 +34,11 @@ final class ProgramGate
         }
         $this->registered = true;
         clearstatcache(true);
-        $this->shell = realpath('/bin/sh') ?: throw new UnsupportedFeature('A local POSIX shell is required to launch a retained program.');
-        $stat = stat($this->shell);
+        $stat = stat(self::SHELL);
         if ($stat === false) {
             throw new UnsupportedFeature('Cannot identify the program launcher.');
         }
-        $identity = implode(':', [$this->shell, $stat['dev'], $stat['ino'], $stat['size'], $stat['ctime']]);
+        $identity = implode(':', [$stat['dev'], $stat['ino'], $stat['size'], $stat['ctime']]);
         if (isset(self::$qualified[$identity])) {
             $this->exec = self::$qualified[$identity];
             return;
@@ -54,7 +54,7 @@ final class ProgramGate
             foreach (['-x', 'a=b'] as $name) {
                 $args = [$name, '-n', '-r', 'echo getmypid(), "\n", file_get_contents("/proc/self/cmdline");', '--', '', "a\xff b"];
                 $reply = $runner->run(
-                    [$this->shell, '-c', 'printf "%s\n" "$$"; ' . $form, 'libtmux-check', ...$args],
+                    [self::SHELL, '-c', 'printf "%s\n" "$$"; ' . $form, 'libtmux-check', ...$args],
                     $deadline,
                     ['PATH' => $this->directory],
                     cancelled: $cancelled,
@@ -79,32 +79,30 @@ final class ProgramGate
     public function placeholder(): array
     {
         $stage = 'set -eu; /bin/mkdir -m 700 -- "$1/staged" || exit 125; printf "%s\n" "$$" > "$1/staged/pid"; exec /bin/cat -u';
-        return [$this->shell, '-c', $stage, 'libtmux-stage', $this->directory];
+        return [self::SHELL, '-c', $stage, 'libtmux-stage', $this->directory];
     }
 
     /** @return non-empty-list<string> */
     public function launch(Program $program): array
     {
+        // A shell variable overwrites an exported one of the same name, and the program inherits the result.
         $stage = <<<'SH'
             set -eu
-            state=$1
-            shift
-            /bin/mkdir -m 700 -- "$state/claimed" 2>/dev/null || exit 125
-            printf '%s\n' "$$" > "$state/claimed/pid"
-            attempts=0
-            marked=0
-            while [ ! -f "$state/go" ]; do
-                [ -d "$state" ] && [ "$attempts" -lt 3000 ] || exit 125
-                if [ "$marked" = 0 ] && [ -f "$state/mark" ]; then
-                    /bin/cat -- "$state/mark"
-                    marked=1
-                    : > "$state/claimed/marked"
+            /bin/mkdir -m 700 -- "$1/claimed" 2>/dev/null || exit 125
+            printf '%s\n' "$$" > "$1/claimed/pid"
+            libtmux_n=0
+            while [ ! -f "$1/go" ]; do
+                [ -d "$1" ] && [ "$libtmux_n" -lt 3000 ] || exit 125
+                if [ -f "$1/mark" ] && [ ! -f "$1/claimed/marked" ]; then
+                    /bin/cat -- "$1/mark"
+                    : > "$1/claimed/marked"
                 fi
-                attempts=$((attempts + 1))
+                libtmux_n=$((libtmux_n + 1))
                 /bin/sleep 0.01
             done
+            shift
             SH;
-        return [$this->shell, '-c', $stage . "\n" . $this->exec, 'libtmux-program', $this->directory, ...$program->arguments];
+        return [self::SHELL, '-c', $stage . "\n" . $this->exec, 'libtmux-program', $this->directory, ...$program->arguments];
     }
 
     public function claimedPid(bool $program): ?string

@@ -38,13 +38,33 @@ function expectedObserverRefusal(string $app): ?string
     if (!str_starts_with($revolt['version_normalized'] ?? '', '1.')) {
         return 'Install revolt/event-loop ^1 to use RevoltRunner.';
     }
-    $version = (new Process(['tmux', '-V']))->mustRun()->getOutput();
-    if (preg_match('/\\Atmux ([^\\s]+)\\n\\z/', $version, $match) !== 1) {
-        throw new RuntimeException('Cannot identify the tmux release selected for the live recipe.');
-    }
-    $release = $match[1];
+    $release = selectedRelease();
     return in_array($release, ['3.7', '3.7a', '3.8'], true) ? null
         : "Pane output requires a qualified matching tmux client and daemon. Found client $release and daemon $release.";
+}
+
+function selectedRelease(): string
+{
+    $version = (new Process(['tmux', '-V']))->mustRun()->getOutput();
+    if (preg_match('/\\Atmux ([^\\s]+)\\n\\z/', $version, $match) !== 1) {
+        throw new RuntimeException('Cannot identify the tmux release selected for the recipes.');
+    }
+    return $match[1];
+}
+
+/** The manifest gives the release from which a program run is offered. An installed application has no contributor classes. */
+function expectedProgramRefusal(string $root): ?string
+{
+    $manifest = json_decode(file_get_contents($root . '/capabilities.json'), true, flags: JSON_THROW_ON_ERROR);
+    $claim = array_find($manifest['capabilities'], static fn(array $claim): bool => $claim['id'] === 'program-owned');
+    $parts = static function (string $release): array {
+        if (preg_match('/\\A([0-9]+)\\.([0-9]+)([a-z]?)\\z/', $release, $match) !== 1) {
+            throw new RuntimeException("Cannot compare the tmux release $release.");
+        }
+        return [(int) $match[1], (int) $match[2], $match[3]];
+    };
+    $release = selectedRelease();
+    return $parts($release) >= $parts($claim['since']) ? null : "tmux $release does not support program-owned.";
 }
 
 function checkProgram(array $command, string $cwd, string $expected, string $name, ?string $refusal = null): void
@@ -54,7 +74,7 @@ function checkProgram(array $command, string $cwd, string $expected, string $nam
         $exit = $process->run();
         if ($exit !== 78 || $process->getOutput() !== ''
             || $process->getErrorOutput() !== UnsupportedFeature::class . ": $refusal\n") {
-            throw new RuntimeException("Expected an explicit live observer refusal from $name. Exit $exit.\n" . $process->getOutput() . $process->getErrorOutput());
+            throw new RuntimeException("Expected an explicit refusal from $name. Exit $exit.\n" . $process->getOutput() . $process->getErrorOutput());
         }
         return;
     }
@@ -110,7 +130,11 @@ foreach ($recipes as $name => $expected) {
         $app,
         $expected,
         $name,
-        $name === 'watch-output.php' ? expectedObserverRefusal($app) : null,
+        match ($name) {
+            'watch-output.php' => expectedObserverRefusal($app),
+            'retained-program.php' => expectedProgramRefusal($root),
+            default => null,
+        },
     );
 }
 if (isset($options['app'])) {
@@ -119,6 +143,7 @@ if (isset($options['app'])) {
         $app,
         $recipes['retained-program.php'],
         'retained program on minimal PHP',
+        expectedProgramRefusal($root),
     );
 }
 $file = tempnam($app, '.libtmux-example-');

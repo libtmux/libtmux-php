@@ -21,10 +21,16 @@ final class ProcessScope
     private readonly WeakMap $callbacks;
     /** @var array<int, ChildProcess> */
     private array $children = [];
+    /** @var array<int, bool> Whether a child stays, for each that holds a place of its own. */
+    private array $places = [];
     private int $commands = 0;
     private bool $closing = false;
     private bool $closed = false;
     private ?Throwable $closeFailure = null;
+    /** @var WeakMap<object, DispatchState>|null */
+    private static ?WeakMap $fiberProgress = null;
+    /** How far the command has got whose cancellation callback runs outside any fiber. */
+    private static ?DispatchState $mainProgress = null;
 
     public function __construct(public readonly ?Driver $driver = null)
     {
@@ -48,6 +54,48 @@ final class ProcessScope
     {
         if ($this->closing) {
             throw new EndpointUnavailable('The tmux server handle is closing.', $state);
+        }
+    }
+
+    /** How far the command has got whose cancellation callback asks. Null when a runner of the caller's own did not say. */
+    public static function progress(): ?DispatchState
+    {
+        $fiber = Fiber::getCurrent();
+        if ($fiber === null) {
+            return self::$mainProgress;
+        }
+
+        return self::$fiberProgress[$fiber] ?? null;
+    }
+
+    /**
+     * Ask a cancellation callback. It reads {@see self::progress()} first, while keeping each fiber's state separate.
+     *
+     * @param callable(): bool $cancelled
+     */
+    public static function ask(callable $cancelled, DispatchState $state): bool
+    {
+        $fiber = Fiber::getCurrent();
+        if ($fiber === null) {
+            $previous = self::$mainProgress;
+            self::$mainProgress = $state;
+            try {
+                return $cancelled();
+            } finally {
+                self::$mainProgress = $previous;
+            }
+        }
+        $map = self::$fiberProgress ??= new WeakMap();
+        $previous = $map[$fiber] ?? null;
+        $map[$fiber] = $state;
+        try {
+            return $cancelled();
+        } finally {
+            if ($previous === null) {
+                unset($map[$fiber]);
+            } else {
+                $map[$fiber] = $previous;
+            }
         }
     }
 
@@ -133,6 +181,7 @@ final class ProcessScope
      * @param (callable(string): void)|null $onStdout
      * @param (callable(string): void)|null $onStderr
      * @param (callable(): void)|null $onEnd Called once on stdout EOF or closure.
+     * @param bool $reserved Whether the caller holds a place from {@see self::reserve()} for this child.
      */
     public function open(
         array $argv,
@@ -142,8 +191,24 @@ final class ProcessScope
         ?callable $onStdout = null,
         ?callable $onStderr = null,
         ?callable $onEnd = null,
+        bool $reserved = false,
     ): ChildProcess {
-        return $this->spawn($argv, $deadline, $environment, null, $cancelled, $onStdout, $onStderr, $onEnd);
+        return $this->spawn($argv, $deadline, $environment, null, $cancelled, $onStdout, $onStderr, $onEnd, $reserved);
+    }
+
+    /**
+     * Hold a place for one child at a time until {@see self::release()}.
+     *
+     * @param (callable(): bool)|null $cancelled
+     */
+    public function reserve(Deadline $deadline, ?callable $cancelled): void
+    {
+        $this->budget->acquire($this, true, $deadline, $cancelled, 0);
+    }
+
+    public function release(): void
+    {
+        $this->budget->release($this, true);
     }
 
     /**
@@ -163,10 +228,15 @@ final class ProcessScope
         ?callable $onStdout,
         ?callable $onStderr,
         ?callable $onEnd = null,
+        bool $reserved = false,
     ): ChildProcess {
         $cwd = getcwd();
         $environment = ChildProcess::environment($argv, $environment);
-        $this->budget->acquire($this, $stdin === null, $deadline, $cancelled, ChildProcess::requestBytes($argv, $environment));
+        if ($reserved) {
+            $this->check($deadline, $cancelled);
+        } else {
+            $this->budget->acquire($this, $stdin === null, $deadline, $cancelled, ChildProcess::requestBytes($argv, $environment));
+        }
         try {
             $child = new ChildProcess(
                 $this,
@@ -179,18 +249,26 @@ final class ProcessScope
                 $onEnd === null ? null : Closure::fromCallable($onEnd),
             );
         } catch (Throwable $failure) {
-            $this->budget->release($this);
+            if (!$reserved) {
+                $this->budget->release($this, $stdin === null);
+            }
             throw $failure;
         }
         $this->children[$child->pid] = $child;
+        if (!$reserved) {
+            $this->places[$child->pid] = $stdin === null;
+        }
 
         return $child;
     }
 
     public function reaped(ChildProcess $child): void
     {
-        unset($this->children[$child->pid]);
-        $this->budget->release($this);
+        $resident = $this->places[$child->pid] ?? null;
+        unset($this->children[$child->pid], $this->places[$child->pid]);
+        if ($resident !== null) {
+            $this->budget->release($this, $resident);
+        }
     }
 
     private function beginCommand(int $inputBytes): void

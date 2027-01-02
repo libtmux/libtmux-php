@@ -346,8 +346,9 @@ final class ProgramStartFailed extends TransportFailure
 ```
 
 A private job may still exist. Reconcile this operation before trying to launch another.
+Until then it keeps its place among the six open jobs that one server handle has room for.
 
-[`LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure) · [Source](../src/Exception/ProgramStartFailed.php#L14)
+[`LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure) · [Source](../src/Exception/ProgramStartFailed.php#L17)
 
 <a id="libtmux-exception-programstartfailed-property-operationtoken"></a>
 
@@ -359,7 +360,7 @@ public readonly string $operationToken
 
 Identifies the launch. Its private session is named `libtmux-job-<token>`.
 
-[Declaring type](#libtmux-exception-programstartfailed) · [Source](../src/Exception/ProgramStartFailed.php#L24)
+[Declaring type](#libtmux-exception-programstartfailed) · [Source](../src/Exception/ProgramStartFailed.php#L27)
 
 <a id="libtmux-exception-programstartfailed-property-program"></a>
 
@@ -371,7 +372,7 @@ public readonly DispatchState $program
 
 How far the program got. `NotStarted` means that it was not released to run.
 
-[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/ProgramStartFailed.php#L26)
+[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/ProgramStartFailed.php#L29)
 
 <a id="libtmux-exception-programstartfailed-property-staging"></a>
 
@@ -383,7 +384,7 @@ public readonly DispatchState $staging
 
 How far tmux got with creating the private session.
 
-[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/ProgramStartFailed.php#L25)
+[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Exception/ProgramStartFailed.php#L28)
 
 <a id="libtmux-exception-programstartfailed-recover"></a>
 
@@ -395,7 +396,11 @@ public function recover(Deadline $deadline, ?callable $cancelled = null): ?Progr
 
 Return the original job, or null when its program never started and its staging session is gone.
 A released program may already have exited. Recovering never launches it again.
+A daemon that has stopped took the session with it. If the program was released, close the returned job to end it.
 Concurrent callers share the confirmed outcome. Each caller can stop waiting independently.
+
+A call that throws can be repeated. It keeps throwing once another client has changed the job's pane, window or session.
+Closing the server then removes what is left, with every other session on it.
 
 Throws [`self`](#libtmux-exception-programstartfailed). Recovery stopped or the original operation still cannot be proved. Keep its token and both dispatch states.
 
@@ -406,7 +411,7 @@ Throws [`self`](#libtmux-exception-programstartfailed). Recovery stopped or the 
  */
 ```
 
-[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/Exception/ProgramStartFailed.php#L42)
+[Declaring type](#libtmux-exception-programstartfailed) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/Exception/ProgramStartFailed.php#L49)
 
 <a id="libtmux-exception-programstatusunavailable"></a>
 
@@ -2347,6 +2352,8 @@ Split the pane side by side and return the new pane target. Supply a percentage 
 
 Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). The percentage is not from 1 to 99.
 
+Throws [`LengthException`](https://www.php.net/class.lengthexception). The program is too long for one tmux command, at about 3,300 bytes of executable and arguments. Nothing was created.
+
 Throws [`TransportFailure`](#libtmux-exception-transportfailure). If dispatch started and the reply lacks a pane ID, inspect the server before repeating the split.
 
 See [`split-window`](https://libtmux.org/tmux/latest/manual/split-window/).
@@ -2363,7 +2370,7 @@ Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/PaneTarget.php#L133)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/PaneTarget.php#L134)
 
 <a id="libtmux-panetarget-waitfortext"></a>
 
@@ -2394,7 +2401,7 @@ Example [`examples/split-and-capture.php`](../examples/split-and-capture.php).
  */
 ```
 
-[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L162)
+[Declaring type](#libtmux-panetarget) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PaneTarget.php#L163)
 
 <a id="libtmux-programjob"></a>
 
@@ -2407,7 +2414,13 @@ final readonly class ProgramJob
 A running or completed program on the terminal allocated for this execution.
 Sending input after the program exits throws [`\LibTmux\Exception\PaneDied`](#libtmux-exception-panedied). Read its result with [`self::wait()`](#libtmux-programjob-wait).
 
-[Source](../src/ProgramJob.php#L14)
+From tmux 3.8 another client can empty the pane with `respawn-pane -E` and put its own text there. Input,
+[`self::wait()`](#libtmux-programjob-wait) and [`self::close()`](#libtmux-programjob-close) then throw [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). On tmux 3.8 itself,
+reading the pane returns that text, and an `after-display-message` hook that runs `display-message -I` against a non-empty
+pane can mask an emptied pane because tmux emits the same error text. tmux 3.8b clears `pane_tty` on an emptied pane and
+refuses it before running `display-message -I`.
+
+[Source](../src/ProgramJob.php#L20)
 
 <a id="libtmux-programjob-property-pane"></a>
 
@@ -2419,7 +2432,7 @@ public PaneTarget $pane
 
 The pane that runs the program. Use it to send input or read the screen.
 
-[Declaring type](#libtmux-programjob) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/ProgramJob.php#L20)
+[Declaring type](#libtmux-programjob) · [`LibTmux\PaneTarget`](#libtmux-panetarget) · [Source](../src/ProgramJob.php#L26)
 
 <a id="libtmux-programjob-close"></a>
 
@@ -2429,13 +2442,31 @@ The pane that runs the program. Use it to send input or read the screen.
 public function close(): void
 ```
 
-Remove this job's private session when its terminal and topology still match.
+Remove this job's private session when its terminal and topology still match, and end its program.
+tmux hangs up the terminal of a program that is still running. A program that still runs half a second later gets
+`SIGTERM`, and `SIGKILL` one second after that. Processes the program started are left alone. So is a program that
+ignores the hang-up and has moved to another controlling terminal, because the job can then no longer tell that it is
+the program.
 
-Throws [`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). An outstanding operation still holds the terminal. Retry close after that operation settles.
+Output that another client's `pipe-pane` command has not taken yet is lost with the pane. [`self::wait()`](#libtmux-programjob-wait) waits
+for that command, and a close does not.
 
-Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). The pane, window links or session topology changed. Inspect the surviving session.
+On tmux 3.7 through 3.7c, a close first lets the command end that another fiber is running for this job, because ending
+it could end the daemon. If a hook of another client holds that command for more than two seconds, the close throws
+[`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). The other fiber then goes on until the hook ends or its own deadline passes.
 
-[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L45)
+A job whose pane is already gone, or whose daemon no longer listens on its socket, closes without an error and
+still ends the program. So does a second close.
+
+Throws [`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). An outstanding operation still holds the terminal, or tmux did not answer in time. Nothing is released. Close again.
+
+Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). Another client changed the job's pane, window or session, or the socket changed. Nothing is removed, a running program keeps running, and every later close throws it again. To end the program, close the server, which also stops its daemon and every other session on it.
+
+Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure). tmux did not remove the session, or the program outlived `SIGKILL`. Nothing is released. Close again, or close the server.
+
+Throws [`RuntimeException`](https://www.php.net/class.runtimeexception). The session and the program are gone, and a private launch file could not be removed. Every later close throws it again.
+
+[Declaring type](#libtmux-programjob) · [Source](../src/ProgramJob.php#L87)
 
 <a id="libtmux-programjob-wait"></a>
 
@@ -2445,17 +2476,39 @@ Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference).
 public function wait(Deadline $deadline, ?callable $cancelled = null): ProgramResult
 ```
 
-Wait for this program's final screen and status. Repeated calls return the first verified result.
+Wait for this program's final screen and status. Once the screen is final, repeated calls return the same result.
+
+On every tmux release that runs a program here, 3.7 through 3.8b, the screen can lack the end of the output of a program that exits
+right after writing it. The exit code and signal are exact. tmux
+[looks for unread output](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384) before it marks the pane of a program
+it has collected dead, and the end can still be missing. While another client in control mode does not read its output, tmux
+stops reading the pane, and what the program writes from then on can be missing too. `clipped` reports neither.
+
+tmux can also hold the pane open after the program has gone, when output was unread at the exit. By then it has
+[recorded the program's status](https://github.com/tmux/tmux/blob/3.8/server.c#L498-L503). The wait returns that status,
+and the screen once it stops changing. A process that the program left behind can keep writing there. If the screen still
+changes after one second, the wait returns the status with the screen of that moment.
+
+Another client can let `pipe-pane` copy the output to a command, such as a log. tmux keeps the pane open until that
+command has taken all of it, and the wait lasts as long.
+
+A status that the wait has seen is not lost to the deadline. Shortly before it, the wait returns the status with the
+screen as last read, although the screen still changes or the command of a pipe is not done. `clipped` is true if the
+screen was not final, and the lines are empty if there was no time to read any. Wait again for the rest.
 
 Throws [`\LibTmux\Exception\Cancelled`](#libtmux-exception-cancelled). This wait was cancelled. Another waiter can still collect the result.
 
-Throws [`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). Wait again with a new deadline.
+Throws [`\LibTmux\Exception\TimedOut`](#libtmux-exception-timedout). tmux had not reported the end of the program. Wait again with a new deadline.
 
 Throws [`\LibTmux\Exception\ProgramClosed`](#libtmux-exception-programclosed). The job closed before its result was collected.
 
 Throws [`\LibTmux\Exception\ProgramStatusUnavailable`](#libtmux-exception-programstatusunavailable). tmux could not attribute a status to this execution.
 
-Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). A replacement occupies this pane. Take a fresh snapshot to inspect it.
+Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference). Another client gave this pane another program, or emptied it. Take a fresh snapshot to inspect it.
+
+Throws [`\LibTmux\Exception\TargetGone`](#libtmux-exception-targetgone). The job's pane was removed, and its status with it. Close the job.
+
+Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure). tmux did not answer, or its daemon has stopped and the status went with it. Close the job.
 
 ```php
 /**
@@ -2465,7 +2518,7 @@ Throws [`\LibTmux\Exception\StaleReference`](#libtmux-exception-stalereference).
  */
 ```
 
-[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L34)
+[Declaring type](#libtmux-programjob) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramResult`](#libtmux-programresult) · [Source](../src/ProgramJob.php#L60)
 
 <a id="libtmux-programresult"></a>
 
@@ -2478,16 +2531,24 @@ final readonly class ProgramResult
 The final rendered terminal and status of one released launch attempt.
 
 The capture includes up to 200 physical history rows and 1 MiB of the newest terminal rows. An oversized row is omitted.
+When the 1 MiB bound trims the front of the capture, the partial first line is dropped so the cut never splits a UTF-8 code
+point. Text comes from tmux's rendered screen: carriage returns overwrite from column 0 instead of appearing in the string,
+wide and combining cells stay as UTF-8 bytes, and invalid UTF-8 bytes appear as tmux's replacement character (`U+FFFD`).
 Clearing or evicting history can remove the beginning of a wrapped line. An unverified first line stays out of [`self::completeLines()`](#libtmux-programresult-completelines).
 
 On tmux without history counters, the launcher can place one styled blank cell in a pristine pane's scrollback.
 The native history gains one row and can reach its limit one row earlier. The public capture and its budgets exclude that row.
 A small or disabled history, disabled scroll-on-clear, owner staging hooks, or a missing mark can leave the first line unverified.
 
-tmux can restore the main screen when a program exits the alternate screen and can draw a dead-pane banner.
+tmux deletes rows below the cursor when a window gets lower, and counts nothing. [`self::$clipped`](#libtmux-programresult-property-clipped) is therefore true once
+a read of the program's status has seen the window get lower. A window that gets lower and higher again between two reads,
+or while nothing waits for the program, can lose rows unnoticed.
+
+tmux can restore the main screen when a program exits the alternate screen. A visit to the alternate screen in the middle of
+a wrapped line makes [`self::completeLines()`](#libtmux-programresult-completelines) return the parts before and after it as two lines.
 Exit codes 126 and 127 can come from the launcher or the program. The status alone cannot identify which ran.
 
-[Source](../src/ProgramResult.php#L22)
+[Source](../src/ProgramResult.php#L30)
 
 <a id="libtmux-programresult-property-clipped"></a>
 
@@ -2497,9 +2558,9 @@ Exit codes 126 and 127 can come from the launcher or the program. The status alo
 public bool $clipped
 ```
 
-Whether earlier output is missing or may be missing.
+Whether rows that the terminal showed are missing or may be missing.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L39)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L47)
 
 <a id="libtmux-programresult-property-exitcode"></a>
 
@@ -2511,7 +2572,7 @@ public ?int $exitCode
 
 The exit code, or null when a signal ended the program.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L35)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L43)
 
 <a id="libtmux-programresult-property-firstlinecomplete"></a>
 
@@ -2521,9 +2582,9 @@ The exit code, or null when a signal ended the program.
 public bool $firstLineComplete
 ```
 
-Whether the first captured line is known to be whole.
+Whether the first captured line is known to start where the program started it. A lower window can still have cut its end.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L40)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L48)
 
 <a id="libtmux-programresult-property-history"></a>
 
@@ -2535,7 +2596,7 @@ public array $history
 
 Logical rows above the viewport. A row can continue into the viewport.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L38)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L46)
 
 <a id="libtmux-programresult-property-lastlinecomplete"></a>
 
@@ -2547,7 +2608,7 @@ public bool $lastLineComplete
 
 Whether the last captured line ends with a line break.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L41)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L49)
 
 <a id="libtmux-programresult-property-terminationsignal"></a>
 
@@ -2559,7 +2620,7 @@ public ?int $terminationSignal
 
 The number of the signal that ended the program, or null when it exited.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L36)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L44)
 
 <a id="libtmux-programresult-property-visiblescreen"></a>
 
@@ -2571,7 +2632,7 @@ public string $visibleScreen
 
 The text of the final screen. Wrapped rows are joined and trailing spaces are kept.
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L37)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L45)
 
 <a id="libtmux-programresult-completelines"></a>
 
@@ -2582,6 +2643,10 @@ public function completeLines(): array
 ```
 
 Read complete rendered rows with native soft wraps joined across the viewport boundary.
+The last row is left out while tmux marks it as wrapped, as it does once a text was too long for that row.
+
+Once the window got lower, a wrapped line can lack its end, or go on with what the program wrote later. Nothing marks
+such a line. [`self::$clipped`](#libtmux-programresult-property-clipped) is true only if a read of the program's status saw the lower window.
 
 ```php
 /**
@@ -2589,7 +2654,7 @@ Read complete rendered rows with native soft wraps joined across the viewport bo
  */
 ```
 
-[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L54)
+[Declaring type](#libtmux-programresult) · [Source](../src/ProgramResult.php#L66)
 
 <a id="libtmux-query-boolfield"></a>
 
@@ -5131,7 +5196,7 @@ public function __destruct()
 
 Close the handle if it is still open. Only [`self::close()`](#libtmux-server-close) reports a failed cleanup.
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L479)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L497)
 
 <a id="libtmux-server-batch"></a>
 
@@ -5157,7 +5222,7 @@ Example [`examples/batch.php`](../examples/batch.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L146)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L147)
 
 <a id="libtmux-server-close"></a>
 
@@ -5168,6 +5233,8 @@ public function close(): void
 ```
 
 Release this handle. Closing a private handle stops the daemon it owns. A borrowed daemon keeps running.
+A program from [`self::startProgram()`](#libtmux-server-startprogram) that outlives the daemon's hang-up is ended as [`ProgramJob::close()`](#libtmux-programjob-close) ends it,
+one program after another. Each one that ignores `SIGHUP` and `SIGTERM` adds a second and a half.
 
 Example [`examples/ownership.php`](../examples/ownership.php).
 
@@ -5177,7 +5244,7 @@ Example [`examples/ownership.php`](../examples/ownership.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [Source](../src/Server.php#L452)
+[Declaring type](#libtmux-server) · [Source](../src/Server.php#L461)
 
 <a id="libtmux-server-connect"></a>
 
@@ -5298,7 +5365,7 @@ Example [`examples/shared-links.php`](../examples/shared-links.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowRef`](#libtmux-model-windowref) · [`LibTmux\Model\SessionRef`](#libtmux-model-sessionref) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L116)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowRef`](#libtmux-model-windowref) · [`LibTmux\Model\SessionRef`](#libtmux-model-sessionref) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L117)
 
 <a id="libtmux-server-linkwindow"></a>
 
@@ -5333,7 +5400,7 @@ Example [`examples/shared-links.php`](../examples/shared-links.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L85)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\WindowId`](#libtmux-model-windowid) · [`LibTmux\Model\SessionId`](#libtmux-model-sessionid) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/PerformsActions.php#L86)
 
 <a id="libtmux-server-newsession"></a>
 
@@ -5352,6 +5419,8 @@ Create a detached session and return the session ID and first pane reported by t
 
 Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). The name is empty or contains a NUL byte.
 
+Throws [`LengthException`](https://www.php.net/class.lengthexception). The program is too long for one tmux command, at about 3,500 bytes of executable and arguments. Nothing was created.
+
 Throws [`TransportFailure`](#libtmux-exception-transportfailure). A lost creation reply can leave a session running. Inspect the server before repeating the request.
 
 See [`new-session`](https://libtmux.org/tmux/latest/manual/new-session/).
@@ -5366,7 +5435,7 @@ See [`new-session`](https://libtmux.org/tmux/latest/manual/new-session/).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\SessionTarget`](#libtmux-sessiontarget) · [Source](../src/PerformsActions.php#L47)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\ShellCommand`](#libtmux-transport-shellcommand) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\SessionTarget`](#libtmux-sessiontarget) · [Source](../src/PerformsActions.php#L48)
 
 <a id="libtmux-server-pane"></a>
 
@@ -5502,14 +5571,36 @@ public function startProgram(Program $program, ?Deadline $deadline = null, ?call
 Start a program on its own terminal in this private server and retain the launch attempt's final screen and status.
 Exit 126 or 127 can also indicate that the launcher could not execute the requested program.
 
-The PHP CLI and daemon must share a Linux devpts mount. Processes under the same UID can change the private
-launch files. A PHP process crash releases its terminal pin and ends its ability to recover the job.
+The daemon must be tmux 3.7 or later, and the PHP CLI and daemon must share a Linux devpts mount. Processes under the same UID can
+change the private launch files. A PHP process crash releases its terminal pin and ends its ability to recover the job.
 
-Throws [`UnsupportedFeature`](#libtmux-exception-unsupportedfeature). Use a private server from a Linux PHP CLI process.
+`/bin/sh` waits on the terminal until the library has checked it, and then becomes the program. A shell sets its own
+variables anew, such as `IFS` and `OPTIND`, and dash drops a variable whose name is no shell name, such as `FOO-BAR`.
+Where `/bin/sh` is bash, the output can begin with its own lines: a warning when it cannot load the locale of `LC_ALL`,
+and a trace when `SHELLOPTS` holds `xtrace`. If you export `SHELLOPTS`, the program also finds the launcher's own options
+in it, `errexit`, `nounset` and `posix`.
+
+One server handle has room for six open jobs, and for one fewer with each session that [`Server::watchOutput()`](#libtmux-server-watchoutput) watches.
+A job keeps its place until it is closed, also after its program has ended, and a failed start until it is recovered.
+All server handles on one event loop share 31 places, and each private server takes one of them.
+
+The private server does not read your tmux configuration. If another client sets a hook on it, that hook can make a start,
+a wait or a close fail, or add its output to the result. A hook that splits the new window makes every start fail and
+leaves its session behind. Close the server to remove what such a start left.
+
+On tmux 3.7 through 3.7c (tmux 3.5 through 3.7c are affected for ordinary commands too), a hook can also end the daemon
+with every session on it. That happens when your deadline or your cancellation ends a tmux command of the library while a
+`run-shell` of that hook still runs, and the `run-shell` then prints something or fails. It goes for every command of a
+start, a wait or a call on the pane, and for the five seconds that a call without a deadline has. The library ends no
+command there for a reason of its own.
+
+Throws [`UnsupportedFeature`](#libtmux-exception-unsupportedfeature). Use a private server on tmux 3.7 or later from a Linux PHP CLI process.
+
+Throws [`LengthException`](https://www.php.net/class.lengthexception). The program is too long for one tmux command, at about 1,400 bytes of executable and arguments. Nothing was started.
 
 Throws [`\LibTmux\Exception\ProgramStartFailed`](#libtmux-exception-programstartfailed). Recover the original operation before attempting another launch.
 
-Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure). The launch was cancelled, ran out of time or could not reach the server.
+Throws [`\LibTmux\Exception\TransportFailure`](#libtmux-exception-transportfailure). The server handle has no room for another job, or the launch was cancelled, ran out of time or could not reach the server. Nothing was started.
 
 See [`ProgramJob::wait()`](#libtmux-programjob-wait).
 
@@ -5524,7 +5615,7 @@ Example [`examples/retained-program.php`](../examples/retained-program.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L35)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L57)
 
 <a id="libtmux-server-watchoutput"></a>
 
@@ -5561,7 +5652,7 @@ See [`OutputSubscription::next()`](#libtmux-outputsubscription-next).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Model\Session`](#libtmux-model-session) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\OutputSubscription`](#libtmux-outputsubscription) · [Source](../src/PerformsActions.php#L200)
+[Declaring type](#libtmux-server) · [`LibTmux\Model\Session`](#libtmux-model-session) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\OutputSubscription`](#libtmux-outputsubscription) · [Source](../src/PerformsActions.php#L201)
 
 <a id="libtmux-sessiontarget"></a>
 
@@ -6244,7 +6335,10 @@ final readonly class Deadline
 
 The time by which an operation and every command it sends must finish.
 
-[Source](../src/Transport/Deadline.php#L13)
+Leave time for the hooks that are set on the server. On tmux 3.5 through 3.7c, the whole daemon ends if a deadline or a
+cancellation ends any command that waits for a `run-shell` of a hook, and that `run-shell` then prints something or fails.
+
+[Source](../src/Transport/Deadline.php#L18)
 
 <a id="libtmux-transport-deadline-afterseconds"></a>
 
@@ -6264,7 +6358,7 @@ Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexc
  */
 ```
 
-[Declaring type](#libtmux-transport-deadline) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/Transport/Deadline.php#L23)
+[Declaring type](#libtmux-transport-deadline) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [Source](../src/Transport/Deadline.php#L28)
 
 <a id="libtmux-transport-deadline-check"></a>
 
@@ -6289,7 +6383,7 @@ Throws [`TimedOut`](#libtmux-exception-timedout). The deadline expired. Inspect 
  */
 ```
 
-[Declaring type](#libtmux-transport-deadline) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Transport/Deadline.php#L47)
+[Declaring type](#libtmux-transport-deadline) · [`LibTmux\Transport\DispatchState`](#libtmux-transport-dispatchstate) · [Source](../src/Transport/Deadline.php#L52)
 
 <a id="libtmux-transport-deadline-remainingseconds"></a>
 
@@ -6301,7 +6395,7 @@ public function remainingSeconds(): float
 
 Return the seconds that are left, or 0.0 after the deadline.
 
-[Declaring type](#libtmux-transport-deadline) · [Source](../src/Transport/Deadline.php#L33)
+[Declaring type](#libtmux-transport-deadline) · [Source](../src/Transport/Deadline.php#L38)
 
 <a id="libtmux-transport-dispatchstate"></a>
 
@@ -6641,6 +6735,13 @@ public static function argv(string $executable, string ...$arguments): self
 
 Keep each argument separate when tmux starts a program. Arguments must be free of NUL bytes. An executable with no arguments cannot contain an equals sign.
 
+A program travels in one tmux command of 15,000 bytes, beside the library's guards. Each byte of the executable and
+its arguments takes four bytes there, and each argument three more. With few arguments,
+[`\LibTmux\Server::newSession()`](#libtmux-server-newsession) takes about 3,500 bytes of executable and arguments, and
+[`\LibTmux\PaneTarget::splitHorizontal()`](#libtmux-panetarget-splithorizontal) about 3,300. [`\LibTmux\Server::startProgram()`](#libtmux-server-startprogram) takes about 1,400,
+because its launcher travels in the same command. The call that starts a longer program throws `LengthException`, and
+nothing is started.
+
 Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexception). An argument contains a NUL byte, the executable is blank, or an
     executable without arguments contains an equals sign.
 
@@ -6651,7 +6752,7 @@ Throws [`InvalidArgumentException`](https://www.php.net/class.invalidargumentexc
  */
 ```
 
-[Declaring type](#libtmux-transport-program) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [Source](../src/Transport/Program.php#L26)
+[Declaring type](#libtmux-transport-program) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [Source](../src/Transport/Program.php#L33)
 
 <a id="libtmux-transport-revoltrunner"></a>
 

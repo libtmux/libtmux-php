@@ -367,9 +367,10 @@ final class Server
 
     /**
      * @param non-empty-list<string> $arguments Validated action or listing arguments.
+     * @param list<non-empty-list<string>> $then Validated commands for the same list. tmux stops at the first that fails.
      * @return array{non-empty-list<string>, string, string} Client argv and both refusal tokens.
      */
-    private function prepareCommand(array $arguments, DaemonIdentity $identity, ?string $paneId = null, ?string $targetGuard = null): array
+    private function prepareCommand(array $arguments, DaemonIdentity $identity, ?string $paneId = null, ?string $targetGuard = null, array $then = []): array
     {
         $this->requireOpen();
         $this->requireOrigin($identity->origin);
@@ -397,8 +398,12 @@ final class Server
             }
             $guard = '#{&&:' . $guard . ',' . $targetGuard . '}';
         }
+        $branch = CommandEncoding::branch($arguments);
+        foreach ($then as $next) {
+            $branch .= ' ; ' . CommandEncoding::branch(Capabilities::prepare($next, $identity->release));
+        }
         $identity->lease?->assertFresh();
-        $argv = $this->endpoint->argvAt($identity->lease?->alias, ...[...$flags, $guard, CommandEncoding::branch($arguments), $refusal]);
+        $argv = $this->endpoint->argvAt($identity->lease?->alias, ...[...$flags, $guard, $branch, $refusal]);
         if (strlen(implode("\0", $argv)) + 1 > CommandEncoding::MAX_COMMAND_BYTES) {
             throw new LengthException('The tmux command including admission guards exceeds its size limit.');
         }
@@ -409,6 +414,7 @@ final class Server
     /**
      * @param non-empty-list<string> $arguments Validated action or listing arguments.
      * @param (callable(): bool)|null $cancelled
+     * @param list<non-empty-list<string>> $then
      */
     private function guardedCommand(
         array $arguments,
@@ -418,8 +424,9 @@ final class Server
         ?string $paneId = null,
         ?string $targetGuard = null,
         OutputPolicy $output = new OutputPolicy(),
+        array $then = [],
     ): CommandResult {
-        [$argv, $stale, $gone] = $this->prepareCommand($arguments, $identity, $paneId, $targetGuard);
+        [$argv, $stale, $gone] = $this->prepareCommand($arguments, $identity, $paneId, $targetGuard, $then);
         $result = $this->runner->run($argv, $deadline, $this->endpoint->environment, cancelled: $cancelled, output: $output);
         if ($result->dispatch !== DispatchState::Replied) {
             throw new TransportFailure('The tmux client returned without a complete reply.', $result->dispatch);
@@ -445,6 +452,8 @@ final class Server
 
     /**
      * Release this handle. Closing a private handle stops the daemon it owns. A borrowed daemon keeps running.
+     * A program from {@see self::startProgram()} that outlives the daemon's hang-up is ended as {@see ProgramJob::close()} ends it,
+     * one program after another. Each one that ignores `SIGHUP` and `SIGTERM` adds a second and a half.
      *
      * @example ../examples/ownership.php
      * @phpstan-impure
@@ -455,10 +464,19 @@ final class Server
         if (!$this->closed) {
             $this->closed = true;
             try {
+                $programs = array_values($this->programs);
                 // Stop the owned daemon before removing files its pane launchers may still write.
-                foreach ([...array_values($this->observers), $this->processes, ...array_values($this->programs), $this->lease, $this->owner] as $resource) {
+                foreach ([...array_values($this->observers), $this->processes, ...$programs, $this->lease, $this->owner] as $resource) {
                     try {
                         $resource?->close();
+                    } catch (Throwable $failure) {
+                        $this->cleanupFailure ??= $failure;
+                    }
+                }
+                // The stopped daemon hung up every pane. End the started programs that ignored it.
+                foreach ($programs as $program) {
+                    try {
+                        $program->terminate();
                     } catch (Throwable $failure) {
                         $this->cleanupFailure ??= $failure;
                     }
