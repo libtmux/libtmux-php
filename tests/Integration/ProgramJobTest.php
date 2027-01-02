@@ -17,6 +17,7 @@ use LibTmux\Exception\TimedOut;
 use LibTmux\Exception\TransportFailure;
 use LibTmux\Exception\UnsupportedFeature;
 use LibTmux\ProgramJob;
+use LibTmux\ProgramResult;
 use LibTmux\Server;
 use LibTmux\Support\Capabilities;
 use LibTmux\Support\TmuxVersion;
@@ -76,6 +77,28 @@ final class ProgramJobTest extends TestCase
                 unlink($go);
             }
             rmdir($dir);
+        }
+    }
+
+    public function testResultPreservesWideAndCombiningCellsAndNormalizesCarriageReturnAndInvalidUtf8(): void
+    {
+        $end = Deadline::afterSeconds(10);
+        $server = Server::createPrivate(TmuxFixture::executable(), $end);
+        try {
+            $script = 'echo "cr1\rcr2\n"; echo "wide:漢字😀\n"; echo "comb:e\xCC\x81\n"; echo "bad:\xFF\xFE!\n"; fgets(STDIN); exit(0);';
+            $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $script), $end);
+            $job->pane->waitForText('bad:', $end);
+            $job->pane->sendKeys(Key::Enter, $end);
+            $result = $job->wait($end);
+            $job->close();
+            self::assertSame(0, $result->exitCode);
+            self::assertFalse($result->clipped);
+            self::assertSame(
+                ['cr2', 'wide:漢字😀', "comb:e\u{0301}", "bad:\u{FFFD}\u{FFFD}!"],
+                array_slice($result->completeLines(), 0, 4),
+            );
+        } finally {
+            $server->close();
         }
     }
 
@@ -276,6 +299,131 @@ final class ProgramJobTest extends TestCase
             $server->close();
             array_map(unlink(...), glob("$dir/*") ?: []);
             rmdir($dir);
+        }
+    }
+
+    public function testAKnownExitComesBackBesideAPipeAndASlowHook(): void
+    {
+        $server = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(20);
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'read line; seq 1 20000; sleep 0.3; exit 7'), $end);
+            $pane = $job->pane->id->value;
+            // The command never reads, and every look at the status takes as long as the hook.
+            TmuxFixture::command($socket, 'pipe-pane', '-t', $pane, 'exec /bin/sleep 20');
+            $job->pane->sendKeys(Key::Enter, $end);
+            $job->pane->waitForText('20000', $end);
+            TmuxFixture::command($socket, 'set-hook', '-g', 'after-display-message', "run-shell 'sleep 0.8'");
+            $limit = Deadline::afterSeconds(4);
+            $result = $job->wait($limit);
+            self::assertSame(7, $result->exitCode);
+            self::assertContains('20000', $result->completeLines());
+            self::assertGreaterThan(0.0, $limit->remainingSeconds());
+            TmuxFixture::command($socket, 'set-hook', '-gu', 'after-display-message');
+            $job->close();
+        } finally {
+            $server->close();
+        }
+    }
+
+    public function testAKnownExitComesBackBeforeAShortDeadline(): void
+    {
+        $server = Server::createPrivate(TmuxFixture::executable());
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(20);
+            // The process that the program leaves behind writes without a pause, so the screen never stops changing.
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', '/usr/bin/timeout -s KILL 15 /usr/bin/yes tick & /bin/sleep 0.3; exit 7'), $end);
+            while (TmuxFixture::command($socket, 'display-message', '-p', '-t', $job->pane->id->value, '#{pane_dead_status}') !== "7\n") {
+                $end->check();
+                usleep(5000);
+            }
+            $result = $job->wait(Deadline::afterSeconds(0.8));
+            self::assertSame(7, $result->exitCode);
+            self::assertTrue($result->clipped);
+            TmuxFixture::command($socket, 'respawn-pane', '-k', '-t', $job->pane->id->value, '/bin/sleep 600');
+            try {
+                $job->wait($end);
+                self::fail('A wait returned a result for a pane that was replaced.');
+            } catch (StaleReference) {
+            }
+            // Once the job has said so, a wait without time does not fall back to the result that it read before.
+            $this->expectException(TimedOut::class);
+            $job->wait(Deadline::afterSeconds(0));
+        } finally {
+            $server->close();
+        }
+    }
+
+    public function testAScreenThatIsNotFinalSaysSoAndTheNextWaitReadsItAgain(): void
+    {
+        $resize = new class {
+            public ?\Closure $next = null;
+        };
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: self::intercept(static function (string $command, bool $after) use ($resize): void {
+            if ($command === 'display-message' && !$after) {
+                $resize->next?->__invoke();
+            }
+        }));
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $code = 'fgets(STDIN); echo str_repeat("\e[2;1H" . str_repeat(" ", 70), 1500), "\e[1;1Houtput\n"; exit(7);';
+            $job = $server->startProgram(Program::argv(PHP_BINARY, '-r', $code), Deadline::afterSeconds(10));
+            $pane = $job->pane->id->value;
+            // Hold the pane open past exit without waiting for a child that writes over "output".
+            TmuxFixture::command($socket, 'pipe-pane', '-t', $pane, 'exec /bin/sleep 1.5');
+            $job->pane->sendKeys(Key::Enter, Deadline::afterSeconds(10));
+            while (TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{pane_dead_status}') !== "7\n") {
+                usleep(5000);
+            }
+            $rows = 24;
+            $resize->next = static function () use (&$rows, $socket, $pane): void {
+                TmuxFixture::command($socket, 'resize-window', '-y', (string) ++$rows, '-t', $pane);
+            };
+            $early = $job->wait(Deadline::afterSeconds(0.8));
+            self::assertSame(7, $early->exitCode);
+            self::assertTrue($early->clipped);
+            $resize->next = null;
+            $result = $job->wait(Deadline::afterSeconds(10));
+            self::assertSame([7, 'output'], [$result->exitCode, $result->completeLines()[0] ?? null]);
+            self::assertFalse($result->clipped);
+            self::assertSame($result, $job->wait(Deadline::afterSeconds(0)));
+            $job->close();
+        } finally {
+            $server->close();
+        }
+    }
+
+    public function testAWaitWithoutTimeForTheScreenReturnsTheExitAndTheNextWaitTheScreen(): void
+    {
+        $slow = new class {
+            public float $seconds = 0.0;
+        };
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: self::intercept(static function (string $command, bool $after) use ($slow): void {
+            if ($command === 'capture-pane' && !$after) {
+                usleep((int) ($slow->seconds * 1_000_000));
+            }
+        }));
+        try {
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'echo output; kill -TERM $$'), Deadline::afterSeconds(10));
+            $slow->seconds = 1.1;
+            usleep(300_000);
+            $known = $job->wait(Deadline::afterSeconds(1));
+            self::assertSame([null, 15], [$known->exitCode, $known->terminationSignal]);
+            self::assertSame([], $known->completeLines());
+            self::assertTrue($known->clipped);
+            $slow->seconds = 0.0;
+            $result = $job->wait(Deadline::afterSeconds(10));
+            self::assertSame([null, 15], [$result->exitCode, $result->terminationSignal]);
+            self::assertSame('output', $result->completeLines()[0] ?? null);
+            self::assertFalse($result->clipped);
+            $job->close();
+        } finally {
+            $server->close();
         }
     }
 
@@ -2344,13 +2492,9 @@ final class ProgramJobTest extends TestCase
             $pane = $job->pane->id->value;
             $race->replace = static fn() => TmuxFixture::command($socket, 'respawn-pane', '-k', '-t', $pane, '--', '/bin/cat', '-u');
             try {
-                // Status and capture came in one reply, before the replacement.
-                $result = $job->wait(Deadline::afterSeconds(4));
-                self::assertSame(23, $result->exitCode);
-                self::assertSame('old', $result->completeLines()[0]);
-                self::assertFalse(TmuxVersion::atLeast(TmuxFixture::release(), '3.8'), 'A pane that can be emptied was not looked at again.');
+                $job->wait(Deadline::afterSeconds(4));
+                self::fail('A pane that was replaced during the capture supplied a result.');
             } catch (StaleReference) {
-                self::assertTrue(TmuxVersion::atLeast(TmuxFixture::release(), '3.8'));
             }
             self::assertNull($race->replace);
             self::assertSame("0\n", TmuxFixture::command($socket, 'display-message', '-p', '-t', $pane, '#{pane_dead}'));
@@ -2361,6 +2505,42 @@ final class ProgramJobTest extends TestCase
             }
         } finally {
             $s->close();
+        }
+    }
+
+    #[TestWith(['after-display-message'])]
+    #[TestWith(['after-capture-pane'])]
+    public function testAReplacementBetweenTheCommandsOfOneReadIsRefused(string $hook): void
+    {
+        $race = new class {
+            public ?\Closure $arm = null;
+        };
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: self::intercept(static function (string $command, bool $after) use ($race): void {
+            if ($command === 'capture-pane' && !$after && $race->arm !== null) {
+                ($race->arm)();
+                $race->arm = null;
+            }
+        }));
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $job = $server->startProgram(Program::argv('/bin/sh', '-c', 'echo original; exit 7'));
+            $pane = $job->pane->id->value;
+            // tmux runs the hook after the first command of its kind, and the rest of the list after the hook.
+            $race->arm = static function () use ($socket, $pane, $hook): void {
+                TmuxFixture::command($socket, 'set-hook', '-g', $hook . '[0]', "respawn-pane -k -t $pane 'echo THEIRS; exec /bin/sleep 600'");
+                TmuxFixture::command($socket, 'set-hook', '-g', $hook . '[1]', "run-shell 'sleep 0.5'");
+            };
+            try {
+                $result = $job->wait(Deadline::afterSeconds(10));
+                self::fail('A wait returned the rows of another program: ' . implode('|', $result->completeLines()));
+            } catch (StaleReference) {
+            }
+            self::assertNull($race->arm);
+            TmuxFixture::command($socket, 'set-hook', '-gu', $hook);
+            self::assertStringContainsString('THEIRS', TmuxFixture::command($socket, 'capture-pane', '-p', '-t', $pane));
+        } finally {
+            $server->close();
         }
     }
 
@@ -2385,15 +2565,22 @@ final class ProgramJobTest extends TestCase
         }
     }
 
-    #[TestWith(['command-error', 2.3])]
-    #[TestWith(['after-display-message', 0.6])]
-    public function testASlowHookOfAnotherClientDoesNotEndTheDaemonWithAClose(string $hook, float $seconds): void
+    #[TestWith(['command-error', 2.3, 'built in'])]
+    #[TestWith(['after-display-message', 0.6, 'built in'])]
+    #[TestWith(['after-display-message', 0.6, 'passes commands on'])]
+    #[TestWith(['after-display-message', 0.6, 'starts commands itself'])]
+    public function testASlowHookOfAnotherClientDoesNotEndTheDaemonWithAClose(string $hook, float $seconds, string $kind): void
     {
         $release = TmuxFixture::release();
         if (TmuxVersion::atLeast($release, '3.8')) {
             self::markTestSkipped("tmux $release does not end with a client that waits for a hook.");
         }
-        $server = Server::createPrivate(TmuxFixture::executable(), runner: new RevoltRunner());
+        $native = new RevoltRunner();
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: match ($kind) {
+            'built in' => $native,
+            'passes commands on' => new CallbackRunner($native->run(...)),
+            default => self::ownRunner(),
+        });
         try {
             $socket = $server->socketPath;
             self::assertNotNull($socket);
@@ -2407,10 +2594,50 @@ final class ProgramJobTest extends TestCase
                 self::fail('Closing an unsettled job supplied a result.');
             } catch (ProgramClosed) {
             }
-            $closed();
+            if ($kind === 'built in') {
+                $closed();
+            } else {
+                // CallbackRunner gives the handle no event-loop driver, so close() waits on the loop thread and throws TimedOut.
+                try {
+                    $closed();
+                    self::fail('A close without an event-loop driver did not wait for the running command.');
+                } catch (TimedOut) {
+                }
+                $job->close();
+            }
             usleep((int) ($seconds * 1_000_000) + 300_000);
             TmuxFixture::command($socket, 'set-hook', '-gu', $hook);
             self::assertSame("keep\n", TmuxFixture::command($socket, 'list-sessions', '-F', '#{session_name}'));
+        } finally {
+            $server->close();
+        }
+    }
+
+    public function testACloseBesideALongHookEndsInTime(): void
+    {
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: new RevoltRunner());
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $job = $server->startProgram(Program::argv('/bin/sleep', '600'), Deadline::afterSeconds(10));
+            TmuxFixture::command($socket, 'set-hook', '-g', 'after-display-message', "run-shell 'sleep 5'");
+            $wait = self::later(0, static fn(): ProgramResult => $job->wait(Deadline::afterSeconds(20)));
+            $close = self::later(0.5, $job->close(...));
+            $limit = Deadline::afterSeconds(4);
+            try {
+                $close();
+                self::assertTrue(TmuxVersion::atLeast(TmuxFixture::release(), '3.8'), 'The close ended a command that waits for a hook.');
+            } catch (TimedOut) {
+                self::assertFalse(TmuxVersion::atLeast(TmuxFixture::release(), '3.8'), 'The close waited for the hook.');
+            }
+            self::assertGreaterThan(0.0, $limit->remainingSeconds());
+            try {
+                $wait();
+                self::fail('Closing an unsettled job supplied a result.');
+            } catch (ProgramClosed) {
+            }
+            $job->close();
+            self::assertSame(0, $server->snapshot()->sessions()->count());
         } finally {
             $server->close();
         }
@@ -2466,6 +2693,26 @@ final class ProgramJobTest extends TestCase
             }
             return $task->value;
         };
+    }
+
+    /** A runner that asks the cancellation callback without the library's help, and so does not say how far a command got. */
+    private static function ownRunner(): CallbackRunner
+    {
+        return new CallbackRunner(static function (array $argv, Deadline $end, array $env, string $stdin, ?callable $cancelled): CommandResult {
+            $from = microtime(true);
+            $process = new Process($argv, null, $env, $stdin);
+            $process->start();
+            while ($process->isRunning()) {
+                if ($cancelled !== null && $cancelled()) {
+                    $process->stop(0);
+                    throw new Cancelled('The command was cancelled.', DispatchState::Started);
+                }
+                $pause = EventLoop::getSuspension();
+                EventLoop::delay(0.005, static fn() => $pause->resume());
+                $pause->suspend();
+            }
+            return new CommandResult($argv, $process->getExitCode() ?? 255, $process->getOutput(), $process->getErrorOutput(), microtime(true) - $from);
+        });
     }
 
     /** @param callable(string, bool, non-empty-list<string>): void $hook */

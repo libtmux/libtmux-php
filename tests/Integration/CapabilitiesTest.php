@@ -19,6 +19,7 @@ use LibTmux\Transport\CommandResult;
 use LibTmux\Transport\Deadline;
 use LibTmux\Transport\OutputPolicy;
 use LibTmux\Transport\Program;
+use LibTmux\Transport\RevoltRunner;
 use LibTmux\Transport\SymfonyCommandRunner;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -116,7 +117,7 @@ final class CapabilitiesTest extends TestCase
         $receipt = $directory . '/argv';
         // A shell would split, expand and end a command at this name. tmux gives a lone argument to a shell.
         $solo = $directory . '/solo $HOME;';
-        $arguments = ['two words', '$HOME', '', 'ends;'];
+        $arguments = ['two words', '$HOME', '', 'ends;', "a\xff b"];
         file_put_contents($solo, "#!/bin/sh\nprintf '%s\\n' \"\$#\" \"\$0\" > \"\$0.argv\"\n");
         chmod($solo, 0o700);
         $record = 'file_put_contents($argv[1], serialize(array_slice($argv, 2)));';
@@ -156,12 +157,14 @@ final class CapabilitiesTest extends TestCase
         }
     }
 
-    public function testAnOwnedProgramReportsItsEndAndIsRemovedAlone(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testAnOwnedProgramReportsItsEndAndIsRemovedAlone(bool $live): void
     {
         self::requireOwnedPrograms();
         $directory = TmuxFixture::privateDirectory();
         $pidFile = $directory . '/pid';
-        $server = Server::createPrivate(TmuxFixture::executable());
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: $live ? new RevoltRunner() : new SymfonyCommandRunner());
         try {
             $socket = $server->socketPath;
             self::assertNotNull($socket);

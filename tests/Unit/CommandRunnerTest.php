@@ -15,6 +15,7 @@ use LibTmux\Transport\CommandRunner;
 use LibTmux\Transport\Deadline;
 use LibTmux\Transport\DispatchState;
 use LibTmux\Transport\OutputPolicy;
+use LibTmux\Transport\ProcessScope;
 use LibTmux\Transport\RevoltRunner;
 use LibTmux\Transport\ScopedCommandRunner;
 use LibTmux\Transport\SymfonyCommandRunner;
@@ -672,16 +673,31 @@ final class CommandRunnerTest extends TestCase
         self::assertSame($watchers, EventLoop::getIdentifiers());
     }
 
+    public function testACancellationCallbackCanAskHowFarItsCommandHasGot(): void
+    {
+        $seen = [];
+        $ask = static function () use (&$seen): bool {
+            $seen[] = ProcessScope::progress();
+            return false;
+        };
+        $runner = new RevoltRunner();
+        try {
+            $runner->run(['/bin/sleep', '0.1'], Deadline::afterSeconds(5), cancelled: $ask);
+        } finally {
+            $runner->processes->close();
+        }
+        self::assertSame(DispatchState::NotStarted, $seen[0] ?? null);
+        self::assertSame(DispatchState::Started, $seen[count($seen) - 1] ?? null);
+        $ask();
+        self::assertNull($seen[count($seen) - 1], 'A callback that no runner asks has no state.');
+    }
+
     public function testAChildThatStaysWaitsForShortCommandsInsteadOfBeingRefused(): void
     {
         $runner = new RevoltRunner();
         $end = Deadline::afterSeconds(10);
         try {
-            for ($command = 0; $command < 8; ++$command) {
-                EventLoop::queue(static function () use ($runner, $end): void {
-                    $runner->run(['/bin/sleep', '0.3'], $end);
-                });
-            }
+            $settle = self::sleepers($runner, '0.3', $end);
             $runner->processes->delay(0.05);
             $child = $runner->processes->open(['/bin/cat'], $end);
             for ($resident = 1; $resident < 7; ++$resident) {
@@ -689,6 +705,7 @@ final class CommandRunnerTest extends TestCase
             }
             $child->close();
             $runner->processes->open(['/bin/cat'], $end);
+            $settle();
             $this->expectException(TransportFailure::class);
             $this->expectExceptionMessage('This server handle has no place left');
             $runner->processes->open(['/bin/cat'], $end);
@@ -703,11 +720,7 @@ final class CommandRunnerTest extends TestCase
         $end = Deadline::afterSeconds(10);
         $places = 0;
         try {
-            for ($command = 0; $command < 8; ++$command) {
-                EventLoop::queue(static function () use ($runner, $end): void {
-                    $runner->run(['/bin/sleep', '0.4'], $end);
-                });
-            }
+            $settle = self::sleepers($runner, '0.4', $end);
             $runner->processes->delay(0.05);
             try {
                 $runner->processes->reserve(Deadline::afterSeconds(0.05), null);
@@ -718,6 +731,7 @@ final class CommandRunnerTest extends TestCase
                 $runner->processes->reserve($end, null);
             }
             $runner->processes->open(['/bin/cat'], $end, reserved: true)->close();
+            $settle();
             $this->expectException(TransportFailure::class);
             $this->expectExceptionMessage('This server handle has no place left');
             $runner->processes->reserve($end, null);
@@ -828,5 +842,29 @@ final class CommandRunnerTest extends TestCase
         self::assertSame(array_fill(0, 32, DispatchState::Started), $states);
         self::assertSame(array_fill(0, 256, DispatchState::NotStarted), $waiting);
         self::assertSame($watchers, EventLoop::getIdentifiers());
+    }
+
+    /**
+     * Start eight short commands, which take all eight places of a handle.
+     *
+     * @return \Closure(): void Wait until all of them have ended. Their fibers would throw if the handle closed first.
+     */
+    private static function sleepers(RevoltRunner $runner, string $seconds, Deadline $end): \Closure
+    {
+        /** @var \ArrayObject<int, true> $running */
+        $running = new \ArrayObject();
+        for ($command = 0; $command < 8; ++$command) {
+            $running[$command] = true;
+            EventLoop::queue(static function () use ($runner, $seconds, $end, $running, $command): void {
+                $runner->run(['/bin/sleep', $seconds], $end);
+                unset($running[$command]);
+            });
+        }
+        return static function () use ($runner, $end, $running): void {
+            while (count($running) > 0) {
+                $end->check();
+                $runner->processes->delay(0.005);
+            }
+        };
     }
 }
