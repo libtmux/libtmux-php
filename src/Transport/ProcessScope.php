@@ -27,8 +27,10 @@ final class ProcessScope
     private bool $closing = false;
     private bool $closed = false;
     private ?Throwable $closeFailure = null;
-    /** How far the command has got whose cancellation callback runs now, on any server handle. */
-    private static ?DispatchState $progress = null;
+    /** @var WeakMap<object, DispatchState>|null */
+    private static ?WeakMap $fiberProgress = null;
+    /** How far the command has got whose cancellation callback runs outside any fiber. */
+    private static ?DispatchState $mainProgress = null;
 
     public function __construct(public readonly ?Driver $driver = null)
     {
@@ -58,22 +60,42 @@ final class ProcessScope
     /** How far the command has got whose cancellation callback asks. Null when a runner of the caller's own did not say. */
     public static function progress(): ?DispatchState
     {
-        return self::$progress;
+        $fiber = Fiber::getCurrent();
+        if ($fiber === null) {
+            return self::$mainProgress;
+        }
+
+        return self::$fiberProgress[$fiber] ?? null;
     }
 
     /**
-     * Ask a cancellation callback. It reads {@see self::progress()} first, before another fiber can run.
+     * Ask a cancellation callback. It reads {@see self::progress()} first, while keeping each fiber's state separate.
      *
      * @param callable(): bool $cancelled
      */
     public static function ask(callable $cancelled, DispatchState $state): bool
     {
-        $previous = self::$progress;
-        self::$progress = $state;
+        $fiber = Fiber::getCurrent();
+        if ($fiber === null) {
+            $previous = self::$mainProgress;
+            self::$mainProgress = $state;
+            try {
+                return $cancelled();
+            } finally {
+                self::$mainProgress = $previous;
+            }
+        }
+        $map = self::$fiberProgress ??= new WeakMap();
+        $previous = $map[$fiber] ?? null;
+        $map[$fiber] = $state;
         try {
             return $cancelled();
         } finally {
-            self::$progress = $previous;
+            if ($previous === null) {
+                unset($map[$fiber]);
+            } else {
+                $map[$fiber] = $previous;
+            }
         }
     }
 

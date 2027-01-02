@@ -37,10 +37,11 @@ trait RunsPrograms
      * a wait or a close fail, or add its output to the result. A hook that splits the new window makes every start fail and
      * leaves its session behind. Close the server to remove what such a start left.
      *
-     * On tmux 3.7 through 3.7c a hook can also end the daemon with every session on it. That happens when your deadline or your
-     * cancellation ends a tmux command of the library while a `run-shell` of that hook still runs, and the `run-shell` then
-     * prints something or fails. It goes for every command of a start, a wait or a call on the pane, and for the five seconds
-     * that a call without a deadline has. The library ends no command there for a reason of its own.
+     * On tmux 3.7 through 3.7c (tmux 3.5 through 3.7c are affected for ordinary commands too), a hook can also end the daemon
+     * with every session on it. That happens when your deadline or your cancellation ends a tmux command of the library while a
+     * `run-shell` of that hook still runs, and the `run-shell` then prints something or fails. It goes for every command of a
+     * start, a wait or a call on the pane, and for the five seconds that a call without a deadline has. The library ends no
+     * command there for a reason of its own.
      *
      * @param Program $program The program and its arguments.
      * @param ?Deadline $deadline When the program must have started. Null allows five seconds.

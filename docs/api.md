@@ -5588,10 +5588,11 @@ The private server does not read your tmux configuration. If another client sets
 a wait or a close fail, or add its output to the result. A hook that splits the new window makes every start fail and
 leaves its session behind. Close the server to remove what such a start left.
 
-On tmux 3.7 through 3.7c a hook can also end the daemon with every session on it. That happens when your deadline or your
-cancellation ends a tmux command of the library while a `run-shell` of that hook still runs, and the `run-shell` then
-prints something or fails. It goes for every command of a start, a wait or a call on the pane, and for the five seconds
-that a call without a deadline has. The library ends no command there for a reason of its own.
+On tmux 3.7 through 3.7c (tmux 3.5 through 3.7c are affected for ordinary commands too), a hook can also end the daemon
+with every session on it. That happens when your deadline or your cancellation ends a tmux command of the library while a
+`run-shell` of that hook still runs, and the `run-shell` then prints something or fails. It goes for every command of a
+start, a wait or a call on the pane, and for the five seconds that a call without a deadline has. The library ends no
+command there for a reason of its own.
 
 Throws [`UnsupportedFeature`](#libtmux-exception-unsupportedfeature). Use a private server on tmux 3.7 or later from a Linux PHP CLI process.
 
@@ -5614,7 +5615,7 @@ Example [`examples/retained-program.php`](../examples/retained-program.php).
  */
 ```
 
-[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L56)
+[Declaring type](#libtmux-server) · [`LibTmux\Transport\Program`](#libtmux-transport-program) · [`LibTmux\Transport\Deadline`](#libtmux-transport-deadline) · [`LibTmux\ProgramJob`](#libtmux-programjob) · [Source](../src/RunsPrograms.php#L57)
 
 <a id="libtmux-server-watchoutput"></a>
 

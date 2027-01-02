@@ -511,7 +511,7 @@ final class ProgramExecution
                         $waited = ++$this->polls >= self::SETTLE_POLLS && $this->settling->remainingSeconds() <= 0.0;
                         $quiet = $status->dead || $row === $last;
                         $read = $status->dead || (!$this->settled && ($quiet || $waited))
-                            ? $this->read($quiet && !$status->dead && !$waited ? $row : null, $quiet || $waited, $deadline, $cancelled)
+                            ? $this->read($quiet && !$status->dead && !$waited ? $row : null, $deadline, $cancelled)
                             : null;
                         if ($read !== null) {
                             $this->known = $read;
@@ -576,10 +576,9 @@ final class ProgramExecution
      * when the pane still changes.
      *
      * @param ?string $settled The status row that the polls saw, or null when any will do.
-     * @param bool $final Whether the program's output is all there, as far as the polls can tell.
      * @param (callable(): bool)|null $cancelled
      */
-    private function read(?string $settled, bool $final, Deadline $deadline, ?callable $cancelled): ?ProgramResult
+    private function read(?string $settled, Deadline $deadline, ?callable $cancelled): ?ProgramResult
     {
         $target = (string) $this->pane;
         $screen = new RetainedScreen($this->historyMark);
@@ -615,7 +614,7 @@ final class ProgramExecution
             // tmux puts the main screen aside while a program uses the alternate one, so its rows are missing here.
             $fromStart = $whole && !$status->alternate && $status->historyLimit > 0
                 && $status->historySize - (int) $marked <= RetainedScreen::HISTORY_ROWS;
-            return $screen->result($status, $this->signal, $fromStart, $this->lowered || !$final);
+            return $screen->result($status, $this->signal, $fromStart, $this->lowered);
         } finally {
             $this->processes->releaseBytes(RetainedScreen::BYTE_LIMIT);
         }
