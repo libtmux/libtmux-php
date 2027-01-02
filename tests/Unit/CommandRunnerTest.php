@@ -692,6 +692,57 @@ final class CommandRunnerTest extends TestCase
         self::assertNull($seen[count($seen) - 1], 'A callback that no runner asks has no state.');
     }
 
+    public function testDispatchProgressStaysIsolatedAcrossSuspendedFibers(): void
+    {
+        $seen = [];
+        /** @var list<DispatchState|null> $runnerStates */
+        $runnerStates = [];
+        $fiberA = new \Fiber(static function () use (&$seen): void {
+            ProcessScope::ask(static function () use (&$seen): bool {
+                $seen['a_before'] = ProcessScope::progress();
+                \Fiber::suspend();
+                $seen['a_after'] = ProcessScope::progress();
+                return false;
+            }, DispatchState::NotStarted);
+            $seen['a_outside'] = ProcessScope::progress();
+        });
+        $fiberA->start();
+        self::assertSame(DispatchState::NotStarted, $seen['a_before']);
+        self::assertNull(ProcessScope::progress(), 'Progress from a suspended fiber must not leak outside it.');
+
+        $runner = new RevoltRunner();
+        try {
+            $done = EventLoop::getSuspension();
+            EventLoop::queue(static function () use ($runner, &$seen, &$runnerStates, $done): void {
+                try {
+                    ProcessScope::ask(static function () use (&$seen): bool {
+                        $seen['b_inner'] = ProcessScope::progress();
+                        return false;
+                    }, DispatchState::Started);
+                    $seen['b_after'] = ProcessScope::progress();
+                    $runner->run(['/bin/sleep', '0.05'], Deadline::afterSeconds(5), cancelled: static function () use (&$runnerStates): bool {
+                        $runnerStates[] = ProcessScope::progress();
+                        return false;
+                    });
+                } finally {
+                    $done->resume();
+                }
+            });
+            $done->suspend();
+        } finally {
+            $runner->processes->close();
+        }
+        $fiberA->resume();
+
+        self::assertSame(DispatchState::Started, $seen['b_inner']);
+        self::assertNull($seen['b_after']);
+        self::assertSame(DispatchState::NotStarted, $runnerStates[0] ?? null);
+        self::assertSame(DispatchState::Started, $runnerStates[count($runnerStates) - 1] ?? null);
+        self::assertSame(DispatchState::NotStarted, $seen['a_after'], 'Resuming a suspended fiber must see its own dispatch state.');
+        self::assertNull($seen['a_outside']);
+        self::assertNull(ProcessScope::progress());
+    }
+
     public function testAChildThatStaysWaitsForShortCommandsInsteadOfBeingRefused(): void
     {
         $runner = new RevoltRunner();

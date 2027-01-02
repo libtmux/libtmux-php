@@ -29,7 +29,9 @@ use LibTmux\Transport\Deadline;
 use LibTmux\Transport\DispatchState;
 use LibTmux\Transport\Key;
 use LibTmux\Transport\OutputPolicy;
+use LibTmux\Transport\ProcessScope;
 use LibTmux\Transport\RevoltRunner;
+use LibTmux\Transport\ScopedCommandRunner;
 use LibTmux\Transport\SymfonyCommandRunner;
 use LibTmux\Transport\Program;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -2578,8 +2580,8 @@ final class ProgramJobTest extends TestCase
         $native = new RevoltRunner();
         $server = Server::createPrivate(TmuxFixture::executable(), runner: match ($kind) {
             'built in' => $native,
-            'passes commands on' => new CallbackRunner($native->run(...)),
-            default => self::ownRunner(),
+            'passes commands on' => self::scoped(new CallbackRunner($native->run(...)), $native),
+            default => self::scoped(self::ownRunner(), $native),
         });
         try {
             $socket = $server->socketPath;
@@ -2594,23 +2596,80 @@ final class ProgramJobTest extends TestCase
                 self::fail('Closing an unsettled job supplied a result.');
             } catch (ProgramClosed) {
             }
-            if ($kind === 'built in') {
-                $closed();
-            } else {
-                // CallbackRunner gives the handle no event-loop driver, so close() waits on the loop thread and throws TimedOut.
-                try {
-                    $closed();
-                    self::fail('A close without an event-loop driver did not wait for the running command.');
-                } catch (TimedOut) {
-                }
-                $job->close();
-            }
+            $closed();
             usleep((int) ($seconds * 1_000_000) + 300_000);
             TmuxFixture::command($socket, 'set-hook', '-gu', $hook);
             self::assertSame("keep\n", TmuxFixture::command($socket, 'list-sessions', '-F', '#{session_name}'));
         } finally {
             $server->close();
         }
+    }
+
+    public function testACustomRunnerKeepsTheDaemonAliveWhileAnotherFiberSuspendsInAsk(): void
+    {
+        $release = TmuxFixture::release();
+        if (TmuxVersion::atLeast($release, '3.8')) {
+            self::markTestSkipped("tmux $release does not end with a client that waits for a hook.");
+        }
+        $native = new RevoltRunner();
+        $server = Server::createPrivate(TmuxFixture::executable(), runner: self::scoped(self::ownRunner(), $native));
+        try {
+            $socket = $server->socketPath;
+            self::assertNotNull($socket);
+            $end = Deadline::afterSeconds(20);
+            TmuxFixture::command($socket, 'new-session', '-d', '-s', 'keep', '/bin/sleep 600');
+            $job = $server->startProgram(Program::argv('/bin/sleep', '600'), $end);
+            TmuxFixture::command($socket, 'set-hook', '-g', 'after-display-message', "run-shell 'sleep 0.6; echo saved'");
+            // Hold another fiber suspended inside ask(NotStarted) while ownRunner() polls cancelled() directly.
+            $other = self::later(0.05, static fn() => ProcessScope::ask(static function (): bool {
+                $pause = EventLoop::getSuspension();
+                EventLoop::delay(1.2, static fn() => $pause->resume());
+                $pause->suspend();
+                return false;
+            }, DispatchState::NotStarted));
+            $closed = self::later(0.3, $job->close(...));
+            try {
+                $job->wait($end);
+                self::fail('Closing an unsettled job supplied a result.');
+            } catch (ProgramClosed) {
+            }
+            $closed();
+            $other();
+            usleep(900_000);
+            TmuxFixture::command($socket, 'set-hook', '-gu', 'after-display-message');
+            self::assertSame("keep\n", TmuxFixture::command($socket, 'list-sessions', '-F', '#{session_name}'));
+        } finally {
+            $server->close();
+        }
+    }
+
+    /** Wrap a runner with Revolt's ProcessScope so concurrent close() suspends instead of blocking the loop thread. */
+    private static function scoped(CallbackRunner $inner, RevoltRunner $native): ScopedCommandRunner
+    {
+        return new class ($inner, $native->processes) implements ScopedCommandRunner {
+            public function __construct(
+                private readonly CallbackRunner $inner,
+                public readonly ProcessScope $processes,
+            ) {}
+
+            public function forHandle(): self
+            {
+                return $this;
+            }
+
+            public function requireExecutable(string $executable): void {}
+
+            public function run(
+                array $argv,
+                Deadline $deadline,
+                array $environment = [],
+                string $stdin = '',
+                ?callable $cancelled = null,
+                OutputPolicy $output = new OutputPolicy(),
+            ): CommandResult {
+                return $this->inner->run($argv, $deadline, $environment, $stdin, $cancelled, $output);
+            }
+        };
     }
 
     public function testACloseBesideALongHookEndsInTime(): void
